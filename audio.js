@@ -1,5 +1,12 @@
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural Web Audio ambience (no audio files)
+ *
+ *  정성 원칙:
+ *   - 연속 저주파 드론(우우웅)도, 노이즈 룸톤(지지직)도 없다.
+ *   - 남는 것은 몇 초 간격으로 은은하게 울리고 부드럽게 사라지는
+ *     성당 종소리와 하프 아르페지오, 깔끔한 발소리, 초 봉헌·기도의 맑은 차임뿐.
+ *   - 모든 소리는 사인/트라이앵글 기반의 짧은 음 하나로 만들어지고,
+ *     마스터 리미터를 지나므로 디스토션·클리핑 없이 깨끗하게 출력된다.
  * ------------------------------------------------------------------ */
 
 export class ChapelAudio {
@@ -8,8 +15,11 @@ export class ChapelAudio {
     this.enabled = false;
     this.started = false;
     this.master = null;
+    this.send = null;
     this.reverb = null;
     this.lastStep = 0;
+    this.ambienceTimer = null;
+    this.phrase = 0;
   }
 
   /**
@@ -63,66 +73,35 @@ export class ChapelAudio {
     this.started = true;
     const ctx = this.ctx;
 
+    // master → gentle limiter → speakers. The limiter only catches peaks, so a
+    // single soft tone stays a single soft tone instead of clipping.
     this.master = ctx.createGain();
     this.master.gain.value = 0;
-    this.master.connect(ctx.destination);
 
-    // cathedral impulse response
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 8;
+    limiter.attack.value = 0.004;
+    limiter.release.value = 0.25;
+
+    const out = ctx.createGain();
+    out.gain.value = 0.9;
+    this.master.connect(limiter);
+    limiter.connect(out);
+    out.connect(ctx.destination);
+
+    // A soft stone-chapel tail. The impulse is low-passed noise with a smooth
+    // power-curve decay, so the reverb adds air instead of hiss.
     this.reverb = ctx.createConvolver();
-    this.reverb.buffer = this.impulse(3.2, 2.4);
-    this.reverbGain = ctx.createGain();
-    this.reverbGain.gain.value = 0.95;
-    this.reverb.connect(this.reverbGain);
-    this.reverbGain.connect(this.master);
-
-    // warm organ-like pad
-    this.padGain = ctx.createGain();
-    this.padGain.gain.value = 0.0;
-    const padFilter = ctx.createBiquadFilter();
-    padFilter.type = 'lowpass';
-    padFilter.frequency.value = 780;
-    padFilter.Q.value = 0.6;
-    this.padGain.connect(padFilter);
-    padFilter.connect(this.master);
-    padFilter.connect(this.reverb);
-
-    const freqs = [55, 82.41, 110, 164.81, 220];
-    this.padOsc = freqs.map((f, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = i % 2 ? 'sine' : 'triangle';
-      osc.frequency.value = f;
-      osc.detune.value = (i - 2) * 3;
-      const g = ctx.createGain();
-      g.gain.value = 0.16 / (i + 1.4);
-      osc.connect(g);
-      g.connect(this.padGain);
-      osc.start();
-      return { osc, g };
-    });
-    // very slow swell so the pad breathes
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 0.06;
-    const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 0.5;
-    lfo.connect(lfoGain);
-    lfoGain.connect(this.padGain.gain);
-    lfo.start();
-
-    // air / room tone
-    const noise = ctx.createBufferSource();
-    noise.buffer = this.noiseBuffer(4);
-    noise.loop = true;
-    const noiseFilter = ctx.createBiquadFilter();
-    noiseFilter.type = 'bandpass';
-    noiseFilter.frequency.value = 520;
-    noiseFilter.Q.value = 0.5;
-    const noiseGain = ctx.createGain();
-    noiseGain.gain.value = 0.022;
-    noise.connect(noiseFilter);
-    noiseFilter.connect(noiseGain);
-    noiseGain.connect(this.reverb);
-    noiseGain.connect(this.master);
-    noise.start();
+    this.reverb.buffer = this.impulse(2.8, 2.6);
+    this.send = ctx.createGain();
+    this.send.gain.value = 1;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.34;
+    this.send.connect(this.reverb);
+    this.reverb.connect(wet);
+    wet.connect(this.master);
 
     if (this.enabled) this.ramp(0.9);
   }
@@ -133,14 +112,19 @@ export class ChapelAudio {
     const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch += 1) {
       const data = buffer.getChannelData(ch);
+      let low = 0;
       for (let i = 0; i < length; i += 1) {
         const t = i / length;
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (0.6 + 0.4 * Math.sin(i * 0.0007 + ch));
+        // one-pole low pass; it darkens as the tail decays
+        const n = Math.random() * 2 - 1;
+        low += (n - low) * (0.30 - 0.22 * t);
+        data[i] = low * Math.pow(1 - t, decay) * 1.6;
       }
     }
     return buffer;
   }
 
+  /** A short burst of low-passed noise, used only as a quiet footstep tick. */
   noiseBuffer(seconds) {
     const ctx = this.ctx;
     const length = Math.floor(ctx.sampleRate * seconds);
@@ -148,23 +132,18 @@ export class ChapelAudio {
     const data = buffer.getChannelData(0);
     let last = 0;
     for (let i = 0; i < length; i += 1) {
-      last = last * 0.97 + (Math.random() * 2 - 1) * 0.03;
-      data[i] = last * 6;
+      last = last * 0.6 + (Math.random() * 2 - 1) * 0.4;
+      data[i] = last;
     }
     return buffer;
   }
 
   ramp(value) {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.master) return;
     const now = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(now);
     this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
-    this.master.gain.linearRampToValueAtTime(value, now + 1.2);
-    if (this.padGain) {
-      this.padGain.gain.cancelScheduledValues(now);
-      this.padGain.gain.setValueAtTime(this.padGain.gain.value, now);
-      this.padGain.gain.linearRampToValueAtTime(value > 0 ? 0.13 : 0, now + 2.0);
-    }
+    this.master.gain.linearRampToValueAtTime(value, now + 1.1);
     if (value > 0 && this.ctx.state !== 'running') { try { this.ctx.resume(); } catch (error) { /* ignore */ } }
   }
 
@@ -174,8 +153,10 @@ export class ChapelAudio {
     if (on) {
       this.unlock();
       this.start();
-      this.ramp(0.95);
+      this.ramp(0.9);
+      this.scheduleAmbience(1800);
     } else if (this.master) {
+      this.clearAmbience();
       this.ramp(0);
     }
     return this.enabled;
@@ -186,76 +167,183 @@ export class ChapelAudio {
     return this.setEnabled(on);
   }
 
-  bell(pitch = 1, gain = 0.28) {
+  /* ---------------------------- ambience ---------------------------- */
+
+  clearAmbience() {
+    if (this.ambienceTimer) {
+      clearTimeout(this.ambienceTimer);
+      this.ambienceTimer = null;
+    }
+  }
+
+  /** Every few seconds one quiet bell toll or one harp phrase, then silence. */
+  scheduleAmbience(delay) {
+    this.clearAmbience();
+    this.ambienceTimer = setTimeout(() => {
+      this.ambienceTimer = null;
+      if (!this.enabled || !this.ctx) return;
+      if (this.ctx.state === 'running') {
+        this.phrase += 1;
+        if (this.phrase % 3 === 0) this.harpPhrase();
+        else this.toll();
+      }
+      this.scheduleAmbience(6500 + Math.random() * 5500);
+    }, delay);
+  }
+
+  /** One soft, wide church bell strike: a low hum with a warm overtone. */
+  toll() {
     if (!this.ctx || !this.enabled) return;
-    if (this.ctx.state !== 'running') { try { this.ctx.resume(); } catch (error) { /* ignore */ } }
+    this.strike([0.5, 1, 1.2, 1.5, 2.02], 174.61, 0.055, 7.0, [1, 0.7, 0.34, 0.22, 0.12]);
+  }
+
+  /** A gentle descending harp figure, a few clean plucked notes. */
+  harpPhrase() {
+    if (!this.ctx || !this.enabled) return;
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    const patterns = [
+      [2, 3, 4, 5],
+      [5, 4, 3, 2],
+      [0, 2, 3, 5],
+      [3, 2, 4, 3],
+    ];
+    const pick = patterns[this.phrase % patterns.length];
+    const notes = pick.length;
+    for (let i = 0; i < notes; i += 1) {
+      this.pluck(scale[pick[i]], i * 0.24, 0.034 - i * 0.003);
+    }
+    // one low root under the figure, very quiet
+    this.pluck(261.63, 0, 0.03, 2.6);
+  }
+
+  /* ----------------------------- voices ----------------------------- */
+
+  /**
+   * Additive sine voice with an exponential tail — the basis of every bell,
+   * toll and chime here. No oscillator runs longer than its own decay.
+   */
+  strike(ratios, base, gain, seconds, amps, when = 0) {
+    if (!this.ctx || !this.enabled) return;
     const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const partials = [1, 2.01, 2.98, 4.03, 5.42];
-    const base = 392 * pitch;
-    partials.forEach((p, i) => {
+    if (ctx.state !== 'running') return;
+    const now = ctx.currentTime + when;
+    ratios.forEach((ratio, i) => {
       const osc = ctx.createOscillator();
       osc.type = 'sine';
-      osc.frequency.value = base * p;
+      osc.frequency.value = base * ratio;
       const g = ctx.createGain();
-      const start = now + i * 0.012;
+      const peak = Math.max(0.0002, gain * (amps ? amps[i] ?? 0.2 : 0.5));
+      const start = now + i * 0.008;
+      const life = seconds * (1 - i * 0.08);
       g.gain.setValueAtTime(0, start);
-      g.gain.linearRampToValueAtTime(gain / (i + 1.6), start + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, start + 5.2 - i * 0.5);
+      g.gain.linearRampToValueAtTime(peak, start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.00008, start + Math.max(0.3, life));
       osc.connect(g);
       g.connect(this.master);
-      g.connect(this.reverb);
+      g.connect(this.send);
       osc.start(start);
-      osc.stop(start + 5.6);
+      osc.stop(start + Math.max(0.4, life) + 0.1);
     });
+  }
+
+  /** A soft plucked string: triangle fundamental with a whisper of octave. */
+  pluck(freq, when = 0, gain = 0.03, life = 1.8) {
+    if (!this.ctx || !this.enabled) return;
+    const ctx = this.ctx;
+    if (ctx.state !== 'running') return;
+    const start = ctx.currentTime + when;
+    const body = ctx.createBiquadFilter();
+    body.type = 'lowpass';
+    body.frequency.setValueAtTime(2600, start);
+    body.frequency.exponentialRampToValueAtTime(900, start + life * 0.7);
+    body.Q.value = 0.4;
+    body.connect(this.master);
+    body.connect(this.send);
+    for (const [ratio, amp] of [[1, 1], [2, 0.18]]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq * ratio;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(gain * amp, start + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.00008, start + life);
+      osc.connect(g);
+      g.connect(body);
+      osc.start(start);
+      osc.stop(start + life + 0.1);
+    }
+  }
+
+  bell(pitch = 1, gain = 0.18) {
+    this.strike([1, 2.01, 2.98, 4.06], 392 * pitch, gain, 4.6, [1, 0.4, 0.2, 0.08]);
+  }
+
+  /** Clear two-note chime for a candle being lit or a prayer beginning. */
+  chime() {
+    if (!this.ctx || !this.enabled) return;
+    this.strike([1, 2, 3.02], 1046.5, 0.055, 2.2, [1, 0.22, 0.07]);
+    this.strike([1, 2, 3.02], 1318.51, 0.042, 2.0, [1, 0.2, 0.06], 0.16);
   }
 
   candle() {
     if (!this.ctx || !this.enabled) return;
     const ctx = this.ctx;
+    if (ctx.state !== 'running') return;
     const now = ctx.currentTime;
+    // a small, soft breath of air as the wick catches — high and quick, no rumble
     const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuffer(1);
+    src.buffer = this.noiseBuffer(0.4);
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(600, now);
-    filter.frequency.exponentialRampToValueAtTime(2400, now + 0.28);
-    filter.Q.value = 0.9;
+    filter.frequency.setValueAtTime(1400, now);
+    filter.frequency.exponentialRampToValueAtTime(3200, now + 0.3);
+    filter.Q.value = 1.4;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, now);
-    g.gain.linearRampToValueAtTime(0.17, now + 0.06);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+    g.gain.linearRampToValueAtTime(0.07, now + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
     src.connect(filter);
     filter.connect(g);
-    g.connect(this.reverb);
     g.connect(this.master);
+    g.connect(this.send);
     src.start(now);
-    src.stop(now + 0.7);
+    src.stop(now + 0.42);
   }
 
+  /** One quiet footfall: a soft heel tone plus a tiny cloth tick. */
   step() {
     if (!this.ctx || !this.enabled) return;
-    const now = this.ctx.currentTime;
-    if (now - this.lastStep < 0.24) return;
+    const ctx = this.ctx;
+    if (ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (now - this.lastStep < 0.22) return;
     this.lastStep = now;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer(0.2);
-    const filter = this.ctx.createBiquadFilter();
+
+    const thump = ctx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(150, now);
+    thump.frequency.exponentialRampToValueAtTime(86, now + 0.09);
+    const tg = ctx.createGain();
+    tg.gain.setValueAtTime(0, now);
+    tg.gain.linearRampToValueAtTime(0.055, now + 0.006);
+    tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    thump.connect(tg);
+    tg.connect(this.master);
+    thump.start(now);
+    thump.stop(now + 0.13);
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(0.12);
+    const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 520;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.11, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+    filter.frequency.value = 1600;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.02, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
     src.connect(filter);
     filter.connect(g);
-    g.connect(this.reverb);
     g.connect(this.master);
     src.start(now);
-    src.stop(now + 0.2);
-  }
-
-  chime() {
-    if (!this.ctx || !this.enabled) return;
-    this.bell(2.4, 0.06);
+    src.stop(now + 0.1);
   }
 }

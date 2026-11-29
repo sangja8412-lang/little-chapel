@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129183123';
-import { repeat } from './textures.js?v=261129183123';
+import THREE from './three-loader.js?v=261129201222';
+import { repeat } from './textures.js?v=261129201222';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -961,17 +961,19 @@ export function buildInterior(scene, M, T, candleCount = 0) {
       seat.castShadow = true;
       seat.receiveShadow = true;
       g.add(seat);
+      // The backrest sits on the entrance side (+z) so the seat faces the altar (-z),
+      // and the kneeler lies in front of the seat, toward the altar.
       const back = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.62, 0.09), pewMat);
-      back.position.set(0, 0.76, -0.27);
+      back.position.set(0, 0.76, 0.27);
       back.rotation.x = 0.12;
       back.castShadow = true;
       g.add(back);
       const top = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.07, 0.16), pewMat);
-      top.position.set(0, 1.08, -0.31);
+      top.position.set(0, 1.08, 0.31);
       top.castShadow = true;
       g.add(top);
       const kneeler = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.07, 0.24), pewDark);
-      kneeler.position.set(0, 0.16, 0.46);
+      kneeler.position.set(0, 0.16, -0.46);
       kneeler.castShadow = true;
       g.add(kneeler);
       for (const end of [-1, 1]) {
@@ -984,8 +986,9 @@ export function buildInterior(scene, M, T, candleCount = 0) {
         panel.castShadow = true;
         g.add(panel);
       }
-      b.rect(cx, z, 4.85, 0.9);
-      const seatZ = z + 0.06;
+      b.rect(cx, z, 4.85, 1.05);
+      // face 0 looks toward -z (the altar); hips sit just in front of the backrest.
+      const seatZ = z + 0.04;
       b.seat(cx - side * 1.85, seatZ, 0, 0.47, '의자에 앉기');
     }
   }
@@ -1260,10 +1263,12 @@ export function buildGarden(scene, M, T) {
   lampPost(b, -2.6, 8.5, 2.6);
   lampPost(b, 2.8, 3.0, 2.6);
   lampPost(b, -4.8, -2.4, 2.6);
-  // benches looking at the statue
-  bench(b, -4.4, -4.2, 0.45, '의자에 앉기');
-  bench(b, 4.6, -4.4, -0.5, '의자에 앉기');
-  b.station('bench', '의자에 앉기', 'seat', 4.6, -4.4, 2.0, { seat: { x: 4.6, z: -4.4, facing: -0.5 + Math.PI, height: 0.47 } });
+  // benches looking at the statue (backrest toward the path, gaze toward the grotto)
+  const benchA = { x: -4.4, z: -4.2, ry: 0.45 + Math.PI };
+  const benchB = { x: 4.6, z: -4.4, ry: -0.5 + Math.PI };
+  bench(b, benchA.x, benchA.z, benchA.ry, '의자에 앉기');
+  bench(b, benchB.x, benchB.z, benchB.ry, '의자에 앉기');
+  b.station('bench', '의자에 앉기', 'seat', benchB.x, benchB.z, 2.0, { seat: { x: benchB.x, z: benchB.z, facing: benchB.ry + Math.PI, height: 0.47 } });
   b.station('walk', '산책길에서 묵상', 'prayer', 6.6, 5.2, 2.6, { prayer: '산책길에서 묵상', icon: '🌾' });
   b.ring(6.6, 5.2, 0.9, 0xd8e4c0, 0.3);
   b.station('exit', '마당으로 돌아가기', 'door', 0, 14.2, 2.4, { to: 0, auto: true, icon: '🚪' });
