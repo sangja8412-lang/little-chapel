@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129173322';
-import { repeat } from './textures.js?v=261129173322';
+import THREE from './three-loader.js?v=261129173331';
+import { repeat } from './textures.js?v=261129173331';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -372,7 +372,6 @@ function maryStatue(b, x, z, scale = 1) {
   g.add(rim);
 
   const lathe = (points, material, y) => {
-    자: 0;
     const mesh = new THREE.Mesh(new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), 26), material);
     mesh.position.y = y;
     mesh.castShadow = true;
