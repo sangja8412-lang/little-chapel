@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130052617';
-import { repeat } from './textures.js?v=261130052617';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130052617';
+import THREE from './three-loader.js?v=261130053345';
+import { repeat } from './textures.js?v=261130053345';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130053345';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1204,7 +1204,8 @@ export function buildGarden(scene, M, T) {
   // clearing in front of the grotto
   b.box(11, 0.05, 7, M.cobble(4, 3, 0xcfc8ba), 0, 0.02, -6.2, { cast: false });
 
-  // grotto rocks in an arch
+  // grotto rocks in an arch — set back behind the Madonna so no boulder
+  // leans in front of her face; the mouth of the cave stays open
   const grottoZ = -10.6;
   const rockMat = M.rock(1, 1, 0xa8a196);
   for (let i = 0; i < 30; i += 1) {
@@ -1214,8 +1215,8 @@ export function buildGarden(scene, M, T) {
     const y = 0.4 + Math.sin(a) * r;
     if (Math.abs(x) < 1.6 && Math.sin(a) < 0.15) continue;
     const geo = new THREE.DodecahedronGeometry(0.9 + rand() * 0.5, 0);
-    const mesh = b.add(geo, rockMat, { x: x, y: Math.max(0.4, y * 0.72), z: grottoZ + (rand() - 0.5) * 1.2, ry: rand() * TAU, cast: true, receive: true });
-    mesh.scale.set(1.3 + rand() * 0.6, 1.0 + rand() * 0.5, 1.2 + rand() * 0.5);
+    const mesh = b.add(geo, rockMat, { x: x, y: Math.max(0.4, y * 0.72), z: grottoZ - 0.75 + (rand() - 0.5) * 0.5, ry: rand() * TAU, cast: true, receive: true });
+    mesh.scale.set(1.3 + rand() * 0.6, 1.0 + rand() * 0.5, 1.05 + rand() * 0.35);
   }
   // boulder cluster on top
   for (let i = 0; i < 12; i += 1) {
