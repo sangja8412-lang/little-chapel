@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129233407';
-import { repeat } from './textures.js?v=261129233407';
+import THREE from './three-loader.js?v=261129233533';
+import { repeat } from './textures.js?v=261129233533';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -622,10 +622,10 @@ function standingJoseph(mats, { seed = 4.1, scale = 1 } = {}) {
 
   // cloak drawn over the left shoulder and falling down the front
   const cloak = mesh(lathe([
-    [0.09, 0.83], [0.12, 0.80], [0.145, 0.75], [0.163, 0.69], [0.178, 0.62],
-    [0.19, 0.54], [0.20, 0.45], [0.209, 0.36], [0.216, 0.27], [0.222, 0.19], [0.226, 0.13],
+    [0.095, 0.845], [0.125, 0.81], [0.15, 0.755], [0.168, 0.69], [0.182, 0.62],
+    [0.194, 0.54], [0.204, 0.45], [0.213, 0.36], [0.220, 0.27], [0.226, 0.19], [0.230, 0.13],
   ], 56, {
-    phiStart: -1.45, phiLength: 2.0,
+    phiStart: -1.62, phiLength: 1.05,
     drape: { amp: 0.06, freq: 5, seed: 9.3, heightAmp: (t) => 0.4 + 1.0 * t },
     hem: { amp: 0.02, freq: 4, seed: 2.2, below: 0.04 },
   }), mats.brownRobe);
