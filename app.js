@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261129203008';
-import { ChapelAudio } from './audio.js?v=261129203008';
+import { ChapelWorld } from './world.js?v=261129203338';
+import { ChapelAudio } from './audio.js?v=261129203338';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -389,6 +389,8 @@ function startPrayer(label) {
   S.praying = true;
   S.prayLabel = label || '조용한 기도';
   S.prayTarget = 1;
+  // prayer mode has its own camera; settle the gaze back to the resting framing
+  S.camTilt = 0;
   const card = $('#prayerCard');
   $('#prayerText').textContent = PRAYER_TEXT;
   card.hidden = false;
