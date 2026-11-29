@@ -111,7 +111,7 @@ function buildCharacter(T) {
   for (const side of [-1, 1]) {
     const key = side < 0 ? 'L' : 'R';
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.195, 0.45, 0);
+    shoulder.position.set(side * 0.235, 0.44, 0);
     spine.add(shoulder);
     const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.2, 4, 10), mats.coat);
     upper.position.y = -0.13;
@@ -159,7 +159,7 @@ function buildCharacter(T) {
     legs[key] = { hip, knee, shoe };
   }
 
-  const fill = new THREE.PointLight(0xffe6c4, 1.6, 4.2, 2);
+  const fill = new THREE.PointLight(0xffe6c4, 3.4, 5.2, 2);
   fill.position.set(0, 2.4, 0.6);
   root.add(fill);
 

@@ -17,6 +17,9 @@ export function createMaterials(T) {
   };
   const std = options => new THREE.MeshStandardMaterial(options);
   return {
+    stoneUv: (scale = 0.33, tint = 0xffffff) => get(`stoneUv|${scale}|${tint}`, () => std({
+      map: repeat(T.stone, scale, scale), bumpMap: repeat(T.stoneBump, scale, scale), bumpScale: 0.06, color: tint, roughness: 0.94,
+    })),
     stone: (rx = 2, ry = 2, tint = 0xffffff, rough = 0.94) => get(`stone|${rx}|${ry}|${tint}|${rough}`, () => std({
       map: repeat(T.stone, rx, ry), bumpMap: repeat(T.stoneBump, rx, ry), bumpScale: 0.12, color: tint, roughness: rough, metalness: 0,
     })),
@@ -93,6 +96,26 @@ function lancetGeometry(w, h) {
   for (let i = 0; i < pos.count; i += 1) {
     uv.setXY(i, (pos.getX(i) + r) / w, pos.getY(i) / h);
   }
+  return geo;
+}
+
+function archedWallGeometry(width, height, archWidth, archHeight, depth) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-width / 2, 0);
+  shape.lineTo(width / 2, 0);
+  shape.lineTo(width / 2, height);
+  shape.lineTo(-width / 2, height);
+  shape.closePath();
+  const r = archWidth / 2;
+  const hole = new THREE.Path();
+  hole.moveTo(-r, 0);
+  hole.lineTo(r, 0);
+  hole.lineTo(r, archHeight - r);
+  hole.absarc(0, archHeight - r, r, 0, Math.PI, false);
+  hole.lineTo(-r, 0);
+  shape.holes.push(hole);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 });
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -407,45 +430,52 @@ export function buildCourtyard(scene, M, T) {
     b.box(2.4, 0.06, 2.4, M.cobble(1, 1), x, 0.02, z, { cast: false, ry: t * 0.7 });
   }
 
-  // chapel facade
+  // chapel facade — a real arched opening cut through the stone wall
   const frontZ = -9.2;
-  b.box(18.6, 11.4, 0.9, M.stone(3, 2, 0xcabfae), 0, 5.7, frontZ - 0.45);
-  // doorway
-  b.box(8.0, 9.6, 0.3, M.stone(3, 2, 0xcabfae), -5.05, 4.8, frontZ + 0.02);
-  b.box(8.0, 9.6, 0.3, M.stone(3, 2, 0xcabfae), 5.05, 4.8, frontZ + 0.02);
-  b.box(3.3, 6.4, 0.3, M.stone(3, 2, 0xcabfae), 0, 8.2, frontZ + 0.02);
-  // door recess + wood
-  b.box(3.0, 5.0, 0.5, M.dark(0x120f0c), 0, 2.5, frontZ + 0.3, { cast: false });
+  const facadeMesh = new THREE.Mesh(
+    archedWallGeometry(18.6, 11.0, 3.7, 5.9, 0.9),
+    M.stoneUv(0.34, 0xcabfae),
+  );
+  facadeMesh.position.set(0, 0, frontZ - 0.9);
+  facadeMesh.castShadow = true;
+  facadeMesh.receiveShadow = true;
+  b.group.add(facadeMesh);
+  // recess behind the doors
+  b.box(3.6, 5.9, 0.3, M.dark(0x120f0c), 0, 2.95, frontZ - 0.74, { cast: false });
   for (const side of [-1, 1]) {
-    b.box(1.34, 4.7, 0.12, M.woodDark(2, 3), side * 0.7, 2.35, frontZ + 0.12, { cast: false });
+    b.box(1.66, 5.0, 0.14, M.woodDark(2, 3), side * 0.85, 2.5, frontZ - 0.16, { cast: false });
+    b.cyl(0.05, 0.05, 0.22, 8, M.brass(0xd8b878), side * 0.14, 2.4, frontZ - 0.06, { rx: Math.PI / 2 });
   }
-  b.box(3.2, 0.16, 0.16, M.stone(1, 1, 0xbdb1a0), 0, 4.9, frontZ + 0.25);
-  b.add(new THREE.TorusGeometry(1.55, 0.19, 8, 28, Math.PI), M.stone(2, 1, 0xc2b6a4), { x: 0, y: 4.9, z: frontZ + 0.26, cast: true });
+  b.add(new THREE.TorusGeometry(1.85, 0.2, 8, 30, Math.PI), M.stone(2, 1, 0xc2b6a4), { x: 0, y: 4.05, z: frontZ + 0.02, cast: true });
   // door steps
   for (let i = 0; i < 3; i += 1) {
-    b.box(4.6 - i * 0.3, 0.16, 1.1 - i * 0.18, M.stone(2, 1, 0xb9ad9b), 0, 0.08 + i * 0.16, frontZ + 1.2 - i * 0.28, { cast: false });
+    b.box(5.0 - i * 0.35, 0.16, 1.2 - i * 0.2, M.stone(2, 1, 0xb9ad9b), 0, 0.08 + i * 0.16, frontZ + 1.3 - i * 0.3, { cast: false });
   }
   // rose window
-  const rose = b.add(new THREE.CircleGeometry(1.55, 40), M.glass(repeat(T.glassRose, 1, 1), 1.15), { x: 0, y: 8.1, z: frontZ + 0.03, cast: false });
+  const rose = b.add(new THREE.CircleGeometry(1.5, 40), M.glass(repeat(T.glassRose, 1, 1), 1.25), { x: 0, y: 8.45, z: frontZ + 0.03, cast: false });
   rose.receiveShadow = false;
-  b.add(new THREE.TorusGeometry(1.66, 0.14, 8, 32), M.stone(2, 1, 0xc7bbaa), { x: 0, y: 8.1, z: frontZ + 0.06 });
+  b.add(new THREE.TorusGeometry(1.62, 0.15, 8, 32), M.stone(2, 1, 0xc7bbaa), { x: 0, y: 8.45, z: frontZ + 0.06 });
   // facade details: pilasters, small lancets
-  for (const x of [-8.0, -3.1, 3.1, 8.0]) {
-    b.box(0.9, 11.4, 0.35, M.stone(1, 2, 0xb4a897), x, 5.7, frontZ + 0.12);
+  for (const x of [-8.0, -3.6, 3.6, 8.0]) {
+    b.box(0.9, 11.0, 0.35, M.stone(1, 2, 0xb4a897), x, 5.5, frontZ + 0.12);
+    b.box(1.15, 0.28, 0.5, M.stone(1, 1, 0xc7bbaa), x, 11.05, frontZ + 0.14);
   }
-  for (const x of [-5.6, 5.6]) {
-    b.add(lancetGeometry(1.4, 4.4), M.glass(repeat(T.glassLancet, 1, 1), 0.9), { x, y: 4.4, z: frontZ + 0.05, cast: false });
-    b.add(new THREE.TorusGeometry(0.72, 0.1, 8, 22, Math.PI), M.stone(1, 1, 0xc2b6a4), { x, y: 8.8, z: frontZ + 0.05 });
+  for (const x of [-5.7, 5.7]) {
+    b.add(lancetGeometry(1.5, 4.2), M.glass(repeat(T.glassLancet, 1, 1), 0.95), { x, y: 4.6, z: frontZ + 0.05, cast: false });
+    b.add(new THREE.TorusGeometry(0.8, 0.11, 8, 22, Math.PI), M.stone(1, 1, 0xc2b6a4), { x, y: 8.8, z: frontZ + 0.05 });
+    b.box(0.26, 4.2, 0.2, M.stone(1, 1, 0xc2b6a4), x - 0.86, 6.7, frontZ + 0.05);
+    b.box(0.26, 4.2, 0.2, M.stone(1, 1, 0xc2b6a4), x + 0.86, 6.7, frontZ + 0.05);
+    b.box(2.0, 0.18, 0.26, M.stone(1, 1, 0xc2b6a4), x, 4.55, frontZ + 0.05);
   }
   // gable + roof behind the facade
   const gable = new THREE.Shape();
   gable.moveTo(-9.3, 0);
   gable.lineTo(9.3, 0);
-  gable.lineTo(9.3, 1.2);
-  gable.lineTo(0, 5.4);
-  gable.lineTo(-9.3, 1.2);
+  gable.lineTo(9.3, 1.4);
+  gable.lineTo(0, 5.8);
+  gable.lineTo(-9.3, 1.4);
   gable.closePath();
-  const gableMesh = b.add(new THREE.ExtrudeGeometry(gable, { depth: 0.6, bevelEnabled: false }), M.stone(2, 1, 0xbfb3a2), { x: 0, y: 10.6, z: frontZ - 0.5 });
+  const gableMesh = b.add(new THREE.ExtrudeGeometry(gable, { depth: 0.6, bevelEnabled: false }), M.stoneUv(0.34, 0xbfb3a2), { x: 0, y: 10.9, z: frontZ - 0.56 });
   gableMesh.castShadow = true;
   // roof plane
   const roofMat = M.stone(4, 2, 0x53505a, 0.85);
@@ -548,8 +578,8 @@ export function buildCourtyard(scene, M, T) {
   scene.environment = T.env;
   scene.environmentIntensity = 0.35;
 
-  scene.add(new THREE.HemisphereLight(0x9fb4d8, 0x2b2a22, 0.55));
-  const moonLight = new THREE.DirectionalLight(0xb9c8ef, 1.35);
+  scene.add(new THREE.HemisphereLight(0x9fb4d8, 0x33322a, 0.9));
+  const moonLight = new THREE.DirectionalLight(0xc4d1f2, 1.9);
   moonLight.position.set(-16, 22, -14);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(2048, 2048);
@@ -562,9 +592,16 @@ export function buildCourtyard(scene, M, T) {
   moonLight.shadow.bias = -0.0006;
   moonLight.shadow.normalBias = 0.03;
   scene.add(moonLight);
-  const doorLight = new THREE.PointLight(0xffc27a, 14, 12, 2);
-  doorLight.position.set(0, 4.4, frontZ + 1.6);
+  const doorLight = new THREE.PointLight(0xffc27a, 22, 14, 2);
+  doorLight.position.set(0, 4.6, frontZ + 1.8);
   scene.add(doorLight);
+  for (const side of [-1, 1]) {
+    const up = new THREE.SpotLight(0xffd7a0, 22, 14, 0.55, 0.7, 1.6);
+    up.position.set(side * 4.6, 0.4, frontZ + 2.2);
+    up.target.position.set(side * 4.2, 8.0, frontZ);
+    scene.add(up);
+    scene.add(up.target);
+  }
   b.anim.push((t) => {
     doorLight.intensity = 13 + Math.sin(t * 2.1) * 0.8;
   });
@@ -582,8 +619,8 @@ export function buildCourtyard(scene, M, T) {
     flames: b.flames,
     anim: b.anim,
     markers: b.markers,
-    spawn: { x: 0, z: 13.6, facing: 0 },
-    cameraBounds: { minX: -13.5, maxX: 13.5, minZ: -9.8, maxZ: 17.5 },
+    spawn: { x: 0, z: 10.2, facing: 0 },
+    cameraBounds: { minX: -11.6, maxX: 11.6, minZ: -7.9, maxZ: 14.2 },
     sky: T.sky,
     exposure: 1.0,
   };
@@ -618,11 +655,13 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   }
   // back wall (altar end)
   b.box(W * 2 + 1.6, wallH, 0.8, M.stone(4, 3, 0xa1968a), 0, wallH / 2, Z0 - 0.4);
-  // front wall with the entrance arch
-  b.box(7.2, wallH, 0.8, M.stone(3, 3, 0xa89c8c), -5.3, wallH / 2, Z1 + 0.4);
-  b.box(7.2, wallH, 0.8, M.stone(3, 3, 0xa89c8c), 5.3, wallH / 2, Z1 + 0.4);
-  b.box(3.4, 2.2, 0.8, M.stone(2, 2, 0xa89c8c), 0, 8.2, Z1 + 0.4);
-  b.add(new THREE.TorusGeometry(1.7, 0.2, 8, 28, Math.PI), M.stone(2, 2, 0xb2a696), { x: 0, y: 5.4, z: Z1 + 0.35 });
+  // front wall with a real arched entrance
+  const entryWall = new THREE.Mesh(archedWallGeometry(W * 2 + 1.6, wallH, 3.4, 5.6, 0.8), M.stoneUv(0.36, 0xa89c8c));
+  entryWall.position.set(0, 0, Z1);
+  entryWall.castShadow = true;
+  entryWall.receiveShadow = true;
+  b.group.add(entryWall);
+  b.add(new THREE.TorusGeometry(1.7, 0.2, 8, 28, Math.PI), M.stone(2, 2, 0xb2a696), { x: 0, y: 3.9, z: Z1 + 0.02 });
   // doors
   b.box(3.1, 5.4, 0.4, M.dark(0x141110), 0, 2.7, Z1 + 0.55, { cast: false });
   for (const side of [-1, 1]) {
@@ -630,8 +669,8 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     b.sphere(0.06, M.brass(), side * 0.12, 2.6, Z1 + 0.22);
   }
   // rose window over the door
-  b.add(new THREE.CircleGeometry(1.12, 36), M.glass(repeat(T.glassRose, 1, 1), 1.1), { x: 0, y: 8.3, z: Z1 + 0.01, cast: false });
-  b.add(new THREE.TorusGeometry(1.22, 0.12, 8, 30), M.stone(2, 1, 0xc2b6a4), { x: 0, y: 8.3, z: Z1 + 0.03 });
+  b.add(new THREE.CircleGeometry(1.12, 36), M.glass(repeat(T.glassRose, 1, 1), 1.1), { x: 0, y: 8.3, z: Z1 - 0.02, cast: false });
+  b.add(new THREE.TorusGeometry(1.22, 0.12, 8, 30), M.stone(2, 1, 0xc2b6a4), { x: 0, y: 8.3, z: Z1 - 0.03 });
 
   // windows + shafts + pools
   const windowZ = [-6.6, -1.6, 3.4, 8.4];
