@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129171339';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129171339';
-import { createTextures } from './textures.js?v=261129171339';
+import THREE from './three-loader.js?v=261129171442';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129171442';
+import { createTextures } from './textures.js?v=261129171442';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -291,7 +291,7 @@ export class ChapelWorld {
     const swing = Math.sin(phase) * 0.62 * walk * (1 - sit);
     const swing2 = Math.sin(phase + Math.PI) * 0.62 * walk * (1 - sit);
 
-    c.hips.position.y = THREE.MathUtils.lerp(0.9, 0.47, sit) + Math.sin(phase * 2) * 0.018 * walk * (1 - sit);
+    c.hips.position.y = THREE.MathUtils.lerp(0.9, 0.5, sit) + Math.sin(phase * 2) * 0.018 * walk * (1 - sit);
     c.spine.rotation.x = -0.03 + sit * 0.03 - pray * 0.03;
     c.spine.rotation.y = Math.sin(phase) * 0.06 * walk * (1 - sit);
     c.headPivot.rotation.x = pray * 0.3 + Math.sin(this.time * 1.1) * 0.012;

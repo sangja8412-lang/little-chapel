@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129171339';
-import { repeat } from './textures.js?v=261129171339';
+import THREE from './three-loader.js?v=261129171442';
+import { repeat } from './textures.js?v=261129171442';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -812,8 +812,12 @@ export function buildInterior(scene, M, T, candleCount = 0) {
       kneeler.castShadow = true;
       g.add(kneeler);
       for (const end of [-1, 1]) {
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.15, 0.7), pewDark);
-        panel.position.set(end * 2.38, 0.55, -0.02);
+        const inner = end === -side;
+        const panel = new THREE.Mesh(
+          inner ? new THREE.BoxGeometry(0.1, 0.5, 0.62) : new THREE.BoxGeometry(0.1, 1.15, 0.7),
+          pewDark,
+        );
+        panel.position.set(end * 2.38, inner ? 0.5 : 0.55, -0.02);
         panel.castShadow = true;
         g.add(panel);
       }
