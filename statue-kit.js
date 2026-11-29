@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129231726';
-import { repeat } from './textures.js?v=261129231726';
+import THREE from './three-loader.js?v=261129231949';
+import { repeat } from './textures.js?v=261129231949';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -520,7 +520,7 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
   g.add(head);
 
 
-  const h = halo(mats, { r: 0.126, y: 0.946, z: -0.105, tilt: -0.08 });
+  const h = halo(mats, { r: 0.124, y: 0.95, z: -0.09, tilt: -0.02 });
   h.position.x = 0.004;
   g.add(h);
 
@@ -700,10 +700,6 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
     base.position.set(side * (archR + 0.035), 0.08, -0.04);
     group.add(base);
   }
-  // keystone
-  const key = mesh(new THREE.BoxGeometry(0.13, 0.2, 0.16), frameMat);
-  key.position.set(0, 0.16 + nicheH + 0.02, -0.03);
-  group.add(key);
 
   // the statue on its turned stone plinth
   const base = plinth(mats, { r: 0.42, h: 0.2 });
@@ -729,7 +725,7 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.add(shadow);
 
   // warm downlight in the niche
-  const spot = new THREE.SpotLight(0xffdcae, 20, 11, 0.36, 0.62, 1.5);
+  const spot = new THREE.SpotLight(0xffdcae, 13, 11, 0.38, 0.66, 1.45);
   spot.position.set(0.45, 3.7, 1.5);
   spot.target.position.set(0, 1.15, -0.05);
   group.add(spot.target);
