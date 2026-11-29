@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129230843';
-import { repeat } from './textures.js?v=261129230843';
+import THREE from './three-loader.js?v=261129230930';
+import { repeat } from './textures.js?v=261129230930';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -263,14 +263,14 @@ function headGroup(mats, { painted = true, tilt = 0.14, beard = false } = {}) {
     socket.position.set(side * 0.024, 0.004, 0.049);
     socket.scale.set(1.15, 0.72, 0.5);
     g.add(socket);
-    const eye = mesh(new THREE.SphereGeometry(0.0088, 14, 12), painted ? mats.eyeWhite : mats.whiteShade);
-    eye.position.set(side * 0.024, 0.005, 0.054);
-    eye.scale.set(1.05, 0.72, 0.5);
+    const eye = mesh(new THREE.SphereGeometry(0.0082, 14, 12), painted ? mats.eyeWhite : mats.whiteShade);
+    eye.position.set(side * 0.024, 0.004, 0.054);
+    eye.scale.set(1.1, 0.5, 0.45);
     g.add(eye);
     if (painted) {
-      const iris = mesh(new THREE.SphereGeometry(0.0048, 12, 10), mats.eye);
-      iris.position.set(side * 0.024, 0.005, 0.058);
-      iris.scale.set(1, 0.95, 0.5);
+      const iris = mesh(new THREE.SphereGeometry(0.0042, 12, 10), mats.eye);
+      iris.position.set(side * 0.024, 0.004, 0.058);
+      iris.scale.set(1, 0.8, 0.45);
       g.add(iris);
     }
     const lid = mesh(new THREE.TorusGeometry(0.0125, 0.0028, 6, 16, Math.PI * 0.92), shade);
@@ -313,7 +313,7 @@ function headGroup(mats, { painted = true, tilt = 0.14, beard = false } = {}) {
   }
 
   g.rotation.x = tilt;
-  g.scale.setScalar(1.08);
+  g.scale.setScalar(1.0);
   return g;
 }
 
@@ -480,7 +480,7 @@ function figureBody({ mats, robeMat, mantleMat, veilMat, mantle = true, veil = t
   // veil: over the crown, down the sides of the face and onto the shoulders
   if (veil) {
     const vGeo = lathe([
-      [0.0, 0.968], [0.016, 0.964], [0.033, 0.956], [0.050, 0.945], [0.062, 0.930],
+      [0.0, 0.958], [0.015, 0.954], [0.031, 0.946], [0.050, 0.945], [0.062, 0.930],
       [0.070, 0.912], [0.074, 0.893], [0.075, 0.872], [0.074, 0.852], [0.080, 0.830],
       [0.094, 0.806], [0.110, 0.782], [0.124, 0.758], [0.134, 0.734],
     ], 64, {
@@ -491,8 +491,8 @@ function figureBody({ mats, robeMat, mantleMat, veilMat, mantle = true, veil = t
     const veilMesh = mesh(vGeo, veilMat || robeMat);
     g.add(veilMesh);
     // the rim of the veil framing the face
-    const rim = mesh(new THREE.TorusGeometry(0.077, 0.0075, 8, 44, Math.PI * 1.28), veilMat || robeMat);
-    rim.position.set(0, 0.893, 0.012);
+    const rim = mesh(new THREE.TorusGeometry(0.072, 0.0072, 8, 44, Math.PI * 1.28), veilMat || robeMat);
+    rim.position.set(0, 0.893, 0.014);
     rim.rotation.z = -Math.PI * 0.14;
     g.add(rim);
   }
@@ -529,25 +529,25 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
   hair.position.set(0.004, 0.902, 0.006);
   g.add(hair);
 
-  const h = halo(mats, { r: 0.092, y: 0.944, z: -0.092, tilt: -0.40 });
+  const h = halo(mats, { r: 0.086, y: 0.936, z: -0.115, tilt: -0.14 });
   h.position.x = 0.004;
   g.add(h);
 
   if (painted) {
     // a blue sash gathered at the waist, its ends falling down the front
-    const band = mesh(new THREE.TorusGeometry(0.134, 0.017, 8, 48), mats.blueMantle);
-    band.position.set(0, 0.596, 0.004);
+    const band = mesh(new THREE.TorusGeometry(0.152, 0.019, 8, 48), mats.blueMantle);
+    band.position.set(0, 0.592, 0.004);
     band.rotation.x = Math.PI / 2;
     band.scale.set(1.0, 0.94, 1.0);
     g.add(band);
     for (const side of [-1, 1]) {
       const tail = mesh(new THREE.BoxGeometry(0.032, 0.2, 0.012), mats.blueMantle);
-      tail.position.set(side * 0.028, 0.49, 0.128);
+      tail.position.set(side * 0.03, 0.482, 0.148);
       tail.rotation.set(0.1, side * 0.18, side * 0.06);
       g.add(tail);
     }
     const knot = mesh(new THREE.SphereGeometry(0.026, 14, 12), mats.blueMantle);
-    knot.position.set(0, 0.592, 0.134);
+    knot.position.set(0, 0.588, 0.158);
     knot.scale.set(1.2, 0.8, 0.7);
     g.add(knot);
   }
@@ -585,7 +585,7 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
     childHead.position.set(0, 0.098, 0.01);
     childHead.scale.set(0.95, 1.03, 0.95);
     child.add(childHead);
-    const childHalo = halo(mats, { r: 0.038, y: 0.102, z: -0.05, stars: 0, tilt: -0.18 });
+    const childHalo = halo(mats, { r: 0.032, y: 0.098, z: -0.062, stars: 0, tilt: -0.1 });
     child.add(childHalo);
     for (const side of [-1, 1]) {
       const arm = mesh(new THREE.CapsuleGeometry(0.011, 0.035, 4, 8), painted ? mats.skin : mats.whiteRobe);
@@ -691,6 +691,7 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   shape.absarc(0, nicheH - archR, archR, 0, Math.PI, false);
   shape.lineTo(-nicheW / 2, 0);
   const back = mesh(new THREE.ShapeGeometry(shape, 32), backMat, { cast: false });
+  back.scale.set(0.965, 0.985, 1);
   back.position.set(0, 0.16, -0.1);
   back.receiveShadow = true;
   group.add(back);
