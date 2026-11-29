@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129172553';
-import { repeat } from './textures.js?v=261129172553';
+import THREE from './three-loader.js?v=261129172859';
+import { repeat } from './textures.js?v=261129172859';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1051,7 +1051,7 @@ export function buildGarden(scene, M, T) {
 
   // grotto rocks in an arch
   const grottoZ = -10.6;
-  const rockMat = M.rock(1, 1, 0xb9b0a0);
+  const rockMat = M.rock(1, 1, 0xa8a196);
   for (let i = 0; i < 30; i += 1) {
     const a = (i / 30) * Math.PI * 1.98 - 0.05;
     const r = 3.3;
@@ -1066,7 +1066,7 @@ export function buildGarden(scene, M, T) {
   for (let i = 0; i < 12; i += 1) {
     const geo = new THREE.DodecahedronGeometry(1.0 + rand() * 0.8, 0);
     b.add(geo, rockMat, {
-      x: (rand() - 0.5) * 7.2, y: 3.4 + rand() * 1.6, z: grottoZ - 0.4 + (rand() - 0.5) * 2.2, ry: rand() * TAU,
+      x: (rand() - 0.5) * 7.2, y: 3.0 + rand() * 1.6, z: grottoZ - 1.3 + (rand() - 0.5) * 1.8, ry: rand() * TAU,
     }).scale.set(1.4, 0.9, 1.2);
   }
   // cave darkness
@@ -1077,8 +1077,8 @@ export function buildGarden(scene, M, T) {
   b.rect(3.9, grottoZ + 0.4, 3.0, 3.2);
 
   // statue of Mary
-  maryStatue(b, 0, grottoZ + 0.9, 1.0);
-  b.circle(0, grottoZ + 0.9, 1.0);
+  maryStatue(b, 0, grottoZ + 0.9, 0.62);
+  b.circle(0, grottoZ + 0.9, 0.75);
   b.station('rosary', '묵주기도', 'rosary', 0, -6.6, 3.2, { prayer: '묵주기도 한 단', icon: '📿' });
   b.ring(0, -6.6, 1.1, 0xc9d8ff, 0.42);
 
@@ -1088,10 +1088,10 @@ export function buildGarden(scene, M, T) {
     b.box(0.16, 0.2, 0.16, M.cloth(0x7a1d18, 0.5), x, 0.1, grottoZ + 1.9);
     b.flame(x, 0.3, grottoZ + 1.9, { scale: 0.9 });
   }
-  const candleLight = new THREE.PointLight(0xffa34c, 7, 8, 2);
+  const candleLight = new THREE.PointLight(0xffa34c, 5.6, 7, 2);
   candleLight.position.set(0, 1.1, grottoZ + 2.0);
   scene.add(candleLight);
-  b.anim.push((t) => { candleLight.intensity = 6.4 + Math.sin(t * 2.7) * 0.6 + Math.sin(t * 6.1) * 0.3; });
+  b.anim.push((t) => { candleLight.intensity = 5.2 + Math.sin(t * 2.7) * 0.5 + Math.sin(t * 6.1) * 0.25; });
 
   // rosary stones in front of the statue
   for (let i = 0; i < 10; i += 1) {
@@ -1115,7 +1115,12 @@ export function buildGarden(scene, M, T) {
   // trees, bushes, flowers
   const spots = [[-7.6, 8.6, 1.2], [-9.2, 1.4, 1.0], [-7.2, -6.4, 0.95], [8.0, 9.4, 1.1], [9.4, 2.2, 0.9], [7.6, -7.2, 1.0], [-10.6, -2.4, 0.85], [10.6, 12.2, 0.9]];
   spots.forEach(([x, z, s], i) => tree(b, x, z, s, i * 11 + 2));
-  for (let i = 0; i < 16; i += 1) bush(b, (rand() - 0.5) * 26, -8 + (rand() - 0.5) * 30, 0.8 + rand() * 0.8, i + 20);
+  for (let i = 0; i < 16; i += 1) {
+    const bx = (rand() - 0.5) * 26;
+    const bz = -8 + (rand() - 0.5) * 30;
+    if (bz < -3.5 && Math.abs(bx) < 4.2) continue;
+    bush(b, bx, bz, 0.8 + rand() * 0.8, i + 20);
+  }
   const flowerColors = [0xe8b7c6, 0xf0e2a8, 0xcbd8f0, 0xf3c9a8, 0xffffff];
   const flowerGeo = new THREE.SphereGeometry(0.055, 6, 5);
   for (let i = 0; i < 70; i += 1) {
