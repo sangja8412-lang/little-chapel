@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129232948';
-import { repeat } from './textures.js?v=261129232948';
+import THREE from './three-loader.js?v=261129232954';
+import { repeat } from './textures.js?v=261129232954';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
