@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129171633';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129171633';
-import { createTextures } from './textures.js?v=261129171633';
+import THREE from './three-loader.js?v=261129171646';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129171646';
+import { createTextures } from './textures.js?v=261129171646';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -318,6 +318,20 @@ export class ChapelWorld {
     c.torso.scale.y = 1 + breath * 0.012 + pray * 0.01;
     c.shadow.material.opacity = 0.55 - sit * 0.05;
     c.shadow.position.y = 0.02;
+  }
+
+  snapCamera(x, z, facing) {
+    const floor = this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
+    const dist = 5.6;
+    const pitch = 0.3;
+    this.cameraPos.set(
+      x + Math.sin(facing) * dist * Math.cos(pitch),
+      floor + 1.12 + Math.sin(pitch) * dist + 0.15,
+      z + Math.cos(facing) * dist * Math.cos(pitch),
+    );
+    this.lookTarget.set(x, floor + 1.12, z);
+    this.camera.position.copy(this.cameraPos);
+    this.camera.lookAt(this.lookTarget);
   }
 
   updateCamera(dt, state) {

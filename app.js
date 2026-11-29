@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261129171633';
-import { ChapelAudio } from './audio.js?v=261129171633';
+import { ChapelWorld } from './world.js?v=261129171646';
+import { ChapelAudio } from './audio.js?v=261129171646';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -579,6 +579,7 @@ function enterRoom(index, point, done) {
     S.reachTarget = 0;
     S.doorCooldown = 0.9;
     S.nearStation = null;
+    world.snapCamera(S.x, S.z, S.facing);
     updateSpaceLabel();
     audio.bell(index === 1 ? 1 : 0.82, 0.07);
     setTimeout(() => {
@@ -803,6 +804,7 @@ function update(dt) {
 
   if (canMove && stick.mag > 0.12) {
     S.path = [];
+    S.pending = null;
     const forward = -stick.y;
     const side = stick.x;
     const fx = -Math.sin(S.camYaw);
@@ -849,7 +851,10 @@ function update(dt) {
     const e = ease(clamp(S.sit, 0, 1));
     S.x = S.seatFrom.x + (S.seatTo.x - S.seatFrom.x) * e;
     S.z = S.seatFrom.z + (S.seatTo.z - S.seatFrom.z) * e;
-    S.facing += (S.seatFacing - S.facing) * Math.min(1, dt * 6);
+    let turn = S.seatFacing - S.facing;
+    while (turn > Math.PI) turn -= Math.PI * 2;
+    while (turn < -Math.PI) turn += Math.PI * 2;
+    S.facing += turn * Math.min(1, dt * 6);
     if (!S.sitOn && S.sit < 0.02) S.sit = 0;
   }
   S.pray += (S.prayTarget - S.pray) * Math.min(1, dt * 3.2);
@@ -917,6 +922,7 @@ function boot() {
   S.z = spawn.z;
   S.facing = spawn.facing;
   S.camYaw = spawn.facing;
+  world.snapCamera(S.x, S.z, S.facing);
   updateSpaceLabel();
   updateBadge();
   updateActionBar();
