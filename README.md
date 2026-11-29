@@ -1,6 +1,6 @@
-# 작은 성당 · Little Chapel
+# 작은 기도실 · 걸어서 만나는 기도의 공간
 
-Three.js r170 WebGL로 지은 3D 성당 산책 웹앱입니다. 캐릭터가 걸어서 성당 마당, 성당 내부, 성모동산을 오가며 앉고, 기도하고, 초를 밝힙니다.
+Three.js r170 WebGL로 지은 3D 기도 산책 웹앱입니다. 캐릭터가 걸어서 작은 성당 마당, 성당 안, 성모동산을 오가며 앉고, 기도하고, 초를 밝힙니다. 제대 좌우 아치 니치의 성모상·요셉상과 성모동산 성모상, 제대보의 십자가 예수상은 `statue-kit.js`의 절차적 조각으로 만들었습니다.
 
 - 라이브: https://sangja8412-lang.github.io/little-chapel/
 - 아이폰 390×844 미리보기: https://sangja8412-lang.github.io/little-chapel/mobile-preview.html
@@ -18,6 +18,7 @@ python3 -m http.server 8000
 
 - `index.html` · `style.css` — 글래스모피즘 HUD와 시트 UI
 - `app.js` — 이동·충돌·A* 경로탐색, 앉기/기도/초 봉헌/묵주기도/고해소, 기도 기록(`chapel-prayers`)
+- `statue-kit.js` — 성모상·요셉상·성모동산 성모상·십자가 예수상 조형과 아치 니치·조명
 - `world.js` — 렌더러, 3D 캐릭터 리그·자세, 추적/기도 카메라, 촛불·파티클
 - `rooms.js` — 세 공간의 건축·가구·재질·조명·그림자·빛줄기
 - `textures.js` — 절차적 CanvasTexture (석재·대리석·원목·자갈·잔디·스테인드글라스·불꽃·제대화)
