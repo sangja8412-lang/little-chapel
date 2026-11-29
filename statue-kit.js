@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129230800';
-import { repeat } from './textures.js?v=261129230800';
+import THREE from './three-loader.js?v=261129230843';
+import { repeat } from './textures.js?v=261129230843';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -113,13 +113,13 @@ function statueMaterials(T) {
     side: THREE.DoubleSide,
   });
   return {
-    whiteRobe: carved(T.marbleWhite, 0xfcfaf4, 0.34),
+    whiteRobe: carved(T.marbleWhite, 0xf7f2e6, 0.46),
     whiteShade: carved(T.marbleWhite, 0xeee8db, 0.42),
-    blueMantle: carved(T.marbleWhite, 0x9fb6d6, 0.4),
+    blueMantle: carved(T.marbleWhite, 0x8ba6cb, 0.44),
     brownRobe: carved(T.marbleWhite, 0xb08a5c, 0.46),
     creamRobe: carved(T.marbleWhite, 0xf1e7d2, 0.42),
-    skin: new THREE.MeshStandardMaterial({ color: 0xe9c9a6, roughness: 0.56, metalness: 0.0, envMapIntensity: 0.6 }),
-    skinShade: new THREE.MeshStandardMaterial({ color: 0xd9b492, roughness: 0.6 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xdcb693, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.45 }),
+    skinShade: new THREE.MeshStandardMaterial({ color: 0xc9a17f, roughness: 0.66 }),
     hair: new THREE.MeshStandardMaterial({ color: 0x4a3527, roughness: 0.85 }),
     eye: new THREE.MeshStandardMaterial({ color: 0x2a1f19, roughness: 0.35 }),
     eyeWhite: new THREE.MeshStandardMaterial({ color: 0xf2ebdf, roughness: 0.4 }),
@@ -529,9 +529,28 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
   hair.position.set(0.004, 0.902, 0.006);
   g.add(hair);
 
-  const h = halo(mats, { r: 0.096, y: 0.936, z: -0.06, tilt: -0.34 });
+  const h = halo(mats, { r: 0.092, y: 0.944, z: -0.092, tilt: -0.40 });
   h.position.x = 0.004;
   g.add(h);
+
+  if (painted) {
+    // a blue sash gathered at the waist, its ends falling down the front
+    const band = mesh(new THREE.TorusGeometry(0.134, 0.017, 8, 48), mats.blueMantle);
+    band.position.set(0, 0.596, 0.004);
+    band.rotation.x = Math.PI / 2;
+    band.scale.set(1.0, 0.94, 1.0);
+    g.add(band);
+    for (const side of [-1, 1]) {
+      const tail = mesh(new THREE.BoxGeometry(0.032, 0.2, 0.012), mats.blueMantle);
+      tail.position.set(side * 0.028, 0.49, 0.128);
+      tail.rotation.set(0.1, side * 0.18, side * 0.06);
+      g.add(tail);
+    }
+    const knot = mesh(new THREE.SphereGeometry(0.026, 14, 12), mats.blueMantle);
+    knot.position.set(0, 0.592, 0.134);
+    knot.scale.set(1.2, 0.8, 0.7);
+    g.add(knot);
+  }
 
   if (withChild) {
     // the left arm cradles the child; the right hand is raised in prayer
@@ -566,7 +585,7 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
     childHead.position.set(0, 0.098, 0.01);
     childHead.scale.set(0.95, 1.03, 0.95);
     child.add(childHead);
-    const childHalo = halo(mats, { r: 0.044, y: 0.104, z: -0.022, stars: 0, tilt: -0.14 });
+    const childHalo = halo(mats, { r: 0.038, y: 0.102, z: -0.05, stars: 0, tilt: -0.18 });
     child.add(childHalo);
     for (const side of [-1, 1]) {
       const arm = mesh(new THREE.CapsuleGeometry(0.011, 0.035, 4, 8), painted ? mats.skin : mats.whiteRobe);
@@ -661,7 +680,7 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.rotation.y = facing;
 
   // recessed back panel + moulded arch surround
-  const backMat = new THREE.MeshStandardMaterial({ color: 0xd9c3a2, roughness: 0.96, metalness: 0 });
+  const backMat = new THREE.MeshStandardMaterial({ color: 0xc0a683, roughness: 0.96, metalness: 0 });
   const nicheW = 1.34;
   const nicheH = 2.2;
   const archR = nicheW / 2;
@@ -729,12 +748,12 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.add(shadow);
 
   // warm downlight in the niche
-  const spot = new THREE.SpotLight(0xffdcae, 16, 11, 0.46, 0.72, 1.5);
-  spot.position.set(0.5, 4.0, 1.3);
+  const spot = new THREE.SpotLight(0xffdcae, 20, 11, 0.36, 0.62, 1.5);
+  spot.position.set(0.45, 3.7, 1.5);
   spot.target.position.set(0, 1.15, -0.05);
   group.add(spot.target);
   group.add(spot);
-  const fill = new THREE.PointLight(0xffd3a0, 2.6, 4.4, 2);
+  const fill = new THREE.PointLight(0xffcf98, 1.8, 4.0, 2);
   fill.position.set(0, 1.55, 0.85);
   group.add(fill);
 
