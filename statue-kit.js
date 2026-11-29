@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130000818';
-import { repeat } from './textures.js?v=261130000818';
+import THREE from './three-loader.js?v=261130001546';
+import { repeat } from './textures.js?v=261130001546';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -890,10 +890,10 @@ export function buildCrucifix(T, {
 
   const topY = armY + 0.37;
   const ebony = new THREE.MeshStandardMaterial({
-    map: repeat(T.woodDark, 1.6, 5.5), color: 0x2b2019, roughness: 0.68, metalness: 0.03, envMapIntensity: 0.28,
+    map: repeat(T.woodDark, 1.6, 5.5), color: 0x352618, roughness: 0.68, metalness: 0.03, envMapIntensity: 0.28,
   });
   const ebonyGrain = new THREE.MeshStandardMaterial({
-    map: repeat(T.woodDark, 4, 1.2), color: 0x30241b, roughness: 0.66, metalness: 0.03, envMapIntensity: 0.28,
+    map: repeat(T.woodDark, 4, 1.2), color: 0x3a2a1c, roughness: 0.66, metalness: 0.03, envMapIntensity: 0.28,
   });
 
   // the corpus hangs from its outstretched hands, which sit on the crossbeam
@@ -921,7 +921,7 @@ export function buildCrucifix(T, {
   const corpusW = corpusHeight * aspect;
   const corpusGeo = new THREE.PlaneGeometry(corpusW, corpusHeight, 150, 200);
   const corpusMat = new THREE.MeshStandardMaterial({
-    color: 0xf0e5d4, roughness: 0.62, metalness: 0.02, alphaTest: 0.45, envMapIntensity: 0.25, side: THREE.FrontSide,
+    color: 0xe9ddca, roughness: 0.64, metalness: 0.02, alphaTest: 0.45, envMapIntensity: 0.25, side: THREE.FrontSide,
   });
   const corpus = mesh(corpusGeo, corpusMat);
   corpus.position.set(0, corpusTop - corpusHeight / 2, 0.105);
@@ -969,7 +969,7 @@ export function buildCrucifix(T, {
     }, undefined, () => { done(); });
     loader.load(heightUrl, (map) => {
       map.colorSpace = THREE.NoColorSpace;
-      displaceRelief(corpusGeo, map.image, { depth: 0.15 });
+      displaceRelief(corpusGeo, map.image, { depth: 0.2 });
       corpusMat.bumpMap = map;
       corpusMat.bumpScale = 2.4;
       corpusMat.needsUpdate = true;
