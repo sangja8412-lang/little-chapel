@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130053703';
-import { repeat } from './textures.js?v=261130053703';
+import THREE from './three-loader.js?v=261130054504';
+import { repeat } from './textures.js?v=261130054504';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -390,9 +390,8 @@ function halo(mats, { r = 0.1, y = 0, z = -0.045, stars = 12, tilt = -0.24 } = {
 
 /* ------------------------------- plinth -------------------------------- */
 
-function plinth(mats, { r = 0.3, h = 0.2 } = {}) {
+function plinth(mats, { r = 0.3, h = 0.2, mat = mats.stone } = {}) {
   const g = new THREE.Group();
-  const mat = mats.stone;
   const stone = (rt, rb, height, y) => {
     const m = mesh(new THREE.CylinderGeometry(rt, rb, height, 8, 1), mat);
     m.position.y = y;
@@ -900,7 +899,12 @@ export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
   footing.rotation.y = 0.2;
   group.add(footing);
 
-  const base = plinth(mats, { r: GROTTO.plinthR, h: GROTTO.plinthH });
+  const base = plinth(mats, {
+    r: GROTTO.plinthR,
+    h: GROTTO.plinthH,
+    // warm limestone, a step off the marble so the figure reads as its own stone
+    mat: new THREE.MeshStandardMaterial({ map: repeat(T.marble, 1, 1), color: 0xd7cbb2, roughness: 0.74, metalness: 0.02, envMapIntensity: 0.45 }),
+  });
   base.position.y = GROTTO.plinthY;
   group.add(base);
 
