@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129174007';
-import { repeat } from './textures.js?v=261129174007';
+import THREE from './three-loader.js?v=261129174123';
+import { repeat } from './textures.js?v=261129174123';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -788,7 +788,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   b.box(6.4, 3.9, 0.3, M.gold(), 0, 3.1, Z0 + 0.52);
   b.box(6.0, 3.5, 0.22, M.cloth(0x4a3218), 0, 3.1, Z0 + 0.56);
   const icon = b.add(new THREE.PlaneGeometry(5.6, 3.1), new THREE.MeshStandardMaterial({
-    map: T.altarpiece, color: 0xffffff, roughness: 0.72, emissive: 0xffc06a, emissiveMap: T.altarpiece, emissiveIntensity: 0.35,
+    map: T.altarpiece, color: 0xffffff, roughness: 0.72, emissive: 0xffc06a, emissiveMap: T.altarpiece, emissiveIntensity: 0.9,
   }), { x: 0, y: 3.1, z: Z0 + 0.58, cast: false });
   icon.receiveShadow = false;
   // gilded cross in the icon
