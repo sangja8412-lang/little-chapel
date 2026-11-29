@@ -1,8 +1,8 @@
-import { ChapelWorld } from './world.js?v=261129211652';
-import { ChapelAudio } from './audio.js?v=261129211652';
+import { ChapelWorld } from './world.js?v=261129225956';
+import { ChapelAudio } from './audio.js?v=261129225956';
 
 /* ------------------------------------------------------------------ *
- *  작은 성당 — app logic: walking, sitting, praying, offering, UI
+ *  작은 기도실 — app logic: walking, sitting, praying, offering, UI
  * ------------------------------------------------------------------ */
 
 const $ = (selector) => document.querySelector(selector);
@@ -670,7 +670,7 @@ function openSpaceMenu() {
   const items = world.rooms.map((room, index) => `
     <button class="space-item ${index === S.room ? 'current' : ''}" data-room="${index}">
       <span class="space-ico">${room.icon}</span>
-      <span class="space-txt"><strong>${room.name}</strong><small>${['저녁 기도 산책', '제대와 스테인드글라스', '성모님의 동굴'][index]}</small></span>
+      <span class="space-txt"><strong>${room.name}</strong><small>${['마당과 입구 정원', '제대와 스테인드글라스', '성모님의 동굴'][index]}</small></span>
       ${index === S.room ? '<span class="now">지금</span>' : ''}
     </button>`).join('');
   openSheet({
@@ -1079,7 +1079,7 @@ try {
   window.__CHAPEL_ERRORS__.push(String(error && error.stack ? error.stack : error));
   const note = document.createElement('div');
   note.className = 'error-note';
-  note.innerHTML = '성당을 여는 데 문제가 생겼어요.<br>브라우저를 새로 고쳐 다시 시도해 주세요.';
+  note.innerHTML = '작은 기도실을 여는 데 문제가 생겼어요.<br>브라우저를 새로 고쳐 다시 시도해 주세요.';
   document.body.appendChild(note);
   console.error(error);
 }

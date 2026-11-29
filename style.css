@@ -411,7 +411,15 @@ button {
   animation: breathe 2.6s ease-in-out infinite;
   margin-bottom: 14px;
 }
-.loading p { margin: 0 0 6px; font-size: 15px; letter-spacing: 0.06em; color: #f2e6d0; }
+.loading h1 {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: #f6ecd9;
+  text-indent: 0.22em;
+}
+.loading p { margin: 0 0 10px; font-size: 15px; letter-spacing: 0.06em; color: #f2e6d0; }
 .loading span { font-size: 11.5px; color: #8d8678; letter-spacing: 0.08em; }
 @keyframes breathe {
   0%, 100% { opacity: 0.55; transform: scale(0.96); text-shadow: 0 0 18px rgba(233, 192, 122, 0.25); }

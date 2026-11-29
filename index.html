@@ -6,20 +6,28 @@
 <meta name="theme-color" content="#0a0f16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="작은 성당 — 걸어서 들어가 앉고, 기도하고, 초를 밝히는 조용한 3D 성당 산책.">
-<title>작은 성당 · Little Chapel</title>
-<link rel="stylesheet" href="style.css?v=261129211652">
+<meta name="description" content="작은 기도실 — 걸어서 만나는 기도의 공간. 작은 성당 마당과 성당 안, 성모동산을 걸어 다니며 앉고, 기도하고, 초를 밝히는 조용한 3D 산책.">
+<meta name="apple-mobile-web-app-title" content="작은 기도실">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="작은 기도실">
+<meta property="og:title" content="작은 기도실 · 걸어서 만나는 기도의 공간">
+<meta property="og:description" content="걸어서 만나는 기도의 공간 — 작은 성당 마당과 성당 안, 성모동산을 걸으며 앉고, 기도하고, 초를 밝히는 3D 기도 산책.">
+<meta property="og:url" content="https://sangja8412-lang.github.io/little-chapel/">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
+<title>작은 기도실 · 걸어서 만나는 기도의 공간</title>
+<link rel="stylesheet" href="style.css?v=261129225956">
 </head>
 <body>
 <div id="app">
-  <canvas id="scene" aria-label="걸어 다니는 작은 성당"></canvas>
+  <canvas id="scene" aria-label="걸어 다니는 작은 기도실"></canvas>
   <div class="vignette"></div>
 
   <div class="hud">
     <header class="hud-top">
       <button id="spaceBtn" class="glass space-btn" aria-haspopup="dialog" aria-label="공간 선택">
         <span id="spaceIcon">🏡</span>
-        <span id="spaceName">성당 마당</span>
+        <span id="spaceName">작은 성당</span>
         <span class="chev" aria-hidden="true">▾</span>
       </button>
       <div class="top-right">
@@ -73,11 +81,12 @@
   <div id="loading" class="loading">
     <div class="loading-inner">
       <div class="loading-cross" aria-hidden="true">✝</div>
-      <p>성당을 준비하고 있어요</p>
+      <h1>작은 기도실</h1>
+      <p>걸어서 만나는 기도의 공간</p>
       <span>빛과 그림자를 세우는 중</span>
     </div>
   </div>
 </div>
-<script type="module" src="app.js?v=261129211652"></script>
+<script type="module" src="app.js?v=261129225956"></script>
 </body>
 </html>

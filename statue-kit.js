@@ -1,0 +1,838 @@
+import THREE from './three-loader.js?v=261129225956';
+import { repeat } from './textures.js?v=261129225956';
+
+/* ------------------------------------------------------------------ *
+ *  작은 기도실 — sculpture kit
+ *  Hand-sculpted (procedural) statues for the sanctuary niches and the
+ *  garden grotto: draped robes with real folds, hands, faces, haloes,
+ *  turned stone plinths, arched niches and a bronze corpus.
+ * ------------------------------------------------------------------ */
+
+const TAU = Math.PI * 2;
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smoothstep = (a, b, v) => {
+  const t = clamp((v - a) / (b - a || 1e-6), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+function mulberry(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/* ------------------------------ textures ------------------------------- */
+
+/* A carved-cloth bump map: soft vertical folds with a faint weave. */
+function clothBumpTexture() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(S, S);
+  const rand = mulberry(97);
+  const wobble = new Float32Array(S);
+  for (let x = 0; x < S; x += 1) wobble[x] = Math.sin(x * 0.11) * 6 + Math.sin(x * 0.031 + 1.7) * 12;
+  for (let y = 0; y < S; y += 1) {
+    for (let x = 0; x < S; x += 1) {
+      const wx = x + wobble[y % S] * 0.4;
+      const fold = Math.sin(wx * 0.16) * 0.5 + Math.sin(wx * 0.055 + 2.1) * 0.5;
+      const weave = Math.sin(x * 2.1 + y * 0.7) * 0.06 + Math.sin(y * 2.6) * 0.05;
+      const grain = (rand() - 0.5) * 0.05;
+      const v = 128 + fold * 46 + weave * 60 + grain * 120;
+      const i = (y * S + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = clamp(v, 0, 255);
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+let bumpCache = null;
+function clothBump() {
+  if (!bumpCache) bumpCache = clothBumpTexture();
+  return bumpCache;
+}
+
+function statueMaterials(T) {
+  const bump = clothBump();
+  const carved = (map, color, rough) => new THREE.MeshStandardMaterial({
+    map: repeat(map, 2, 2.4),
+    bumpMap: bump,
+    bumpScale: 0.045,
+    color,
+    roughness: rough,
+    metalness: 0.02,
+    envMapIntensity: 0.85,
+    side: THREE.DoubleSide,
+  });
+  return {
+    whiteRobe: carved(T.marbleWhite, 0xfcfaf4, 0.34),
+    whiteShade: carved(T.marbleWhite, 0xeee8db, 0.42),
+    blueMantle: carved(T.marbleWhite, 0x9fb6d6, 0.4),
+    brownRobe: carved(T.marbleWhite, 0xb08a5c, 0.46),
+    creamRobe: carved(T.marbleWhite, 0xf1e7d2, 0.42),
+    skin: new THREE.MeshStandardMaterial({ color: 0xe9c9a6, roughness: 0.56, metalness: 0.0, envMapIntensity: 0.6 }),
+    skinShade: new THREE.MeshStandardMaterial({ color: 0xd9b492, roughness: 0.6 }),
+    hair: new THREE.MeshStandardMaterial({ color: 0x4a3527, roughness: 0.85 }),
+    eye: new THREE.MeshStandardMaterial({ color: 0x2a1f19, roughness: 0.35 }),
+    eyeWhite: new THREE.MeshStandardMaterial({ color: 0xf2ebdf, roughness: 0.4 }),
+    gold: new THREE.MeshStandardMaterial({ color: 0xd6ad5f, metalness: 0.92, roughness: 0.3, emissive: 0x3a2606, emissiveIntensity: 0.4, envMapIntensity: 1.3 }),
+    bronze: new THREE.MeshStandardMaterial({ color: 0x6a5334, metalness: 0.78, roughness: 0.36, envMapIntensity: 1.2 }),
+    stone: carved(T.marble, 0xe7e0d2, 0.6),
+    wood: new THREE.MeshStandardMaterial({ color: 0x8a6039, roughness: 0.62 }),
+  };
+}
+
+/* --------------------------- geometry helpers -------------------------- */
+
+/** Radially displace a lathe so the cloth falls in carved vertical folds. */
+function drape(geo, { amp = 0.03, freq = 9, seed = 0, heightAmp = null, panel = 0 } = {}) {
+  const pos = geo.attributes.position;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < pos.count; i += 1) {
+    const y = pos.getY(i);
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const span = Math.max(1e-4, maxY - minY);
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const r = Math.hypot(x, z);
+    if (r < 0.004) continue;
+    const a = Math.atan2(x, z);
+    const t = (y - minY) / span;
+    let kAmp = amp * (heightAmp ? heightAmp(t) : 1);
+    if (panel) {
+      const d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); // 0 at the front
+      kAmp *= 0.18 + 0.82 * smoothstep(panel * 0.35, panel * 1.5, d);
+    }
+    const wave = Math.sin(a * freq + seed + Math.sin(y * 5.4 + seed) * 0.5)
+      + 0.42 * Math.sin(a * freq * 1.93 + seed * 1.7 + y * 3.1)
+      + 0.18 * Math.sin(a * freq * 3.1 + seed * 2.9 - y * 7.2);
+    const k = 1 + kAmp * wave;
+    pos.setXYZ(i, x * k, y, z * k);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Give the lowest ring of a lathe a wavy, cloth-like hem. */
+function waveHem(geo, { amp = 0.012, freq = 7, seed = 0, below = 0.02 } = {}) {
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const y = pos.getY(i);
+    if (y > below) continue;
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    if (Math.hypot(x, z) < 0.01) continue;
+    const a = Math.atan2(x, z);
+    pos.setY(i, y + Math.sin(a * freq + seed) * amp * (0.5 + 0.5 * Math.sin(a * freq * 0.5 + seed)));
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function lathe(profile, segments, opts = {}) {
+  const geo = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments, opts.phiStart || 0, opts.phiLength || TAU);
+  if (opts.drape) drape(geo, opts.drape);
+  if (opts.hem) waveHem(geo, opts.hem);
+  return geo;
+}
+
+function mesh(geo, mat, { cast = true, receive = true } = {}) {
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = cast;
+  m.receiveShadow = receive;
+  return m;
+}
+
+/** A limb: tapered capsule from a to b. */
+function limb(a, b, r0, r1, mat, radial = 14) {
+  const from = new THREE.Vector3(...a);
+  const to = new THREE.Vector3(...b);
+  const dir = new THREE.Vector3().subVectors(to, from);
+  const len = dir.length();
+  const geo = new THREE.CylinderGeometry(r1, r0, len, radial, 1, false);
+  // round the ends so joints blend
+  const meshLimb = mesh(geo, mat);
+  meshLimb.position.copy(from).add(to).multiplyScalar(0.5);
+  meshLimb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  const capA = mesh(new THREE.SphereGeometry(r0, radial, 10), mat);
+  capA.position.copy(from);
+  const capB = mesh(new THREE.SphereGeometry(r1, radial, 10), mat);
+  capB.position.copy(to);
+  const g = new THREE.Group();
+  g.add(meshLimb, capA, capB);
+  return g;
+}
+
+/* ------------------------------- face ---------------------------------- */
+
+function headGroup(mats, { painted = true, tilt = 0.14, beard = false } = {}) {
+  const g = new THREE.Group();
+  const skin = painted ? mats.skin : mats.whiteRobe;
+  const shade = painted ? mats.skinShade : mats.whiteShade;
+
+  const neck = mesh(new THREE.CylinderGeometry(0.031, 0.038, 0.075, 16), skin);
+  neck.position.set(0, -0.072, 0.004);
+  g.add(neck);
+
+  const skull = mesh(new THREE.SphereGeometry(0.062, 30, 22), skin);
+  skull.scale.set(0.94, 1.05, 0.97);
+  g.add(skull);
+
+  // forehead/brow and cheeks give the marble a face instead of a ball
+  const brow = mesh(new THREE.SphereGeometry(0.05, 24, 16), skin);
+  brow.position.set(0, 0.018, 0.03);
+  brow.scale.set(0.95, 0.52, 0.62);
+  g.add(brow);
+  for (const side of [-1, 1]) {
+    const cheek = mesh(new THREE.SphereGeometry(0.028, 18, 14), skin);
+    cheek.position.set(side * 0.028, -0.014, 0.038);
+    cheek.scale.set(0.95, 0.9, 0.7);
+    g.add(cheek);
+  }
+  const jaw = mesh(new THREE.SphereGeometry(0.035, 22, 16), skin);
+  jaw.position.set(0, -0.038, 0.024);
+  jaw.scale.set(0.86, 0.84, 0.9);
+  g.add(jaw);
+
+  // nose: bridge + tip
+  const bridge = mesh(new THREE.CylinderGeometry(0.0075, 0.011, 0.036, 10), skin);
+  bridge.position.set(0, 0.002, 0.058);
+  bridge.rotation.x = 0.12;
+  g.add(bridge);
+  const tip = mesh(new THREE.SphereGeometry(0.0105, 14, 12), skin);
+  tip.position.set(0, -0.016, 0.062);
+  tip.scale.set(0.9, 0.85, 1.1);
+  g.add(tip);
+
+  // eyes
+  for (const side of [-1, 1]) {
+    const socket = mesh(new THREE.SphereGeometry(0.0135, 14, 12), shade);
+    socket.position.set(side * 0.024, 0.004, 0.049);
+    socket.scale.set(1.15, 0.72, 0.5);
+    g.add(socket);
+    const eye = mesh(new THREE.SphereGeometry(0.0088, 14, 12), painted ? mats.eyeWhite : mats.whiteShade);
+    eye.position.set(side * 0.024, 0.005, 0.054);
+    eye.scale.set(1.05, 0.72, 0.5);
+    g.add(eye);
+    if (painted) {
+      const iris = mesh(new THREE.SphereGeometry(0.0048, 12, 10), mats.eye);
+      iris.position.set(side * 0.024, 0.005, 0.058);
+      iris.scale.set(1, 0.95, 0.5);
+      g.add(iris);
+    }
+    const lid = mesh(new THREE.TorusGeometry(0.0125, 0.0028, 6, 16, Math.PI * 0.92), shade);
+    lid.position.set(side * 0.024, 0.007, 0.054);
+    lid.rotation.set(0.1, 0, Math.PI + 0.08);
+    g.add(lid);
+    const eyebrow = mesh(new THREE.TorusGeometry(0.0155, 0.0026, 6, 16, Math.PI * 0.62), shade);
+    eyebrow.position.set(side * 0.025, 0.028, 0.048);
+    eyebrow.rotation.set(0.2, 0, Math.PI + 0.28);
+    g.add(eyebrow);
+    const ear = mesh(new THREE.SphereGeometry(0.012, 12, 10), shade);
+    ear.position.set(side * 0.058, 0.0, 0.006);
+    ear.scale.set(0.45, 1, 0.7);
+    g.add(ear);
+  }
+
+  // lips
+  const lips = mesh(new THREE.TorusGeometry(0.0115, 0.0036, 8, 18, Math.PI * 0.9), shade);
+  lips.position.set(0, -0.03, 0.056);
+  lips.rotation.set(0.28, 0, Math.PI + 0.1);
+  g.add(lips);
+  const lowerLip = mesh(new THREE.SphereGeometry(0.0075, 12, 10), shade);
+  lowerLip.position.set(0, -0.036, 0.056);
+  lowerLip.scale.set(1.5, 0.5, 0.7);
+  g.add(lowerLip);
+
+  if (beard) {
+    const beardMesh = mesh(new THREE.SphereGeometry(0.048, 22, 16), mats.hair);
+    beardMesh.position.set(0, -0.048, 0.026);
+    beardMesh.scale.set(0.95, 0.92, 0.86);
+    g.add(beardMesh);
+    const mouth = mesh(new THREE.SphereGeometry(0.012, 12, 10), mats.hair);
+    mouth.position.set(0, -0.028, 0.052);
+    mouth.scale.set(1.3, 0.5, 0.4);
+    g.add(mouth);
+    const moustache = mesh(new THREE.TorusGeometry(0.016, 0.005, 6, 16, Math.PI * 0.8), mats.hair);
+    moustache.position.set(0, -0.024, 0.058);
+    moustache.rotation.set(-0.4, 0, Math.PI + 0.2);
+    g.add(moustache);
+  }
+
+  g.rotation.x = tilt;
+  return g;
+}
+
+function hairCap(mats, { r = 0.065, y = 0.012, z = -0.008, color = mats.hair } = {}) {
+  const geo = new THREE.SphereGeometry(r, 26, 18, Math.PI * 0.36, Math.PI * 1.28, 0, Math.PI * 0.62);
+  const m = mesh(geo, color);
+  m.position.set(0, y, z);
+  m.scale.set(0.99, 1.06, 1.0);
+  return m;
+}
+
+/* -------------------------------- hands -------------------------------- */
+
+function handGroup(mats, { scale = 1, pose = 'prayer' } = {}) {
+  const g = new THREE.Group();
+  const skin = mats.skin;
+  const shade = mats.skinShade;
+  const palmGeo = new THREE.BoxGeometry(0.026, 0.042, 0.011, 1, 2, 1);
+  // soften the palm box into a hand
+  {
+    const pos = palmGeo.attributes.position;
+    for (let i = 0; i < pos.count; i += 1) {
+      const y = pos.getY(i);
+      const x = pos.getX(i);
+      if (Math.abs(y) > 0.015) pos.setX(i, x * 0.85);
+    }
+    palmGeo.computeVertexNormals();
+  }
+  for (const side of [-1, 1]) {
+    const palm = mesh(palmGeo, skin);
+    palm.position.set(side * 0.011, 0, 0);
+    palm.rotation.z = side * 0.06;
+    g.add(palm);
+    // four fingers
+    for (let f = 0; f < 4; f += 1) {
+      const len = 0.03 - Math.abs(f - 1.2) * 0.0035;
+      const finger = mesh(new THREE.CapsuleGeometry(0.0042, len, 4, 8), skin);
+      finger.position.set(side * 0.011 + side * (f - 1.5) * 0.0058, 0.021 + len * 0.4, 0.001);
+      finger.rotation.z = side * (0.02 + f * 0.012);
+      finger.rotation.x = pose === 'prayer' ? -0.16 : -0.42;
+      g.add(finger);
+    }
+    const thumb = mesh(new THREE.CapsuleGeometry(0.0048, 0.022, 4, 8), skin);
+    thumb.position.set(side * 0.021, 0.006, 0.006);
+    thumb.rotation.set(0.5, 0, side * 0.9);
+    g.add(thumb);
+  }
+  const wrist = mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.03, 12), shade);
+  wrist.position.set(0, -0.03, 0);
+  g.add(wrist);
+  g.scale.setScalar(scale);
+  return g;
+}
+
+/* -------------------------------- halo --------------------------------- */
+
+function halo(mats, { r = 0.1, y = 0, z = -0.045, stars = 12, tilt = -0.24 } = {}) {
+  const g = new THREE.Group();
+  g.position.set(0, y, z);
+  g.rotation.x = tilt;
+  const ring = mesh(new THREE.TorusGeometry(r, 0.0038, 8, 64), mats.gold);
+  g.add(ring);
+  const starGeo = new THREE.OctahedronGeometry(0.0085, 0);
+  for (let i = 0; i < stars; i += 1) {
+    const a = (i / stars) * TAU;
+    const star = mesh(starGeo, mats.gold, { cast: false });
+    star.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
+    star.scale.set(1, 1, 0.5);
+    star.rotation.z = a;
+    g.add(star);
+  }
+  // a faint gold shimmer behind the head
+  return g;
+}
+
+/* ------------------------------- plinth -------------------------------- */
+
+function plinth(mats, { r = 0.3, h = 0.2 } = {}) {
+  const g = new THREE.Group();
+  const mat = mats.stone;
+  const stone = (rt, rb, height, y) => {
+    const m = mesh(new THREE.CylinderGeometry(rt, rb, height, 8, 1), mat);
+    m.position.y = y;
+    m.rotation.y = Math.PI / 8;
+    g.add(m);
+    return m;
+  };
+  stone(r * 1.06, r * 1.12, h * 0.22, h * 0.11);
+  stone(r * 0.94, r * 1.02, h * 0.12, h * 0.28);
+  stone(r * 0.9, r * 0.9, h * 0.38, h * 0.53);
+  stone(r * 0.98, r * 0.9, h * 0.1, h * 0.77);
+  stone(r * 1.03, r * 0.99, h * 0.14, h * 0.89);
+  const top = mesh(new THREE.CylinderGeometry(r * 0.99, r * 1.0, h * 0.06, 8, 1), mat);
+  top.position.y = h * 0.97;
+  top.rotation.y = Math.PI / 8;
+  g.add(top);
+  return g;
+}
+
+/* ------------------------------- figures ------------------------------- */
+
+const ROBE_PROFILE = [
+  [0.0, 0.0], [0.178, 0.0], [0.188, 0.012], [0.185, 0.032], [0.178, 0.062],
+  [0.170, 0.11], [0.163, 0.17], [0.157, 0.24], [0.151, 0.32], [0.146, 0.40],
+  [0.141, 0.47], [0.137, 0.53], [0.137, 0.575], [0.140, 0.62], [0.142, 0.665],
+  [0.140, 0.705], [0.133, 0.745], [0.119, 0.775], [0.096, 0.797], [0.064, 0.811],
+  [0.032, 0.818], [0.0, 0.821],
+];
+
+function figureBody({ mats, robeMat, mantleMat, veilMat, mantle = true, veil = true, seed = 3, sleeves = true }) {
+  const g = new THREE.Group();
+
+  // under-robe
+  const robe = mesh(lathe(ROBE_PROFILE, 96, {
+    drape: { amp: 0.045, freq: 8, seed, heightAmp: (t) => 0.45 + 0.9 * (1 - t) * (1 - t) },
+    hem: { amp: 0.011, freq: 6, seed },
+  }), robeMat);
+  g.add(robe);
+
+  // a fuller over-drape down the front, hem a little higher
+  const front = mesh(lathe([
+    [0.176, 0.014], [0.178, 0.03], [0.170, 0.08], [0.161, 0.15], [0.153, 0.24],
+    [0.147, 0.33], [0.142, 0.42], [0.139, 0.5], [0.140, 0.57], [0.144, 0.63],
+  ], 64, {
+    phiStart: -0.95, phiLength: 1.9,
+    drape: { amp: 0.06, freq: 5, seed: seed + 1.3 },
+    hem: { amp: 0.018, freq: 4, seed: seed + 0.7 },
+  }), mantleMat || robeMat);
+  front.scale.set(1.07, 1, 1.07);
+  g.add(front);
+
+  // mantle: over both shoulders, open at the front, falling to the hem
+  if (mantle) {
+    const mGeo = lathe([
+      [0.086, 0.848], [0.104, 0.826], [0.122, 0.796], [0.136, 0.762], [0.147, 0.722],
+      [0.156, 0.678], [0.164, 0.63], [0.172, 0.575], [0.180, 0.515], [0.187, 0.45],
+      [0.194, 0.38], [0.201, 0.31], [0.208, 0.24], [0.214, 0.17], [0.220, 0.10],
+      [0.224, 0.05], [0.226, 0.015],
+    ], 72, {
+      phiStart: 0.62, phiLength: TAU - 1.24,
+      drape: { amp: 0.05, freq: 6, seed: seed + 2.6, heightAmp: (t) => 0.4 + 1.1 * t },
+      hem: { amp: 0.022, freq: 5, seed: seed + 4.1, below: 0.05 },
+    });
+    const mantleMesh = mesh(mGeo, mantleMat || robeMat);
+    mantleMesh.scale.set(1.04, 1, 1.03);
+    g.add(mantleMesh);
+  }
+
+  // veil: crown, sides of the head and the back of the shoulders
+  if (veil) {
+    const vGeo = lathe([
+      [0.0, 0.962], [0.014, 0.958], [0.030, 0.950], [0.048, 0.940], [0.062, 0.924],
+      [0.070, 0.906], [0.075, 0.888], [0.075, 0.868], [0.072, 0.848], [0.076, 0.828],
+      [0.090, 0.806], [0.108, 0.786], [0.126, 0.762], [0.140, 0.735], [0.150, 0.708],
+      [0.156, 0.684],
+    ], 64, {
+      phiStart: 0.55, phiLength: TAU - 1.1,
+      drape: { amp: 0.026, freq: 7, seed: seed + 3.4, heightAmp: (t) => 0.3 + 1.0 * (1 - t) },
+      hem: { amp: 0.012, freq: 5, seed: seed + 5, below: 0.008 },
+    });
+    const veilMesh = mesh(vGeo, veilMat || robeMat);
+    g.add(veilMesh);
+  }
+
+  return g;
+}
+
+/** Sleeved arm from shoulder to wrist. */
+function sleevedArm({ mats, sleeveMat, shoulder, elbow, wrist, r = 0.042, cuff = 0.05 }) {
+  const g = new THREE.Group();
+  g.add(limb(shoulder, elbow, r, r * 0.86, sleeveMat));
+  g.add(limb(elbow, wrist, r * 0.8, r * 0.55, sleeveMat));
+  // wide cuff at the wrist
+  const dir = new THREE.Vector3(wrist[0] - elbow[0], wrist[1] - elbow[1], wrist[2] - elbow[2]).normalize();
+  const cuffMesh = mesh(new THREE.CylinderGeometry(cuff, r * 0.62, 0.055, 14, 1, true), sleeveMat);
+  cuffMesh.position.set(wrist[0] - dir.x * 0.022, wrist[1] - dir.y * 0.022, wrist[2] - dir.z * 0.022);
+  cuffMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  g.add(cuffMesh);
+  return g;
+}
+
+function standingMadonna(mats, { withChild = true, painted = true, seed = 3, scale = 1 } = {}) {
+  const g = new THREE.Group();
+  const robeMat = mats.whiteRobe;
+  const mantleMat = mats.blueMantle;
+  g.add(figureBody({ mats, robeMat, mantleMat, veilMat: mantleMat, seed }));
+
+  // head, turned a touch toward the child
+  const head = headGroup(mats, { painted });
+  head.position.set(0.006, 0.888, 0.006);
+  head.rotation.y = withChild ? -0.16 : 0.02;
+  head.rotation.z = 0.03;
+  g.add(head);
+
+  // hair showing at the temples under the veil
+  const hair = hairCap(mats, { r: 0.062, y: 0.004, z: 0.004 });
+  hair.position.set(0.006, 0.888 + 0.004, 0.004);
+  g.add(hair);
+
+  // halo
+  const h = halo(mats, { r: 0.098, y: 0.945, z: -0.03 });
+  h.position.x = 0.006;
+  g.add(h);
+
+  if (withChild) {
+    // left arm (viewer's right) cradles the child; right hand rests in prayer
+    g.add(sleevedArm({
+      mats, sleeveMat: robeMat,
+      shoulder: [-0.088, 0.795, 0.004], elbow: [-0.122, 0.685, 0.052], wrist: [-0.083, 0.612, 0.135],
+    }));
+    const cradle = handGroup(mats, { scale: 1.05, pose: 'hold' });
+    cradle.position.set(-0.083, 0.618, 0.152);
+    cradle.rotation.set(-1.15, 0.25, 0.2);
+    g.add(cradle);
+
+    g.add(sleevedArm({
+      mats, sleeveMat: robeMat,
+      shoulder: [0.088, 0.795, 0.004], elbow: [0.118, 0.688, 0.038], wrist: [0.045, 0.63, 0.128],
+    }));
+    const prayer = handGroup(mats, { scale: 1.0, pose: 'prayer' });
+    prayer.position.set(0.032, 0.645, 0.148);
+    prayer.rotation.set(-0.55, 0.15, -0.08);
+    g.add(prayer);
+
+    // the child: swaddled, nestled on the cradle arm
+    const child = new THREE.Group();
+    child.position.set(-0.075, 0.63, 0.115);
+    child.rotation.set(-0.1, -0.35, 0.12);
+    const swaddle = mesh(lathe([
+      [0.0, -0.085], [0.042, -0.08], [0.05, -0.05], [0.052, -0.01], [0.048, 0.03],
+      [0.040, 0.055], [0.030, 0.07], [0.0, 0.072],
+    ], 40, { drape: { amp: 0.03, freq: 6, seed: 8.2 } }), mats.creamRobe);
+    child.add(swaddle);
+    const childHead = mesh(new THREE.SphereGeometry(0.031, 20, 16), painted ? mats.skin : mats.whiteRobe);
+    childHead.position.set(0, 0.093, 0.008);
+    childHead.scale.set(0.96, 1.02, 0.96);
+    child.add(childHead);
+    const childHalo = halo(mats, { r: 0.038, y: 0.1, z: -0.02, stars: 0, tilt: -0.12 });
+    child.add(childHalo);
+    const childHand = mesh(new THREE.SphereGeometry(0.011, 10, 8), painted ? mats.skin : mats.whiteRobe);
+    childHand.position.set(0.03, 0.02, 0.03);
+    child.add(childHand);
+    g.add(child);
+  } else {
+    // open-armed pose: both hands turned outward, palms up
+    for (const side of [-1, 1]) {
+      g.add(sleevedArm({
+        mats, sleeveMat: robeMat,
+        shoulder: [side * 0.088, 0.795, 0.004], elbow: [side * 0.135, 0.70, 0.05], wrist: [side * 0.175, 0.635, 0.105],
+      }));
+      const handOpen = handGroup(mats, { scale: 1.02, pose: 'open' });
+      handOpen.position.set(side * 0.182, 0.625, 0.118);
+      handOpen.rotation.set(-1.35, 0, side * 0.55);
+      g.add(handOpen);
+    }
+  }
+
+  g.scale.setScalar(scale);
+  return g;
+}
+
+function standingJoseph(mats, { seed = 4.1, scale = 1 } = {}) {
+  const g = new THREE.Group();
+  g.add(figureBody({ mats, robeMat: mats.creamRobe, mantleMat: mats.brownRobe, veilMat: null, seed, mantle: true, veil: false }));
+
+  const head = headGroup(mats, { painted: true, beard: true });
+  head.position.set(0, 0.888, 0.004);
+  head.rotation.y = 0.08;
+  g.add(head);
+  const hair = hairCap(mats, { r: 0.064, y: 0.006, z: -0.004 });
+  hair.position.set(0, 0.894, 0.002);
+  g.add(hair);
+
+  // right hand holds the staff, left hand rests at the chest
+  g.add(sleevedArm({
+    mats, sleeveMat: mats.brownRobe,
+    shoulder: [0.088, 0.795, 0.004], elbow: [0.128, 0.686, 0.028], wrist: [0.148, 0.60, 0.062],
+  }));
+  const grip = handGroup(mats, { scale: 1.0, pose: 'hold' });
+  grip.position.set(0.152, 0.598, 0.07);
+  grip.rotation.set(-0.15, 0.2, 0.1);
+  g.add(grip);
+
+  g.add(sleevedArm({
+    mats, sleeveMat: mats.creamRobe,
+    shoulder: [-0.088, 0.795, 0.004], elbow: [-0.115, 0.69, 0.04], wrist: [-0.05, 0.645, 0.12],
+  }));
+  const chest = handGroup(mats, { scale: 1.0, pose: 'prayer' });
+  chest.position.set(-0.03, 0.655, 0.142);
+  chest.rotation.set(-0.6, -0.2, 0.1);
+  g.add(chest);
+
+  // staff: a straight wooden pole with a curled lily top
+  const staff = new THREE.Group();
+  const pole = mesh(new THREE.CylinderGeometry(0.011, 0.014, 1.45, 10), mats.wood);
+  pole.position.set(0, 0.725, 0);
+  staff.add(pole);
+  const knob = mesh(new THREE.SphereGeometry(0.024, 14, 12), mats.wood);
+  knob.position.set(0, 1.455, 0);
+  staff.add(knob);
+  for (let i = 0; i < 3; i += 1) {
+    const petal = mesh(new THREE.ConeGeometry(0.017, 0.075, 8), mats.creamRobe);
+    const a = (i / 3) * TAU;
+    petal.position.set(Math.cos(a) * 0.022, 1.492, Math.sin(a) * 0.022);
+    petal.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+    staff.add(petal);
+  }
+  staff.position.set(0.158, 0, 0.075);
+  staff.rotation.z = -0.02;
+  g.add(staff);
+
+  g.scale.setScalar(scale);
+  return g;
+}
+
+/* -------------------------------- niches ------------------------------- */
+
+/**
+ * An arched wall niche with a plinth, a lit statue and a soft contact shadow.
+ * kind: 'madonna' | 'joseph'
+ */
+export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 1.02 } = {}) {
+  const T = b.T;
+  const mats = statueMaterials(T);
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  group.rotation.y = facing;
+
+  // recessed back panel + moulded arch surround
+  const backMat = new THREE.MeshStandardMaterial({
+    map: repeat(T.plaster, 2, 2), color: 0xf6e7cd, roughness: 0.9, metalness: 0,
+  });
+  const nicheW = 1.24;
+  const nicheH = 2.34;
+  const archR = nicheW / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(-nicheW / 2, 0);
+  shape.lineTo(nicheW / 2, 0);
+  shape.lineTo(nicheW / 2, nicheH - archR);
+  shape.absarc(0, nicheH - archR, archR, 0, Math.PI, false);
+  shape.lineTo(-nicheW / 2, 0);
+  const back = mesh(new THREE.ShapeGeometry(shape, 32), backMat, { cast: false });
+  back.position.set(0, 0.16, -0.1);
+  back.receiveShadow = true;
+  group.add(back);
+
+  // curved apse shell behind the statue so the niche has depth
+  const shell = mesh(
+    new THREE.CylinderGeometry(0.62, 0.62, nicheH - 0.2, 32, 1, true, Math.PI * 0.17, TAU - Math.PI * 0.34),
+    backMat,
+    { cast: false },
+  );
+  shell.material = backMat;
+  shell.position.set(0, 0.16 + (nicheH - 0.2) / 2, -0.1);
+  shell.scale.set(1.0, 1.0, 0.5);
+  group.add(shell);
+
+  // arched moulding framing the niche
+  const frameMat = new THREE.MeshStandardMaterial({ map: repeat(T.marble, 1, 1), color: 0xefe6d6, roughness: 0.5 });
+  const archTube = mesh(new THREE.TorusGeometry(archR + 0.035, 0.055, 10, 40, Math.PI), frameMat);
+  archTube.position.set(0, 0.16 + nicheH - archR, -0.04);
+  group.add(archTube);
+  for (const side of [-1, 1]) {
+    const jamb = mesh(new THREE.BoxGeometry(0.12, nicheH - archR, 0.12), frameMat);
+    jamb.position.set(side * (archR + 0.035), 0.16 + (nicheH - archR) / 2, -0.04);
+    group.add(jamb);
+    const base = mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.16, 12), frameMat);
+    base.position.set(side * (archR + 0.035), 0.08, -0.04);
+    group.add(base);
+  }
+  // keystone
+  const key = mesh(new THREE.BoxGeometry(0.13, 0.2, 0.16), frameMat);
+  key.position.set(0, 0.16 + nicheH + 0.02, -0.03);
+  group.add(key);
+
+  // the statue on its turned stone plinth
+  const base = plinth(mats, { r: 0.29, h: 0.19 });
+  base.position.y = 0.16;
+  group.add(base);
+
+  const figure = kind === 'joseph' ? standingJoseph(mats) : standingMadonna(mats, { withChild: kind !== 'madonna-open' });
+  figure.position.y = 0.16 + 0.19;
+  figure.rotation.y = 0.18;
+  group.add(figure);
+
+  // soft contact shadow at the plinth
+  const shadow = mesh(
+    new THREE.PlaneGeometry(1.5, 1.5),
+    new THREE.MeshBasicMaterial({ map: T.shadow, transparent: true, opacity: 0.4, depthWrite: false, color: 0x000000 }),
+    { cast: false, receive: false },
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(0, 0.012, 0.02);
+  shadow.renderOrder = 1;
+  group.add(shadow);
+
+  // warm downlight in the niche
+  const spot = new THREE.SpotLight(0xffe3b8, 22, 9, 0.52, 0.85, 1.7);
+  spot.position.set(0, 4.1, 1.15);
+  spot.target.position.set(0, 1.0, -0.1);
+  group.add(spot.target);
+  group.add(spot);
+  const fill = new THREE.PointLight(0xffd9a8, 2.2, 4.2, 2);
+  fill.position.set(0, 1.55, 0.85);
+  group.add(fill);
+
+  b.group.add(group);
+  return group;
+}
+
+/* -------------------------------- garden ------------------------------- */
+
+export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
+  const T = b.T;
+  const mats = statueMaterials(T);
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+
+  // a low rock footing, then the white plinth
+  const footing = mesh(new THREE.CylinderGeometry(0.72, 0.83, 0.18, 12), new THREE.MeshStandardMaterial({
+    map: repeat(T.rock, 1, 1), color: 0xbdb6a8, roughness: 0.95,
+  }));
+  footing.position.y = 0.09;
+  footing.rotation.y = 0.2;
+  group.add(footing);
+
+  const base = plinth(mats, { r: 0.46, h: 0.3 });
+  base.position.y = 0.18;
+  group.add(base);
+
+  const figure = standingMadonna(mats, { withChild: false, painted: false, seed: 5.7, scale: 1.28 });
+  figure.position.y = 0.46;
+  figure.rotation.y = 0.0;
+  group.add(figure);
+
+  // stone-soft ground shadow
+  const shadow = mesh(
+    new THREE.PlaneGeometry(2.4, 2.4),
+    new THREE.MeshBasicMaterial({ map: T.shadow, transparent: true, opacity: 0.42, depthWrite: false, color: 0x000000 }),
+    { cast: false, receive: false },
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(0, 0.006, 0.1);
+  shadow.renderOrder = 1;
+  group.add(shadow);
+
+  b.group.add(group);
+  return group;
+}
+
+/* ------------------------------- corpus -------------------------------- */
+
+/** Bronze corpus for the crucifix, built around the cross centre. */
+export function buildCorpus(mats, { height = 1.02 } = {}) {
+  const g = new THREE.Group();
+  const bronze = mats.bronze;
+  const s = height / 1.02;
+
+  // torso: ribcage tapering to the waist
+  const torso = mesh(lathe([
+    [0.0, 0.0], [0.088, 0.0], [0.096, 0.03], [0.098, 0.09], [0.101, 0.15],
+    [0.105, 0.22], [0.109, 0.29], [0.108, 0.35], [0.098, 0.40], [0.072, 0.435],
+    [0.034, 0.448], [0.0, 0.452],
+  ], 40, { drape: { amp: 0.012, freq: 5, seed: 1.7 } }), bronze);
+  torso.scale.set(1.0, 1, 0.68);
+  g.add(torso);
+
+  // pectorals and abdomen suggestion
+  for (const side of [-1, 1]) {
+    const pec = mesh(new THREE.SphereGeometry(0.042, 16, 12), bronze);
+    pec.position.set(side * 0.04, 0.345, 0.052);
+    pec.scale.set(1.1, 0.7, 0.4);
+    g.add(pec);
+  }
+  for (let i = 0; i < 3; i += 1) {
+    const ab = mesh(new THREE.SphereGeometry(0.026, 12, 10), bronze);
+    ab.position.set(0, 0.185 + i * 0.05, 0.062);
+    ab.scale.set(1.25, 0.55, 0.35);
+    g.add(ab);
+  }
+
+  // hips + loincloth
+  const hips = mesh(new THREE.SphereGeometry(0.095, 20, 14), bronze);
+  hips.position.set(0, -0.01, 0);
+  hips.scale.set(1.0, 0.75, 0.72);
+  g.add(hips);
+  const cloth = mesh(lathe([
+    [0.099, 0.055], [0.104, 0.0], [0.101, -0.07], [0.092, -0.13], [0.08, -0.17], [0.07, -0.2],
+  ], 40, { phiStart: -1.5, phiLength: 3.0, drape: { amp: 0.03, freq: 5, seed: 2.4 } }), bronze);
+  cloth.scale.set(1.0, 1, 0.78);
+  g.add(cloth);
+
+  // legs: thighs, knees, shins, feet together
+  for (const side of [-1, 1]) {
+    g.add(limb([side * 0.05, -0.06, 0.0], [side * 0.048, -0.3, 0.01], 0.05, 0.038, bronze));
+    g.add(limb([side * 0.048, -0.3, 0.01], [side * 0.035, -0.53, 0.02], 0.038, 0.026, bronze));
+    const foot = mesh(new THREE.BoxGeometry(0.05, 0.035, 0.12), bronze);
+    foot.position.set(side * 0.035, -0.545, 0.045);
+    foot.rotation.x = 0.2;
+    g.add(foot);
+  }
+
+  // arms raised along the crossbeam
+  for (const side of [-1, 1]) {
+    g.add(limb([side * 0.085, 0.40, 0.0], [side * 0.3, 0.47, 0.01], 0.042, 0.032, bronze));
+    g.add(limb([side * 0.3, 0.47, 0.01], [side * 0.47, 0.5, 0.02], 0.032, 0.026, bronze));
+    const hand = mesh(new THREE.SphereGeometry(0.032, 12, 10), bronze);
+    hand.position.set(side * 0.5, 0.505, 0.025);
+    hand.scale.set(1.15, 0.75, 0.6);
+    g.add(hand);
+    for (let f = 0; f < 3; f += 1) {
+      const finger = mesh(new THREE.CapsuleGeometry(0.006, 0.03, 3, 6), bronze);
+      finger.position.set(side * (0.525 + f * 0.004), 0.512 + f * 0.006, 0.03);
+      finger.rotation.z = Math.PI / 2 + side * 0.1;
+      g.add(finger);
+    }
+  }
+
+  // head bowed, crowned with thorns
+  const neck = mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.06, 12), bronze);
+  neck.position.set(0, 0.47, 0.005);
+  g.add(neck);
+  const head = new THREE.Group();
+  head.position.set(0, 0.53, 0.02);
+  head.rotation.x = 0.34;
+  const skull = mesh(new THREE.SphereGeometry(0.062, 22, 16), bronze);
+  skull.scale.set(0.9, 1.06, 0.96);
+  head.add(skull);
+  const face = mesh(new THREE.SphereGeometry(0.05, 18, 12), bronze);
+  face.position.set(0, -0.012, 0.028);
+  face.scale.set(0.9, 0.85, 0.55);
+  head.add(face);
+  const nose = mesh(new THREE.ConeGeometry(0.011, 0.036, 8), bronze);
+  nose.position.set(0, -0.012, 0.058);
+  nose.rotation.x = Math.PI / 2;
+  head.add(nose);
+  const beard = mesh(new THREE.SphereGeometry(0.038, 16, 12), bronze);
+  beard.position.set(0, -0.045, 0.028);
+  beard.scale.set(0.9, 0.8, 0.8);
+  head.add(beard);
+  const thorn = mesh(new THREE.TorusGeometry(0.056, 0.008, 6, 26), bronze);
+  thorn.position.set(0, 0.036, -0.004);
+  thorn.rotation.x = Math.PI / 2 - 0.12;
+  head.add(thorn);
+  for (let i = 0; i < 9; i += 1) {
+    const a = (i / 9) * TAU;
+    const spike = mesh(new THREE.ConeGeometry(0.006, 0.024, 5), bronze);
+    spike.position.set(Math.cos(a) * 0.058, 0.046, Math.sin(a) * 0.058);
+    spike.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
+    head.add(spike);
+  }
+  g.add(head);
+
+  g.scale.setScalar(s);
+  return g;
+}
+
+export { statueMaterials };
