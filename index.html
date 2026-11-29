@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0a0f16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="작은 성당 — 걸어서 들어가 앉고, 기도하고, 초를 밝히는 조용한 3D 성당 산책.">
+<title>작은 성당 · Little Chapel</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="scene" aria-label="걸어 다니는 작은 성당"></canvas>
+  <div class="vignette"></div>
+
+  <div class="hud">
+    <header class="hud-top">
+      <button id="spaceBtn" class="glass space-btn" aria-haspopup="dialog" aria-label="공간 선택">
+        <span id="spaceIcon">🏡</span>
+        <span id="spaceName">성당 마당</span>
+        <span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <div class="top-right">
+        <button id="soundBtn" class="glass icon-btn" aria-pressed="false" aria-label="소리 켜기">🔇</button>
+        <button id="recordBtn" class="glass icon-btn" aria-label="기도 기록">
+          <span aria-hidden="true">📖</span><span id="recordBadge" class="badge">0</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <div id="prayerCard" class="glass prayer-card" hidden>
+      <span class="prayer-cross" aria-hidden="true">✝</span>
+      <p id="prayerText"></p>
+    </div>
+
+    <button id="chip" class="glass chip" hidden>
+      <span id="chipIcon" aria-hidden="true">🙏</span>
+      <span id="chipLabel">제대 앞에서 기도</span>
+      <span class="chip-go">탭</span>
+    </button>
+
+    <div id="joystick" class="joystick" role="application" aria-label="이동 조이스틱">
+      <span class="joy-dot up" aria-hidden="true"></span>
+      <span class="joy-dot right" aria-hidden="true"></span>
+      <span class="joy-dot down" aria-hidden="true"></span>
+      <span class="joy-dot left" aria-hidden="true"></span>
+      <div id="stick" class="stick"></div>
+    </div>
+
+    <nav id="actionBar" class="glass action-bar" aria-label="행동">
+      <button data-action="pray" aria-label="기도"><span class="ico" aria-hidden="true">🙏</span><span class="lbl">기도</span></button>
+      <button data-action="sit" aria-label="앉기"><span class="ico" aria-hidden="true">🪑</span><span class="lbl">앉기</span></button>
+      <button data-action="candle" aria-label="초 봉헌"><span class="ico" aria-hidden="true">🕯️</span><span class="lbl">초 봉헌</span></button>
+      <button data-action="rosary" aria-label="묵주기도"><span class="ico" aria-hidden="true">📿</span><span class="lbl">묵주기도</span></button>
+    </nav>
+  </div>
+
+  <div id="fade" class="fade"></div>
+
+  <div id="sheetBackdrop" class="sheet-backdrop" hidden>
+    <section id="sheet" class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h2 id="sheetTitle"></h2>
+      <div id="sheetBody" class="sheet-body"></div>
+      <div id="sheetActions" class="sheet-actions"></div>
+    </section>
+  </div>
+
+  <div id="loading" class="loading">
+    <div class="loading-inner">
+      <div class="loading-cross" aria-hidden="true">✝</div>
+      <p>성당을 준비하고 있어요</p>
+      <span>빛과 그림자를 세우는 중</span>
+    </div>
+  </div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

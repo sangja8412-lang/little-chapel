@@ -1,0 +1,368 @@
+import THREE from './three-loader.js';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js';
+import { createTextures } from './textures.js';
+
+/* ------------------------------------------------------------------ *
+ *  작은 성당 — WebGL world, character rig and cinematic camera
+ * ------------------------------------------------------------------ */
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ------------------------------- character ------------------------------- */
+
+function buildCharacter(T) {
+  const mats = {
+    coat: new THREE.MeshStandardMaterial({ color: 0x35566b, roughness: 0.82 }),
+    coatDark: new THREE.MeshStandardMaterial({ color: 0x28404f, roughness: 0.85 }),
+    trouser: new THREE.MeshStandardMaterial({ color: 0x2c3340, roughness: 0.9 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xe7bd99, roughness: 0.72 }),
+    hair: new THREE.MeshStandardMaterial({ color: 0x2f2420, roughness: 0.82 }),
+    scarf: new THREE.MeshStandardMaterial({ color: 0xe4d3b2, roughness: 0.92 }),
+    shoe: new THREE.MeshStandardMaterial({ color: 0x3a2d24, roughness: 0.7 }),
+    eye: new THREE.MeshStandardMaterial({ color: 0x241b18, roughness: 0.4 }),
+  };
+  const root = new THREE.Group();
+  const rig = new THREE.Group();
+  root.add(rig);
+
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.05, 1.05),
+    new THREE.MeshBasicMaterial({ map: T.shadow, transparent: true, opacity: 0.55, depthWrite: false, color: 0x000000 }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.02;
+  shadow.renderOrder = 1;
+  root.add(shadow);
+
+  const hips = new THREE.Group();
+  hips.position.y = 0.9;
+  rig.add(hips);
+
+  const spine = new THREE.Group();
+  hips.add(spine);
+
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.2, 0.5, 14), mats.coat);
+  torso.position.y = 0.26;
+  torso.castShadow = true;
+  spine.add(torso);
+
+  const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.215, 0.1, 14), mats.coatDark);
+  hem.position.y = 0.02;
+  spine.add(hem);
+
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.203, 0.205, 0.05, 14), mats.coatDark);
+  belt.position.y = 0.13;
+  spine.add(belt);
+
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), mats.coat);
+  chest.scale.set(1, 0.62, 0.86);
+  chest.position.y = 0.47;
+  chest.castShadow = true;
+  spine.add(chest);
+
+  const scarf = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 0.11, 12), mats.scarf);
+  scarf.position.y = 0.56;
+  scarf.castShadow = true;
+  spine.add(scarf);
+  const scarfEnd = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.3, 0.04), mats.scarf);
+  scarfEnd.position.set(0.075, 0.42, -0.15);
+  scarfEnd.rotation.z = 0.08;
+  spine.add(scarfEnd);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.09, 10), mats.skin);
+  neck.position.y = 0.58;
+  spine.add(neck);
+
+  const headPivot = new THREE.Group();
+  headPivot.position.y = 0.63;
+  spine.add(headPivot);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 14), mats.skin);
+  head.scale.set(0.94, 1.05, 0.95);
+  head.position.y = 0.125;
+  head.castShadow = true;
+  headPivot.add(head);
+
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.128, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), mats.hair);
+  hair.position.y = 0.14;
+  hair.scale.set(0.96, 1.04, 0.98);
+  hair.castShadow = true;
+  headPivot.add(hair);
+  const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.126, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.3), mats.hair);
+  fringe.position.set(0, 0.12, -0.035);
+  fringe.rotation.x = -0.32;
+  headPivot.add(fringe);
+
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), mats.skin);
+    ear.position.set(side * 0.118, 0.12, 0);
+    headPivot.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), mats.eye);
+    eye.position.set(side * 0.045, 0.135, -0.108);
+    eye.scale.set(1, 1.15, 0.6);
+    headPivot.add(eye);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.01), mats.hair);
+    brow.position.set(side * 0.045, 0.163, -0.108);
+    headPivot.add(brow);
+  }
+
+  const arms = {};
+  const legs = {};
+  for (const side of [-1, 1]) {
+    const key = side < 0 ? 'L' : 'R';
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.195, 0.45, 0);
+    spine.add(shoulder);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.2, 4, 10), mats.coat);
+    upper.position.y = -0.13;
+    upper.castShadow = true;
+    shoulder.add(upper);
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.26;
+    shoulder.add(elbow);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.18, 4, 10), mats.coat);
+    fore.position.y = -0.12;
+    fore.castShadow = true;
+    elbow.add(fore);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10), mats.coatDark);
+    cuff.position.y = -0.235;
+    elbow.add(cuff);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), mats.skin);
+    hand.position.y = -0.27;
+    hand.scale.set(0.85, 1.15, 0.7);
+    hand.castShadow = true;
+    elbow.add(hand);
+    arms[key] = { shoulder, elbow, hand };
+
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.095, 0, 0);
+    hips.add(hip);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.077, 0.24, 4, 10), mats.trouser);
+    thigh.position.y = -0.19;
+    thigh.castShadow = true;
+    hip.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.y = -0.39;
+    hip.add(knee);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.066, 0.25, 4, 10), mats.trouser);
+    shin.position.y = -0.18;
+    shin.castShadow = true;
+    knee.add(shin);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.085, 0.24), mats.shoe);
+    shoe.position.set(0, -0.355, -0.045);
+    shoe.castShadow = true;
+    knee.add(shoe);
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mats.shoe);
+    toe.scale.set(1, 0.75, 1.2);
+    toe.position.set(0, -0.362, -0.16);
+    knee.add(toe);
+    legs[key] = { hip, knee, shoe };
+  }
+
+  const fill = new THREE.PointLight(0xffe6c4, 1.6, 4.2, 2);
+  fill.position.set(0, 2.4, 0.6);
+  root.add(fill);
+
+  return { root, rig, hips, spine, torso, headPivot, arms, legs, shadow, mats };
+}
+
+/* ------------------------------------------------------------------ world */
+
+export class ChapelWorld {
+  constructor(canvas, options = {}) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const T = createTextures(this.renderer);
+    this.T = T;
+
+    this.camera = new THREE.PerspectiveCamera(52, 1, 0.08, 220);
+    this.cameraPos = new THREE.Vector3(0, 3, 8);
+    this.lookTarget = new THREE.Vector3(0, 1.2, 0);
+    this.M = createMaterials(T);
+    this.rooms = [
+      buildCourtyard(new THREE.Scene(), this.M, T),
+      buildInterior(new THREE.Scene(), this.M, T, options.candles || 0),
+      buildGarden(new THREE.Scene(), this.M, T),
+    ];
+    this.character = buildCharacter(T);
+    for (const room of this.rooms) {
+      for (const station of room.stations) {
+        let best = null;
+        let bestDistance = 2.4;
+        for (const marker of room.markers || []) {
+          const d = Math.hypot(marker.position.x - station.x, marker.position.z - station.z);
+          if (d < bestDistance) { bestDistance = d; best = marker; }
+        }
+        if (best) station.ring = best;
+      }
+    }
+    this.roomIndex = 0;
+    this.scene = null;
+    this.room = null;
+    this.candleCount = Math.min(12, options.candles || 0);
+    this.time = 0;
+    this.resize();
+    this.setRoom(0, true);
+  }
+
+  setRoom(index, instant = false) {
+    if (this.room) this.room.scene.remove(this.character.root);
+    this.roomIndex = index;
+    this.room = this.rooms[index];
+    this.scene = this.room.scene;
+    this.scene.add(this.character.root);
+    this.renderer.toneMappingExposure = this.room.exposure;
+  }
+
+  resize() {
+    const canvas = this.renderer.domElement;
+    const width = canvas.clientWidth || window.innerWidth;
+    const height = canvas.clientHeight || window.innerHeight;
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / Math.max(1, height);
+    this.camera.updateProjectionMatrix();
+    this.viewport = { width, height };
+  }
+
+  /** Screen coordinates to a point on the floor of the current room. */
+  screenToGround(clientX, clientY) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const point = new THREE.Vector3();
+    if (!ray.ray.intersectPlane(plane, point)) return null;
+    return { x: point.x, z: point.z };
+  }
+
+  addCandle() {
+    const room = this.rooms[1];
+    if (!room.candleSlots) return false;
+    const spot = room.candleSlots[this.candleCount];
+    if (!spot) return false;
+    const group = new THREE.Group();
+    group.position.set(spot.x, spot.y + 0.06, spot.z);
+    const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.13, 8), this.M.wax(0xf3e3c6));
+    wax.position.y = 0;
+    group.add(wax);
+    room.scene.add(group);
+    // reuse the builder's flame creation through a tiny local helper
+    const mat = new THREE.SpriteMaterial({
+      map: this.T.flame, color: 0xffc06a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(spot.x, spot.y + 0.16, spot.z);
+    sprite.scale.set(0.095, 0.18, 1);
+    room.scene.add(sprite);
+    room.flames.push({ sprite, light: null, seed: Math.random() * 100, base: sprite.scale.clone(), lightBase: 0 });
+    this.candleCount += 1;
+    return true;
+  }
+
+  updateCharacter(dt, state) {
+    const c = this.character;
+    const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
+    c.root.position.set(state.x, floorY, state.z);
+    // facing
+    let target = state.facing;
+    let delta = target - c.root.rotation.y;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    c.root.rotation.y += delta * Math.min(1, dt * 9);
+
+    const walk = state.walking ? 1 : 0;
+    this.walkPhase = (this.walkPhase || 0) + dt * (state.walking ? 7.2 : 0);
+    const phase = this.walkPhase;
+    const sit = state.sit || 0;
+    const pray = state.pray || 0;
+    const reach = state.reach || 0;
+    const breath = Math.sin(this.time * 1.6) * 0.5 + 0.5;
+
+    const swing = Math.sin(phase) * 0.62 * walk * (1 - sit);
+    const swing2 = Math.sin(phase + Math.PI) * 0.62 * walk * (1 - sit);
+
+    c.hips.position.y = THREE.MathUtils.lerp(0.9, 0.47, sit) + Math.sin(phase * 2) * 0.018 * walk * (1 - sit);
+    c.spine.rotation.x = -0.03 + sit * 0.03 - pray * 0.03;
+    c.spine.rotation.y = Math.sin(phase) * 0.06 * walk * (1 - sit);
+    c.headPivot.rotation.x = pray * 0.3 + Math.sin(this.time * 1.1) * 0.012;
+    c.headPivot.rotation.y = Math.sin(this.time * 0.4) * 0.05 * (1 - pray);
+
+    for (const [key, sign] of [['L', 1], ['R', -1]]) {
+      const leg = c.legs[key];
+      const base = sign > 0 ? swing : swing2;
+      const hipX = base * (1 - sit) + sit * 1.45;
+      const kneeX = -(Math.max(0, -base) * 0.9) * (1 - sit) - sit * 1.42;
+      leg.hip.rotation.x = hipX;
+      leg.knee.rotation.x = kneeX;
+      leg.hip.rotation.z = sign * 0.02 * (1 - sit);
+      leg.shoe.rotation.x = -kneeX * 0.18;
+
+      const arm = c.arms[key];
+      const armSwing = (sign > 0 ? swing2 : swing) * 0.75 * (1 - sit);
+      arm.shoulder.rotation.x = armSwing + pray * -0.62 + reach * (key === 'R' ? -0.85 : 0.05);
+      arm.shoulder.rotation.z = sign * (0.09 + pray * 0.42 + sit * 0.06);
+      arm.elbow.rotation.x = -0.12 - Math.max(0, armSwing) * 0.3 - pray * 1.42 - reach * (key === 'R' ? 0.25 : 0);
+      arm.elbow.rotation.y = sign * pray * -0.28;
+      arm.hand.rotation.x = pray * 0.25;
+    }
+    c.torso.scale.y = 1 + breath * 0.012 + pray * 0.01;
+    c.shadow.material.opacity = 0.55 - sit * 0.05;
+    c.shadow.position.y = 0.02;
+  }
+
+  updateCamera(dt, state) {
+    const yaw = state.camYaw;
+    const pray = state.prayCam || 0;
+    const dist = THREE.MathUtils.lerp(4.4, 2.9, pray);
+    const pitch = THREE.MathUtils.lerp(0.28, 0.1, pray);
+    const lookY = THREE.MathUtils.lerp(1.12, 1.18, pray);
+    const target = new THREE.Vector3(state.x, (this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0) + lookY, state.z);
+    const camYaw = state.camYaw + pray * 2.15;
+    const desired = new THREE.Vector3(
+      target.x + Math.sin(camYaw) * dist * Math.cos(pitch),
+      target.y + Math.sin(pitch) * dist + 0.15,
+      target.z + Math.cos(camYaw) * dist * Math.cos(pitch),
+    );
+    const b = this.room.cameraBounds;
+    if (b) {
+      desired.x = clamp(desired.x, b.minX, b.maxX);
+      desired.z = clamp(desired.z, b.minZ, b.maxZ);
+    }
+    const floor = this.room.floorHeight ? this.room.floorHeight(desired.x, desired.z) : 0;
+    desired.y = Math.max(desired.y, floor + 0.75);
+    const k = 1 - Math.exp(-6.5 * dt);
+    this.cameraPos.lerp(desired, k);
+    this.lookTarget.lerp(target, 1 - Math.exp(-8 * dt));
+    this.camera.position.copy(this.cameraPos);
+    this.camera.lookAt(this.lookTarget);
+  }
+
+  update(dt, state) {
+    this.time += dt;
+    this.updateCharacter(dt, state);
+    this.updateCamera(dt, state);
+    const room = this.room;
+    for (let i = 0; i < room.anim.length; i += 1) room.anim[i](this.time, dt);
+    const t = this.time;
+    for (const f of room.flames) {
+      const flicker = 0.86 + 0.14 * Math.sin(t * 8.2 + f.seed) + 0.08 * Math.sin(t * 17.3 + f.seed * 2.1);
+      f.sprite.scale.set(f.base.x * (0.92 + 0.12 * flicker), f.base.y * flicker, 1);
+      f.sprite.material.opacity = 0.82 + 0.18 * flicker;
+      if (f.light) f.light.intensity = f.lightBase * (0.78 + 0.32 * flicker);
+    }
+    // station markers breathe
+    for (const m of room.stations) {
+      if (m.ring) m.ring.material.opacity = 0.25 + 0.15 * (0.5 + 0.5 * Math.sin(t * 2 + m.x));
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+}

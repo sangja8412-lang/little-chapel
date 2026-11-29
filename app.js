@@ -1,0 +1,1008 @@
+import { ChapelWorld } from './world.js';
+import { ChapelAudio } from './audio.js';
+
+/* ------------------------------------------------------------------ *
+ *  작은 성당 — app logic: walking, sitting, praying, offering, UI
+ * ------------------------------------------------------------------ */
+
+const $ = (selector) => document.querySelector(selector);
+window.__CHAPEL_ERRORS__ = [];
+window.addEventListener('error', (event) => window.__CHAPEL_ERRORS__.push(String(event.message || event.error)));
+window.addEventListener('unhandledrejection', (event) => window.__CHAPEL_ERRORS__.push(String(event.reason)));
+
+const PRAYER_TEXT = '주님, 이 고요한 시간에 제 마음을 열어 주시고, 오늘 만나는 이들을 사랑으로 대하게 해 주소서. 아멘.';
+const RECORD_KEY = 'chapel-prayers';
+
+/* --------------------------------- records -------------------------------- */
+
+let prayers = [];
+try {
+  const parsed = JSON.parse(localStorage.getItem(RECORD_KEY) || '[]');
+  if (Array.isArray(parsed)) prayers = parsed;
+} catch (error) {
+  prayers = [];
+}
+const candleCount = Math.min(12, prayers.filter((entry) => entry && entry.label === '기도 초 봉헌').length);
+
+function savePrayer(label) {
+  prayers.unshift({ label, date: new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) });
+  try {
+    localStorage.setItem(RECORD_KEY, JSON.stringify(prayers));
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+/* ---------------------------------- state --------------------------------- */
+
+const S = {
+  room: 0,
+  x: 0,
+  z: 12.6,
+  facing: 0,
+  camYaw: 0,
+  path: [],
+  walking: false,
+  moving: false,
+  sit: 0,
+  sitTarget: 0,
+  sitOn: false,
+  seat: null,
+  seatFacing: 0,
+  seatFrom: { x: 0, z: 0 },
+  seatTo: { x: 0, z: 0 },
+  praying: false,
+  pray: 0,
+  prayTarget: 0,
+  prayLabel: '',
+  camPray: 0,
+  reach: 0,
+  reachTarget: 0,
+  pending: null,
+  nearStation: null,
+  transitioning: false,
+  sheetOpen: false,
+  stepTimer: 0,
+  lastDrag: 0,
+  doorCooldown: 0,
+  firstMove: true,
+};
+
+const stick = { x: 0, y: 0, mag: 0 };
+const audio = new ChapelAudio();
+let world = null;
+
+/* --------------------------------- helpers -------------------------------- */
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = (t) => t * t * (3 - 2 * t);
+const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+
+function toast(message, ms = 2200) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.hidden = false;
+  requestAnimationFrame(() => el.classList.add('on'));
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => {
+    el.classList.remove('on');
+    setTimeout(() => { el.hidden = true; }, 260);
+  }, ms);
+}
+
+/* ------------------------------- pathfinding ------------------------------ */
+
+function walkable(x, z) {
+  const room = world.rooms[S.room];
+  const b = room.bounds;
+  const radius = 0.3;
+  if (x < b.minX + 0.25 || x > b.maxX - 0.25 || z < b.minZ + 0.25 || z > b.maxZ - 0.25) return false;
+  const obstacles = room.obstacles;
+  for (let i = 0; i < obstacles.length; i += 1) {
+    const o = obstacles[i];
+    if (o.type === 'rect') {
+      if (Math.abs(x - o.x) < o.w / 2 + radius && Math.abs(z - o.z) < o.d / 2 + radius) return false;
+    } else if (Math.hypot(x - o.x, z - o.z) < o.r + radius) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function lineOfSight(ax, az, bx, bz) {
+  const length = Math.hypot(bx - ax, bz - az);
+  const steps = Math.max(2, Math.ceil(length / 0.16));
+  for (let i = 1; i <= steps; i += 1) {
+    const t = i / steps;
+    if (!walkable(ax + (bx - ax) * t, az + (bz - az) * t)) return false;
+  }
+  return true;
+}
+
+function findPath(fromX, fromZ, toX, toZ) {
+  const room = world.rooms[S.room];
+  const b = room.bounds;
+  const cell = 0.34;
+  const cols = Math.max(1, Math.floor((b.maxX - b.minX - 0.5) / cell));
+  const rows = Math.max(1, Math.floor((b.maxZ - b.minZ - 0.5) / cell));
+  const center = (cx, cz) => ({ x: b.minX + 0.25 + (cx + 0.5) * cell, z: b.minZ + 0.25 + (cz + 0.5) * cell });
+  const toCell = (x, z) => ({
+    cx: clamp(Math.round((x - b.minX - 0.25) / cell - 0.5), 0, cols - 1),
+    cz: clamp(Math.round((z - b.minZ - 0.25) / cell - 0.5), 0, rows - 1),
+  });
+  const blocked = (cx, cz) => {
+    const p = center(cx, cz);
+    return !walkable(p.x, p.z);
+  };
+  const start = toCell(fromX, fromZ);
+  let goal = toCell(toX, toZ);
+  if (blocked(goal.cx, goal.cz)) {
+    let found = false;
+    for (let r = 1; r <= 12 && !found; r += 1) {
+      for (let dz = -r; dz <= r && !found; dz += 1) {
+        for (let dx = -r; dx <= r && !found; dx += 1) {
+          const cx = goal.cx + dx;
+          const cz = goal.cz + dz;
+          if (cx < 0 || cz < 0 || cx >= cols || cz >= rows) continue;
+          if (!blocked(cx, cz)) { goal = { cx, cz }; found = true; }
+        }
+      }
+    }
+    if (!found) return null;
+  }
+  if (blocked(start.cx, start.cz)) {
+    let found = false;
+    for (let r = 1; r <= 6 && !found; r += 1) {
+      for (let dz = -r; dz <= r && !found; dz += 1) {
+        for (let dx = -r; dx <= r && !found; dx += 1) {
+          const cx = start.cx + dx;
+          const cz = start.cz + dz;
+          if (cx < 0 || cz < 0 || cx >= cols || cz >= rows) continue;
+          if (!blocked(cx, cz)) { start.cx = cx; start.cz = cz; found = true; }
+        }
+      }
+    }
+  }
+
+  const key = (cx, cz) => cz * cols + cx;
+  const gScore = new Float32Array(cols * rows).fill(Infinity);
+  const cameFrom = new Int32Array(cols * rows).fill(-1);
+  const closed = new Uint8Array(cols * rows);
+  const startKey = key(start.cx, start.cz);
+  const goalKey = key(goal.cx, goal.cz);
+  gScore[startKey] = 0;
+  const open = [{ k: startKey, f: 0 }];
+  const push = (node) => {
+    open.push(node);
+    let i = open.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (open[parent].f <= open[i].f) break;
+      [open[parent], open[i]] = [open[i], open[parent]];
+      i = parent;
+    }
+  };
+  const pop = () => {
+    const top = open[0];
+    const last = open.pop();
+    if (open.length && last) {
+      open[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let small = i;
+        if (l < open.length && open[l].f < open[small].f) small = l;
+        if (r < open.length && open[r].f < open[small].f) small = r;
+        if (small === i) break;
+        [open[small], open[i]] = [open[i], open[small]];
+        i = small;
+      }
+    }
+    return top;
+  };
+  const h = (cx, cz) => Math.abs(cx - goal.cx) + Math.abs(cz - goal.cz);
+  let guard = 0;
+  while (open.length && guard < 20000) {
+    guard += 1;
+    const { k } = pop();
+    if (k === goalKey) break;
+    if (closed[k]) continue;
+    closed[k] = 1;
+    const cx = k % cols;
+    const cz = (k - cx) / cols;
+    for (let dz = -1; dz <= 1; dz += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        if (!dx && !dz) continue;
+        const nx = cx + dx;
+        const nz = cz + dz;
+        if (nx < 0 || nz < 0 || nx >= cols || nz >= rows) continue;
+        if (blocked(nx, nz)) continue;
+        if (dx && dz && (blocked(cx + dx, cz) || blocked(cx, cz + dz))) continue;
+        const nk = key(nx, nz);
+        const g = gScore[k] + (dx && dz ? 1.414 : 1);
+        if (g < gScore[nk]) {
+          gScore[nk] = g;
+          cameFrom[nk] = k;
+          push({ k: nk, f: g + h(nx, nz) * 1.05 });
+        }
+      }
+    }
+  }
+  if (cameFrom[goalKey] === -1 && goalKey !== startKey) return null;
+  const points = [];
+  let current = goalKey;
+  let safety = 0;
+  while (current !== -1 && safety < 4000) {
+    const cx = current % cols;
+    const cz = (current - cx) / cols;
+    points.push(center(cx, cz));
+    current = cameFrom[current];
+    safety += 1;
+  }
+  points.reverse();
+  if (!points.length) return null;
+  // string-pull the route
+  const out = [];
+  let anchor = { x: fromX, z: fromZ };
+  let i = 0;
+  while (i < points.length) {
+    let far = i;
+    for (let j = points.length - 1; j >= i; j -= 1) {
+      if (lineOfSight(anchor.x, anchor.z, points[j].x, points[j].z)) { far = j; break; }
+    }
+    out.push(points[far]);
+    anchor = points[far];
+    i = far + 1;
+  }
+  return out;
+}
+
+function walkTo(point) {
+  const path = findPath(S.x, S.z, point.x, point.z);
+  if (!path || !path.length) {
+    toast('그쪽으로는 걸어갈 수 없어요.');
+    return false;
+  }
+  S.path = path;
+  S.sitTarget = 0;
+  S.sitOn = false;
+  return true;
+}
+
+/* -------------------------------- stations -------------------------------- */
+
+function roomData() {
+  return world.rooms[S.room];
+}
+
+function stationById(id) {
+  return roomData().stations.find((station) => station.id === id) || null;
+}
+
+function nearestStation(radiusOverride) {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const station of roomData().stations) {
+    if (station.kind === 'door' && S.sit > 0.2) continue;
+    const d = dist(S.x, S.z, station.x, station.z);
+    const limit = radiusOverride || station.radius;
+    if (d < limit && d < bestDistance) { best = station; bestDistance = d; }
+  }
+  return best;
+}
+
+function seatApproach(seat) {
+  if (S.room === 1) {
+    return { x: Math.sign(seat.x) * 0.95, z: seat.z };
+  }
+  const forward = { x: -Math.sin(seat.facing), z: -Math.cos(seat.facing) };
+  return { x: seat.x + forward.x * 1.15, z: seat.z + forward.z * 1.15 };
+}
+
+function nearestSeat() {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const seat of roomData().seats) {
+    const d = dist(S.x, S.z, seat.x, seat.z);
+    if (d < bestDistance) { best = seat; bestDistance = d; }
+  }
+  return best;
+}
+
+/* --------------------------------- actions -------------------------------- */
+
+function sitAt(seat) {
+  S.pending = null;
+  S.path = [];
+  S.seat = seat;
+  S.seatFacing = seat.facing;
+  S.seatFrom = { x: S.x, z: S.z };
+  S.seatTo = { x: seat.x, z: seat.z };
+  S.sitTarget = 1;
+  S.sitOn = true;
+  S.facing = seat.facing;
+  audio.chime();
+  updateActionBar();
+}
+
+function standUp() {
+  if (!S.seat && !S.sitOn) return;
+  const seat = S.seat;
+  if (seat) {
+    const approach = seatApproach(seat);
+    S.seatFrom = { x: approach.x, z: approach.z };
+    S.seatTo = { x: seat.x, z: seat.z };
+  }
+  S.sitTarget = 0;
+  S.sitOn = false;
+  S.seat = null;
+  audio.chime();
+  updateActionBar();
+}
+
+function requestSit() {
+  if (S.praying) stopPrayer(false);
+  if (S.sitOn || S.sit > 0.35) { standUp(); return; }
+  const seat = nearestSeat();
+  if (!seat) { toast('가까이에 앉을 자리가 없어요.'); return; }
+  const approach = seatApproach(seat);
+  if (dist(S.x, S.z, approach.x, approach.z) < 0.55) {
+    sitAt(seat);
+  } else {
+    S.pending = { type: 'seat', seat };
+    if (!walkTo(approach)) S.pending = null;
+  }
+}
+
+function startPrayer(label) {
+  if (S.praying) return;
+  S.praying = true;
+  S.prayLabel = label || '조용한 기도';
+  S.prayTarget = 1;
+  const card = $('#prayerCard');
+  $('#prayerText').textContent = PRAYER_TEXT;
+  card.hidden = false;
+  requestAnimationFrame(() => card.classList.add('on'));
+  audio.bell(1, 0.09);
+  updateActionBar();
+}
+
+function stopPrayer(save = true) {
+  if (!S.praying) return;
+  S.praying = false;
+  S.prayTarget = 0;
+  const card = $('#prayerCard');
+  card.classList.remove('on');
+  setTimeout(() => { if (!S.praying) card.hidden = true; }, 460);
+  if (save) {
+    savePrayer(S.prayLabel);
+    updateBadge();
+    toast('기도를 마음에 담았어요.');
+    audio.bell(1.5, 0.05);
+  }
+  updateActionBar();
+}
+
+function requestPray() {
+  if (S.praying) { stopPrayer(true); return; }
+  if (S.sitOn) { startPrayer('앉아서 기도'); return; }
+  const station = roomData().stations
+    .filter((item) => item.kind === 'prayer')
+    .sort((a, b) => dist(S.x, S.z, a.x, a.z) - dist(S.x, S.z, b.x, b.z))[0];
+  if (!station) { startPrayer('조용한 기도'); return; }
+  if (dist(S.x, S.z, station.x, station.z) < 2.6) {
+    S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
+    startPrayer(station.prayer || '조용한 기도');
+  } else {
+    S.pending = { type: 'pray', station };
+    if (!walkTo(station)) S.pending = null;
+  }
+}
+
+function requestCandle() {
+  if (S.room !== 1) {
+    toast('성당 안의 촛대에서 초를 밝힐 수 있어요.');
+    if (S.room !== 1) enterRoom(1, null, () => requestCandle());
+    return;
+  }
+  const station = stationById('candle');
+  if (dist(S.x, S.z, station.x, station.z) < 2.5) {
+    openCandleSheet();
+  } else {
+    S.pending = { type: 'candle', station };
+    if (!walkTo(station)) S.pending = null;
+  }
+}
+
+function openCandleSheet() {
+  openSheet({
+    title: '초 봉헌',
+    body: '기억하고 싶은 사람이나 마음에 품은 지향을 떠올리며 초를 밝혀 보세요.\n작은 불빛 하나가 이 성당의 기도가 됩니다.',
+    actions: [
+      { label: '초 밝히기', primary: true, onClick: lightCandle },
+      { label: '조금 더 머물기', onClick: () => {} },
+    ],
+  });
+}
+
+function lightCandle() {
+  const station = stationById('candle');
+  S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
+  S.reachTarget = 1;
+  audio.chime();
+  setTimeout(() => {
+    world.addCandle();
+    audio.candle();
+    audio.bell(2.0, 0.05);
+    savePrayer('기도 초 봉헌');
+    updateBadge();
+    toast('초를 밝혔어요. 그 마음이 머물러 있기를.');
+    setTimeout(() => { S.reachTarget = 0; }, 1100);
+  }, 700);
+}
+
+function requestRosary() {
+  if (S.room !== 2) {
+    toast('성모동산으로 이동합니다.');
+    enterRoom(2, null, () => requestRosary());
+    return;
+  }
+  if (S.praying) stopPrayer(false);
+  const station = stationById('rosary');
+  if (dist(S.x, S.z, station.x, station.z) < 3.0) {
+    openRosary(0);
+  } else {
+    S.pending = { type: 'rosary', station };
+    if (!walkTo(station)) S.pending = null;
+  }
+}
+
+function openRosary(step) {
+  const intro = [
+    '성호경을 바치고, 묵상할 신비와 기도 지향을 마음에 떠올리세요.',
+    '선택한 신비의 첫 번째 단을 묵상하며 주님의 기도를 바치세요.',
+  ];
+  const body = step < 2 ? intro[step] : step < 12 ? `성모송을 바치세요. ${step - 1} / 10` : '영광송을 바치고 잠시 묵상하세요.';
+  openSheet({
+    title: '묵주기도 한 단',
+    body,
+    actions: [{
+      label: step < 12 ? '다음 기도' : '한 단 마치기',
+      primary: true,
+      onClick: () => {
+        if (step < 12) openRosary(step + 1);
+        else {
+          savePrayer('묵주기도 한 단');
+          updateBadge();
+          audio.bell(1.2, 0.09);
+          toast('한 단을 마쳤어요. 마음이 조용해지기를.');
+        }
+      },
+    }],
+  });
+}
+
+function openConfession() {
+  openSheet({
+    title: '고해소',
+    body: '고해소는 사제에게 고해성사를 받는 곳이에요. 여기에서는 실제 성사를 받기 전에 양심을 돌아보며 준비할 수 있어요.',
+    actions: [
+      { label: '양심 성찰', primary: true, onClick: () => openSheet({
+        title: '양심 성찰',
+        body: '최근에 사랑과 배려를 실천했던 순간을 떠올려 보세요.\n말이나 행동으로 누군가에게 상처를 주었나요?\n용서를 청하거나 바로잡을 수 있는 일이 무엇인지 조용히 생각해 보세요.\n\n성찰의 내용은 어디에도 저장되지 않습니다.\n실제 고해성사는 성당에서 사제에게 받으실 수 있어요.',
+        actions: [{ label: '마음에 담기', primary: true }],
+      }) },
+      { label: '닫기' },
+    ],
+  });
+}
+
+function triggerStation(station) {
+  if (!station) return;
+  if (S.sheetOpen) return;
+  if (station.kind === 'door') { enterRoom(station.to); return; }
+  if (station.kind === 'seat') {
+    if (dist(S.x, S.z, station.seat.x, station.seat.z) < 1.4) sitAt(station.seat);
+    else {
+      S.pending = { type: 'seat', seat: station.seat };
+      if (!walkTo(seatApproach(station.seat))) S.pending = null;
+    }
+    return;
+  }
+  if (station.kind === 'prayer') {
+    if (dist(S.x, S.z, station.x, station.z) < 2.6) {
+      S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
+      startPrayer(station.prayer || '조용한 기도');
+    } else {
+      S.pending = { type: 'pray', station };
+      if (!walkTo(station)) S.pending = null;
+    }
+    return;
+  }
+  if (station.kind === 'candle') requestCandle();
+  if (station.kind === 'rosary') requestRosary();
+  if (station.kind === 'confession') openConfession();
+}
+
+function finishPending() {
+  const pending = S.pending;
+  if (!pending) return;
+  S.pending = null;
+  if (pending.type === 'seat') { sitAt(pending.seat); return; }
+  if (pending.type === 'pray') {
+    const station = pending.station;
+    S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
+    startPrayer(station.prayer || '조용한 기도');
+    return;
+  }
+  if (pending.type === 'candle') openCandleSheet();
+  if (pending.type === 'rosary') openRosary(0);
+}
+
+/* ---------------------------------- rooms --------------------------------- */
+
+function entryPoint(index) {
+  const from = S.room;
+  if (index === 0) {
+    if (from === 1) return { x: 0, z: -4.6, facing: Math.PI };
+    if (from === 2) return { x: 10.4, z: 9.0, facing: 1.4 };
+    return { x: 0, z: 12.6, facing: 0 };
+  }
+  if (index === 1) return { x: 0, z: 9.6, facing: 0 };
+  return { x: 0, z: 11.4, facing: 0 };
+}
+
+function enterRoom(index, point, done) {
+  if (S.transitioning) return;
+  if (index === S.room) { if (done) done(); return; }
+  S.transitioning = true;
+  closeSheet(true);
+  if (S.praying) stopPrayer(false);
+  S.sitOn = false;
+  S.sit = 0;
+  S.sitTarget = 0;
+  S.seat = null;
+  $('#fade').classList.add('on');
+  setTimeout(() => {
+    S.room = index;
+    world.setRoom(index);
+    const spawn = point || entryPoint(index);
+    S.x = spawn.x;
+    S.z = spawn.z;
+    S.facing = spawn.facing;
+    S.camYaw = spawn.facing;
+    S.path = [];
+    S.pending = null;
+    S.reach = 0;
+    S.reachTarget = 0;
+    S.doorCooldown = 0.9;
+    S.nearStation = null;
+    updateSpaceLabel();
+    audio.bell(index === 1 ? 1 : 0.82, 0.07);
+    setTimeout(() => {
+      $('#fade').classList.remove('on');
+      S.transitioning = false;
+      if (done) done();
+    }, 240);
+  }, 330);
+}
+
+function updateSpaceLabel() {
+  const room = world.rooms[S.room];
+  $('#spaceIcon').textContent = room.icon;
+  $('#spaceName').textContent = room.name;
+}
+
+/* ---------------------------------- sheets -------------------------------- */
+
+function openSheet({ title, body, html, actions = [] }) {
+  const backdrop = $('#sheetBackdrop');
+  $('#sheetTitle').textContent = title || '';
+  const bodyEl = $('#sheetBody');
+  bodyEl.innerHTML = '';
+  if (html) bodyEl.innerHTML = html;
+  else bodyEl.textContent = body || '';
+  const actionEl = $('#sheetActions');
+  actionEl.innerHTML = '';
+  const list = actions.length ? actions : [{ label: '닫기' }];
+  list.forEach((action) => {
+    const button = document.createElement('button');
+    button.textContent = action.label;
+    button.className = action.primary ? 'primary' : 'ghost';
+    button.addEventListener('click', () => {
+      closeSheet();
+      if (action.onClick) setTimeout(() => action.onClick(), 60);
+    });
+    actionEl.appendChild(button);
+  });
+  backdrop.hidden = false;
+  S.sheetOpen = true;
+  requestAnimationFrame(() => backdrop.classList.add('on'));
+}
+
+function closeSheet(instant = false) {
+  const backdrop = $('#sheetBackdrop');
+  if (!S.sheetOpen && backdrop.hidden) return;
+  S.sheetOpen = false;
+  backdrop.classList.remove('on');
+  if (instant) {
+    backdrop.hidden = true;
+  } else {
+    setTimeout(() => { if (!S.sheetOpen) backdrop.hidden = true; }, 260);
+  }
+}
+
+function openSpaceMenu() {
+  const items = world.rooms.map((room, index) => `
+    <button class="space-item ${index === S.room ? 'current' : ''}" data-room="${index}">
+      <span class="space-ico">${room.icon}</span>
+      <span class="space-txt"><strong>${room.name}</strong><small>${['저녁 기도 산책', '제대와 스테인드글라스', '성모님의 동굴'][index]}</small></span>
+      ${index === S.room ? '<span class="now">지금</span>' : ''}
+    </button>`).join('');
+  openSheet({
+    title: '어디로 걸어갈까요',
+    html: `<div class="space-list">${items}</div>`,
+    actions: [{ label: '닫기' }],
+  });
+  document.querySelectorAll('.space-item').forEach((button) => {
+    button.addEventListener('click', () => {
+      const index = Number(button.dataset.room);
+      closeSheet();
+      setTimeout(() => enterRoom(index), 80);
+    });
+  });
+}
+
+function openRecords() {
+  const entries = prayers.slice(0, 15);
+  const html = entries.length
+    ? entries.map((entry) => `<div class="record"><span>${entry.date || ''}</span><span>${entry.label || ''}</span></div>`).join('')
+    : '<div class="empty">아직 남긴 기도가 없어요.<br>제대 앞에서, 또는 의자에 앉아 기도해 보세요.</div>';
+  openSheet({
+    title: `기도 기록 · ${prayers.length}`,
+    html,
+    actions: [{ label: '닫기', primary: true }],
+  });
+}
+
+function updateBadge() {
+  $('#recordBadge').textContent = String(prayers.length);
+}
+
+/* ------------------------------- action bar ------------------------------- */
+
+function updateActionBar() {
+  const bar = $('#actionBar');
+  const pray = bar.querySelector('[data-action="pray"]');
+  const sit = bar.querySelector('[data-action="sit"]');
+  const candle = bar.querySelector('[data-action="candle"]');
+  const rosary = bar.querySelector('[data-action="rosary"]');
+  pray.classList.toggle('active', S.praying);
+  pray.querySelector('.lbl').textContent = S.praying ? '기도 마치기' : '기도';
+  pray.disabled = S.transitioning;
+  sit.querySelector('.lbl').textContent = S.sitOn ? '일어나기' : '앉기';
+  sit.classList.toggle('active', S.sitOn);
+  sit.disabled = S.transitioning;
+  candle.disabled = S.transitioning;
+  rosary.disabled = S.transitioning;
+  candle.classList.toggle('active', S.room === 1);
+  rosary.classList.toggle('active', S.room === 2);
+}
+
+/* -------------------------------- joystick -------------------------------- */
+
+function setupJoystick() {
+  const pad = $('#joystick');
+  const knob = $('#stick');
+  let active = null;
+  const radius = 34;
+  const reset = () => {
+    stick.x = 0; stick.y = 0; stick.mag = 0;
+    knob.style.transform = 'translate(0px, 0px)';
+    active = null;
+  };
+  const move = (event) => {
+    if (active === null || event.pointerId !== active) return;
+    const rect = pad.getBoundingClientRect();
+    let dx = event.clientX - (rect.left + rect.width / 2);
+    let dy = event.clientY - (rect.top + rect.height / 2);
+    const len = Math.hypot(dx, dy);
+    if (len > radius) { dx = (dx / len) * radius; dy = (dy / len) * radius; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    stick.x = dx / radius;
+    stick.y = dy / radius;
+    stick.mag = Math.min(1, len / radius);
+    if (stick.mag > 0.15) S.lastDrag = performance.now();
+  };
+  pad.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    active = event.pointerId;
+    pad.setPointerCapture(event.pointerId);
+    move(event);
+  });
+  pad.addEventListener('pointermove', move);
+  pad.addEventListener('pointerup', reset);
+  pad.addEventListener('pointercancel', reset);
+  pad.addEventListener('lostpointercapture', reset);
+}
+
+/* ------------------------------- canvas drag ------------------------------ */
+
+function setupCanvas() {
+  const canvas = $('#scene');
+  let gesture = null;
+  canvas.addEventListener('pointerdown', (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: S.camYaw, dragged: false };
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    if (Math.abs(dx) > 7) gesture.dragged = true;
+    if (gesture.dragged) {
+      S.camYaw = gesture.yaw - dx * 0.0065;
+      S.lastDrag = performance.now();
+    }
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const wasDrag = gesture.dragged;
+    gesture = null;
+    if (wasDrag) return;
+    if (S.transitioning || S.praying || S.sheetOpen) return;
+    if (S.sitOn) standUp();
+    const point = world.screenToGround(event.clientX, event.clientY);
+    if (!point) return;
+    S.pending = null;
+    if (!walkTo(point)) return;
+    if (S.firstMove) { S.firstMove = false; }
+  });
+  canvas.addEventListener('pointercancel', () => { gesture = null; });
+}
+
+/* --------------------------------- keyboard ------------------------------- */
+
+function setupKeyboard() {
+  const keys = new Set();
+  const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { closeSheet(); return; }
+    const dir = map[event.code];
+    if (!dir) return;
+    event.preventDefault();
+    keys.add(dir);
+    const x = Number(keys.has('right')) - Number(keys.has('left'));
+    const y = Number(keys.has('down')) - Number(keys.has('up'));
+    stick.x = x * 0.8;
+    stick.y = y * 0.8;
+    stick.mag = Math.hypot(stick.x, stick.y);
+    S.path = [];
+    S.lastDrag = performance.now();
+  });
+  window.addEventListener('keyup', (event) => {
+    const dir = map[event.code];
+    if (!dir) return;
+    keys.delete(dir);
+    if (!keys.size) { stick.x = 0; stick.y = 0; stick.mag = 0; }
+  });
+}
+
+/* --------------------------------- update --------------------------------- */
+
+let last = performance.now();
+
+function update(dt) {
+  S.doorCooldown = Math.max(0, S.doorCooldown - dt);
+  const beforeX = S.x;
+  const beforeZ = S.z;
+  let moved = false;
+
+  const canMove = !S.praying && !S.sheetOpen && !S.transitioning && S.sit < 0.15;
+
+  if (canMove && stick.mag > 0.12) {
+    S.path = [];
+    const forward = -stick.y;
+    const side = stick.x;
+    const fx = -Math.sin(S.camYaw);
+    const fz = -Math.cos(S.camYaw);
+    const rx = Math.cos(S.camYaw);
+    const rz = -Math.sin(S.camYaw);
+    let dx = fx * forward + rx * side;
+    let dz = fz * forward + rz * side;
+    const len = Math.hypot(dx, dz);
+    if (len > 0.001) {
+      dx /= len;
+      dz /= len;
+      const speed = 1.9 * clamp(stick.mag, 0.3, 1);
+      tryMove(dx * speed * dt, dz * speed * dt);
+      S.facing = Math.atan2(-dx, -dz);
+      moved = true;
+    }
+  } else if (canMove && S.path.length) {
+    const point = S.path[0];
+    let dx = point.x - S.x;
+    let dz = point.z - S.z;
+    const length = Math.hypot(dx, dz);
+    if (length < 0.13) {
+      S.path.shift();
+    } else {
+      dx /= length;
+      dz /= length;
+      tryMove(dx * 1.55 * dt, dz * 1.55 * dt);
+      S.facing = Math.atan2(-dx, -dz);
+      moved = true;
+    }
+  }
+
+  if (moved) {
+    S.stepTimer += dt;
+    if (S.stepTimer > 0.52) { S.stepTimer = 0; audio.step(); }
+  } else {
+    S.stepTimer = 0.4;
+  }
+
+  // sitting / standing glide
+  if (S.sitOn || S.sit > 0.001) {
+    S.sit += (S.sitTarget - S.sit) * Math.min(1, dt * 4.2);
+    const e = ease(clamp(S.sit, 0, 1));
+    S.x = S.seatFrom.x + (S.seatTo.x - S.seatFrom.x) * e;
+    S.z = S.seatFrom.z + (S.seatTo.z - S.seatFrom.z) * e;
+    S.facing += (S.seatFacing - S.facing) * Math.min(1, dt * 6);
+    if (!S.sitOn && S.sit < 0.02) S.sit = 0;
+  }
+  S.pray += (S.prayTarget - S.pray) * Math.min(1, dt * 3.2);
+  S.reach += (S.reachTarget - S.reach) * Math.min(1, dt * 3.6);
+  S.camPray += ((S.praying ? 1 : 0) - S.camPray) * Math.min(1, dt * 1.9);
+
+  // camera gently settles behind the walking direction
+  if (moved && performance.now() - S.lastDrag > 2400) {
+    let delta = S.facing - S.camYaw;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    S.camYaw += delta * Math.min(1, dt * 0.9);
+  }
+
+  // pending interaction when the route is finished
+  if (!S.path.length && S.pending && canMove) finishPending();
+
+  // stations
+  S.nearStation = nearestStation();
+  if (S.nearStation && S.nearStation.kind === 'door' && canMove && S.doorCooldown <= 0 && moved) {
+    const d = dist(S.x, S.z, S.nearStation.x, S.nearStation.z);
+    if (d < 0.95) {
+      const destination = S.nearStation.to;
+      enterRoom(destination);
+    }
+  }
+  updateHud();
+  S.walking = moved;
+  if (Math.abs(S.x - beforeX) + Math.abs(S.z - beforeZ) < 0.0002) S.walking = false;
+}
+
+function tryMove(dx, dz) {
+  if (walkable(S.x + dx, S.z + dz)) { S.x += dx; S.z += dz; return; }
+  if (walkable(S.x + dx, S.z)) { S.x += dx; return; }
+  if (walkable(S.x, S.z + dz)) { S.z += dz; }
+}
+
+let lastHud = '';
+function updateHud() {
+  const chip = $('#chip');
+  const station = S.nearStation;
+  const showChip = Boolean(station) && !S.sheetOpen && !S.transitioning && !S.praying && S.sit < 0.6;
+  const signature = `${showChip}|${station ? station.id : ''}`;
+  if (signature !== lastHud) {
+    lastHud = signature;
+    if (station) {
+      $('#chipIcon').textContent = station.icon || (station.kind === 'seat' ? '🪑' : station.kind === 'confession' ? '🕊️' : '🙏');
+      $('#chipLabel').textContent = station.label;
+    }
+    chip.hidden = !showChip;
+    requestAnimationFrame(() => chip.classList.toggle('on', showChip));
+  }
+}
+
+/* ---------------------------------- boot ---------------------------------- */
+
+function boot() {
+  const canvas = $('#scene');
+  canvas.width = Math.floor(window.innerWidth * Math.min(window.devicePixelRatio || 1, 2));
+  canvas.height = Math.floor(window.innerHeight * Math.min(window.devicePixelRatio || 1, 2));
+
+  world = new ChapelWorld(canvas, { candles: candleCount });
+  const spawn = world.rooms[0].spawn;
+  S.x = spawn.x;
+  S.z = spawn.z;
+  S.facing = spawn.facing;
+  S.camYaw = spawn.facing;
+  updateSpaceLabel();
+  updateBadge();
+  updateActionBar();
+
+  setupJoystick();
+  setupCanvas();
+  setupKeyboard();
+
+  $('#spaceBtn').addEventListener('click', openSpaceMenu);
+  $('#recordBtn').addEventListener('click', openRecords);
+  $('#soundBtn').addEventListener('click', async () => {
+    const on = await audio.setEnabled(!audio.enabled);
+    const button = $('#soundBtn');
+    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    button.textContent = on ? '🔈' : '🔇';
+    button.setAttribute('aria-label', on ? '소리 끄기' : '소리 켜기');
+    toast(on ? '성당의 울림과 종소리를 켰어요.' : '소리를 껐어요.');
+  });
+  $('#chip').addEventListener('click', () => triggerStation(S.nearStation));
+  $('#sheetBackdrop').addEventListener('click', (event) => {
+    if (event.target === $('#sheetBackdrop')) closeSheet();
+  });
+  document.querySelectorAll('#actionBar [data-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (S.transitioning) return;
+      const action = button.dataset.action;
+      if (action === 'pray') {
+        if (S.praying) { stopPrayer(true); return; }
+        if (S.sheetOpen) return;
+        requestPray();
+      }
+      if (action === 'sit') { if (!S.sheetOpen) requestSit(); }
+      if (action === 'candle') { if (!S.sheetOpen) requestCandle(); }
+      if (action === 'rosary') { if (!S.sheetOpen) requestRosary(); }
+    });
+  });
+
+  window.addEventListener('resize', () => { world.resize(); });
+  window.addEventListener('orientationchange', () => setTimeout(() => world.resize(), 250));
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+  requestAnimationFrame(function frame(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    update(dt);
+    world.update(dt, {
+      x: S.x,
+      z: S.z,
+      facing: S.facing,
+      walking: S.walking,
+      sit: clamp(S.sit, 0, 1),
+      pray: clamp(S.pray, 0, 1),
+      reach: clamp(S.reach, 0, 1),
+      camYaw: S.camYaw,
+      prayCam: S.camPray,
+    });
+    requestAnimationFrame(frame);
+  });
+
+  setTimeout(() => {
+    $('#loading').classList.add('off');
+    setTimeout(() => toast('바닥을 탭하면 걸어가고, 좌우로 끌면 둘러볼 수 있어요.', 4200), 900);
+  }, 650);
+
+  window.__chapel = {
+    state: S,
+    world,
+    walkTo,
+    enterRoom,
+    requestSit,
+    requestPray,
+    requestCandle,
+    openRosary,
+    sitAt,
+    nearestStation,
+    prayers: () => prayers,
+  };
+}
+
+try {
+  boot();
+} catch (error) {
+  window.__CHAPEL_ERRORS__.push(String(error && error.stack ? error.stack : error));
+  const note = document.createElement('div');
+  note.className = 'error-note';
+  note.innerHTML = '성당을 여는 데 문제가 생겼어요.<br>브라우저를 새로 고쳐 다시 시도해 주세요.';
+  document.body.appendChild(note);
+  console.error(error);
+}
