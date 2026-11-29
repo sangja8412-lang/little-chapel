@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129231017';
-import { repeat } from './textures.js?v=261129231017';
+import THREE from './three-loader.js?v=261129231142';
+import { repeat } from './textures.js?v=261129231142';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -474,7 +474,7 @@ function figureBody({ mats, robeMat, mantleMat, veilMat, mantle = true, veil = t
   // veil: over the crown, down the sides of the face and onto the shoulders
   if (veil) {
     const vGeo = lathe([
-      [0.0, 0.958], [0.015, 0.954], [0.031, 0.946], [0.050, 0.945], [0.062, 0.930],
+      [0.0, 0.968], [0.014, 0.964], [0.030, 0.956], [0.050, 0.945], [0.062, 0.930],
       [0.070, 0.912], [0.074, 0.893], [0.075, 0.872], [0.074, 0.852], [0.080, 0.830],
       [0.094, 0.806], [0.110, 0.782], [0.124, 0.758], [0.134, 0.734],
     ], 64, {
@@ -519,11 +519,6 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
   head.rotation.z = 0.02;
   g.add(head);
 
-  if (!painted) {
-    const hair = hairCap(mats, { r: 0.066, y: 0.006, z: 0.006 }, );
-    hair.position.set(0.004, 0.9, 0.006);
-    g.add(hair);
-  }
 
   const h = halo(mats, { r: 0.118, y: 0.938, z: -0.095, tilt: -0.1 });
   h.position.x = 0.004;
