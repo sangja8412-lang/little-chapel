@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261129202755';
+import THREE from './three-loader.js?v=261129203008';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
@@ -804,17 +804,20 @@ function reredosWood() {
   const c = canvas(S, S);
   const ctx = c.getContext('2d');
   ctx.drawImage(wood(47, [156, 100, 64]), 0, 0);
+  // soften the grain so the slat lattice reads clearly from across the nave
+  ctx.fillStyle = 'rgba(158,102,62,.42)';
+  ctx.fillRect(0, 0, S, S);
   const img = ctx.getImageData(0, 0, S, S);
   const P = 128;
-  const groove = 5;
+  const groove = 6;
   for (let y = 0; y < S; y += 1) {
     for (let x = 0; x < S; x += 1) {
       const s1 = (x + y) % P;
       const s2 = (((x - y) % P) + P) % P;
       let shade = 1;
-      if (s1 < groove || s2 < groove) shade = 0.58;
-      else if (s1 < groove + 3 || s2 < groove + 3) shade = 1.16;
-      else if (s1 > P - 3 || s2 > P - 3) shade = 1.09;
+      if (s1 < groove || s2 < groove) shade = 0.5;
+      else if (s1 < groove + 4 || s2 < groove + 4) shade = 1.24;
+      else if (s1 > P - 4 || s2 > P - 4) shade = 1.12;
       const i = (y * S + x) * 4;
       img.data[i] = Math.min(255, img.data[i] * shade);
       img.data[i + 1] = Math.min(255, img.data[i + 1] * shade);
