@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130052054';
-import { repeat } from './textures.js?v=261130052054';
+import THREE from './three-loader.js?v=261130052617';
+import { repeat } from './textures.js?v=261130052617';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -957,7 +957,7 @@ export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
 
   // a soft key light from above the entrance so the marble folds and the
   // child read as volume instead of a flat white silhouette
-  const marbleKey = new THREE.SpotLight(0xfff4e2, 26, 11, 0.4, 0.88, 1.5);
+  const marbleKey = new THREE.SpotLight(0xfff4e2, 13, 11, 0.44, 0.9, 1.5);
   marbleKey.position.set(0.55, 3.85, 1.9);
   marbleKey.target.position.set(0, 1.28, -0.05);
   marbleKey.castShadow = true;
@@ -969,7 +969,7 @@ export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
   group.add(marbleKey);
   group.add(marbleKey.target);
   // a cooler rim from the upper left so the veil edge and the shoulder separate
-  const marbleRim = new THREE.PointLight(0xdfe9ff, 2.4, 4.6, 2);
+  const marbleRim = new THREE.PointLight(0xdfe9ff, 1.6, 4.6, 2);
   marbleRim.position.set(-1.35, 2.55, -0.75);
   group.add(marbleRim);
 
