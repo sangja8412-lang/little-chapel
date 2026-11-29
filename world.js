@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129173741';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129173741';
-import { createTextures } from './textures.js?v=261129173741';
+import THREE from './three-loader.js?v=261129174007';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129174007';
+import { createTextures } from './textures.js?v=261129174007';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -15,7 +15,7 @@ function buildCharacter(T) {
     coat: new THREE.MeshStandardMaterial({ color: 0x3f6480, roughness: 0.8 }),
     sleeve: new THREE.MeshStandardMaterial({ color: 0x33546b, roughness: 0.84 }),
     coatDark: new THREE.MeshStandardMaterial({ color: 0x28404f, roughness: 0.85 }),
-    trouser: new THREE.MeshStandardMaterial({ color: 0x2c3340, roughness: 0.9 }),
+    trouser: new THREE.MeshStandardMaterial({ color: 0x39424f, roughness: 0.88 }),
     skin: new THREE.MeshStandardMaterial({ color: 0xefcba7, roughness: 0.7 }),
     hair: new THREE.MeshStandardMaterial({ color: 0x2f2420, roughness: 0.82 }),
     scarf: new THREE.MeshStandardMaterial({ color: 0xe4d3b2, roughness: 0.92 }),

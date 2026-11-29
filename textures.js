@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261129173741';
+import THREE from './three-loader.js?v=261129174007';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
@@ -564,6 +564,67 @@ function poolTexture(color = '255,220,170') {
   return c;
 }
 
+function altarpiece() {
+  const W = 256;
+  const H = 384;
+  const c = canvas(W, H);
+  const ctx = c.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#3a2a16');
+  bg.addColorStop(0.45, '#6b4a22');
+  bg.addColorStop(1, '#2a1c0e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  // radiant halo behind the cross
+  const cx = W / 2;
+  const cy = H * 0.42;
+  const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, W * 0.62);
+  glow.addColorStop(0, 'rgba(255,226,160,.95)');
+  glow.addColorStop(0.28, 'rgba(240,190,110,.5)');
+  glow.addColorStop(1, 'rgba(90,60,20,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  // rays
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < 24; i += 1) {
+    ctx.rotate((Math.PI * 2) / 24);
+    ctx.fillStyle = 'rgba(255,220,150,.10)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-6, -H * 0.5);
+    ctx.lineTo(6, -H * 0.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  // cross
+  ctx.fillStyle = '#c9a24a';
+  ctx.fillRect(cx - 7, cy - 60, 14, 120);
+  ctx.fillRect(cx - 36, cy - 30, 72, 12);
+  ctx.strokeStyle = 'rgba(60,38,12,.8)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(cx - 7, cy - 60, 14, 120);
+  ctx.strokeRect(cx - 36, cy - 30, 72, 12);
+  // lower band of small figures (soft silhouettes)
+  for (let i = 0; i < 5; i += 1) {
+    const x = W * (0.16 + i * 0.17);
+    const y = H * 0.78;
+    ctx.fillStyle = 'rgba(38,26,14,.55)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 13, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y - 34, 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // border
+  ctx.strokeStyle = 'rgba(200,160,80,.75)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, W - 16, H - 16);
+  return c;
+}
+
 function skyTexture(dusk = true) {
   const W = 1024;
   const H = 512;
@@ -661,6 +722,7 @@ export function createTextures(renderer) {
     fabric: make(fabric()),
     carpet: make(carpet()),
     glassLancet: make(lancetGlass()),
+    altarpiece: make(altarpiece()),
     glassRose: make(roseGlass()),
     flame: make(flameSprite()),
     dust: make(radialSprite('rgba(255,248,225,.95)', 'rgba(255,238,196,.32)', 'rgba(255,238,196,0)')),
