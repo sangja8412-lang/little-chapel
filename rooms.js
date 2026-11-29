@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129181934';
-import { repeat } from './textures.js?v=261129181934';
+import THREE from './three-loader.js?v=261129182214';
+import { repeat } from './textures.js?v=261129182214';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -388,13 +388,15 @@ function maryStatue(b, x, z) {
   b.group.add(g);
 
   const robe = b.M.marbleWhite(1, 1);
-  const skin = new THREE.MeshStandardMaterial({ color: 0xf2e9da, roughness: 0.44, metalness: 0.0 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe8d6ba, roughness: 0.5, metalness: 0.0 });
+  const detail = new THREE.MeshStandardMaterial({ color: 0xa8937a, roughness: 0.6, metalness: 0.0 });
   const mantle = new THREE.MeshStandardMaterial({
-    map: b.T.marbleWhite, color: 0xa6c3e0, roughness: 0.36, metalness: 0.03, side: THREE.DoubleSide,
+    map: b.T.marbleWhite, color: 0x8fb3d9, roughness: 0.4, metalness: 0.03, side: THREE.DoubleSide,
   });
   const veilMat = new THREE.MeshStandardMaterial({
-    map: b.T.marbleWhite, color: 0xcfe0f0, roughness: 0.34, metalness: 0.02, side: THREE.DoubleSide,
+    map: b.T.marbleWhite, color: 0xa9c7e6, roughness: 0.38, metalness: 0.02, side: THREE.DoubleSide,
   });
+  const hoodLining = new THREE.MeshStandardMaterial({ color: 0x54779c, roughness: 0.7, metalness: 0.0, side: THREE.DoubleSide });
 
   const put = (mesh, px, py, pz) => {
     mesh.position.set(px, py, pz);
@@ -432,33 +434,36 @@ function maryStatue(b, x, z) {
 
   /* --- veil: over the crown, around the face, falling behind the shoulders --- */
   const veilMesh = new THREE.Mesh(drapeLathe([
-    [0.02, 1.655], [0.075, 1.635], [0.128, 1.585], [0.152, 1.51],
-    [0.15, 1.44], [0.16, 1.38], [0.19, 1.31], [0.245, 1.23], [0.30, 1.14],
-  ], 40, { phiStart: 1.2, phiLength: TAU - 2.4, foldAmp: 0.035, foldFreq: 7, seed: 2.9 }), veilMat);
+    [0.02, 1.652], [0.075, 1.632], [0.128, 1.582], [0.156, 1.5],
+    [0.156, 1.43], [0.168, 1.37], [0.2, 1.3], [0.26, 1.22], [0.315, 1.13],
+  ], 40, { phiStart: 1.35, phiLength: TAU - 2.7, foldAmp: 0.035, foldFreq: 7, seed: 2.9 }), veilMat);
   put(veilMesh, 0, y0, 0);
 
   /* --- head and gentle face --- */
   const neck = put(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.12, 14), skin), 0, y0 + 1.34, 0.005);
   neck.castShadow = true;
-  const head = put(new THREE.Mesh(new THREE.SphereGeometry(0.132, 22, 18), skin), 0, y0 + 1.47, 0.008);
-  head.scale.set(0.95, 1.06, 0.97);
-  const jaw = put(new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 12), skin), 0, y0 + 1.4, 0.028);
+  // hood lining so the face has something to stand against
+  const lining = put(new THREE.Mesh(new THREE.SphereGeometry(0.175, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hoodLining), 0, y0 + 1.47, -0.02);
+  lining.scale.set(1.04, 1.1, 1.02);
+  const head = put(new THREE.Mesh(new THREE.SphereGeometry(0.138, 22, 18), skin), 0, y0 + 1.47, 0.012);
+  head.scale.set(0.96, 1.06, 0.98);
+  const jaw = put(new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), skin), 0, y0 + 1.4, 0.035);
   jaw.scale.set(0.92, 0.82, 0.92);
 
-  const nose = put(new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), skin), 0, y0 + 1.462, 0.126);
+  const nose = put(new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), skin), 0, y0 + 1.462, 0.134);
   nose.scale.set(0.85, 1.4, 0.9);
   for (const side of [-1, 1]) {
-    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.0042, 6, 14, Math.PI * 0.9), skin);
-    lid.position.set(side * 0.05, y0 + 1.507, 0.113);
+    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.0055, 6, 14, Math.PI * 0.9), detail);
+    lid.position.set(side * 0.052, y0 + 1.507, 0.122);
     lid.rotation.set(0.12, 0, Math.PI + 0.12);
     g.add(lid);
-    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0038, 6, 14, Math.PI * 0.8), skin);
-    brow.position.set(side * 0.052, y0 + 1.545, 0.108);
+    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0045, 6, 14, Math.PI * 0.8), detail);
+    brow.position.set(side * 0.054, y0 + 1.548, 0.117);
     brow.rotation.set(0.12, 0, Math.PI + 0.2);
     g.add(brow);
   }
-  const lips = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0042, 6, 14, Math.PI * 0.85), skin);
-  lips.position.set(0, y0 + 1.407, 0.122);
+  const lips = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.005, 6, 14, Math.PI * 0.85), detail);
+  lips.position.set(0, y0 + 1.405, 0.131);
   lips.rotation.set(0.1, 0, Math.PI + 0.15);
   g.add(lips);
 
@@ -481,13 +486,16 @@ function maryStatue(b, x, z) {
   }
 
   /* --- halo ring and a quiet glow --- */
-  const halo = put(new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.013, 10, 44), b.M.gold()), 0, y0 + 1.7, -0.03);
-  halo.rotation.x = -0.22;
+  const haloMat = new THREE.MeshStandardMaterial({
+    color: 0xe9c987, metalness: 0.55, roughness: 0.32, emissive: 0x8a6320, emissiveIntensity: 1.1,
+  });
+  const halo = put(new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.016, 10, 44), haloMat), 0, y0 + 1.73, -0.02);
+  halo.rotation.x = -0.16;
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: b.T.halo, color: 0xffe6b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.42,
+    map: b.T.halo, color: 0xffe6b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5,
   }));
-  glow.position.set(0, y0 + 1.7, -0.02);
-  glow.scale.set(1.5, 1.5, 1);
+  glow.position.set(0, y0 + 1.72, -0.03);
+  glow.scale.set(1.7, 1.7, 1);
   g.add(glow);
 
   return g;
