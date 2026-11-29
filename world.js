@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129174616';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129174616';
-import { createTextures } from './textures.js?v=261129174616';
+import THREE from './three-loader.js?v=261129174845';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129174845';
+import { createTextures } from './textures.js?v=261129174845';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -314,10 +314,10 @@ export class ChapelWorld {
 
       const arm = c.arms[key];
       const armSwing = (sign > 0 ? swing2 : swing) * 0.75 * (1 - sit);
-      arm.shoulder.rotation.x = armSwing + pray * -0.62 + reach * (key === 'R' ? -0.85 : 0.05);
-      arm.shoulder.rotation.z = sign * (0.035 + pray * 0.44 + sit * 0.05);
-      arm.elbow.rotation.x = -0.06 - Math.max(0, armSwing) * 0.3 - pray * 1.42 - reach * (key === 'R' ? 0.25 : 0);
-      arm.elbow.rotation.y = sign * pray * -0.28;
+      arm.shoulder.rotation.x = armSwing + pray * 0.85 + reach * (key === 'R' ? 0.95 : 0.05);
+      arm.shoulder.rotation.z = sign * (0.04 + pray * 0.55 + sit * 0.04);
+      arm.elbow.rotation.x = 0.08 - Math.max(0, armSwing) * 0.25 + pray * 1.8 - reach * (key === 'R' ? -0.15 : 0);
+      arm.elbow.rotation.y = sign * pray * -0.15;
       arm.hand.rotation.x = pray * 0.25;
     }
     c.torso.scale.y = 1 + breath * 0.012 + pray * 0.01;
