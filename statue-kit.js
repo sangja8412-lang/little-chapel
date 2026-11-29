@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129231142';
-import { repeat } from './textures.js?v=261129231142';
+import THREE from './three-loader.js?v=261129231339';
+import { repeat } from './textures.js?v=261129231339';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -116,7 +116,7 @@ function statueMaterials(T) {
     whiteRobe: carved(T.marbleWhite, 0xf7f2e6, 0.46),
     whiteShade: carved(T.marbleWhite, 0xeee8db, 0.42),
     blueMantle: carved(T.marbleWhite, 0x8ba6cb, 0.44),
-    brownRobe: carved(T.marbleWhite, 0xb08a5c, 0.46),
+    brownRobe: carved(T.marbleWhite, 0x9a7040, 0.5),
     creamRobe: carved(T.marbleWhite, 0xf1e7d2, 0.42),
     skin: new THREE.MeshStandardMaterial({ color: 0xdcb693, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.45 }),
     skinShade: new THREE.MeshStandardMaterial({ color: 0xc9a17f, roughness: 0.66 }),
@@ -292,16 +292,16 @@ function headGroup(mats, { painted = true, tilt = 0.14, beard = false } = {}) {
   g.add(lowerLip);
 
   if (beard) {
-    const beardMesh = mesh(new THREE.SphereGeometry(0.048, 22, 16), mats.hair);
-    beardMesh.position.set(0, -0.048, 0.026);
-    beardMesh.scale.set(0.95, 0.92, 0.86);
+    const beardMesh = mesh(new THREE.SphereGeometry(0.034, 22, 16), mats.hair);
+    beardMesh.position.set(0, -0.058, 0.030);
+    beardMesh.scale.set(0.98, 0.78, 0.72);
     g.add(beardMesh);
-    const mouth = mesh(new THREE.SphereGeometry(0.012, 12, 10), mats.hair);
-    mouth.position.set(0, -0.028, 0.052);
+    const mouth = mesh(new THREE.SphereGeometry(0.01, 12, 10), mats.hair);
+    mouth.position.set(0, -0.034, 0.054);
     mouth.scale.set(1.3, 0.5, 0.4);
     g.add(mouth);
-    const moustache = mesh(new THREE.TorusGeometry(0.016, 0.005, 6, 16, Math.PI * 0.8), mats.hair);
-    moustache.position.set(0, -0.024, 0.058);
+    const moustache = mesh(new THREE.TorusGeometry(0.013, 0.0042, 6, 16, Math.PI * 0.8), mats.hair);
+    moustache.position.set(0, -0.029, 0.057);
     moustache.rotation.set(-0.4, 0, Math.PI + 0.2);
     g.add(moustache);
   }
@@ -456,7 +456,7 @@ function figureBody({ mats, robeMat, mantleMat, veilMat, mantle = true, veil = t
       [0.206, 0.415], [0.216, 0.345], [0.226, 0.275], [0.236, 0.200], [0.244, 0.130],
       [0.250, 0.070], [0.253, 0.020],
     ], 76, {
-      phiStart: 1.42, phiLength: TAU - 2.84,
+      phiStart: 1.2, phiLength: TAU - 2.4,
       drape: { amp: 0.075, freq: 6, seed: seed + 2.6, heightAmp: (t) => 0.45 + 1.05 * t },
       hem: { amp: 0.024, freq: 5, seed: seed + 4.1, below: 0.05 },
     });
@@ -636,16 +636,16 @@ function standingJoseph(mats, { seed = 4.1, scale = 1 } = {}) {
 
   // staff with a lily top
   const staff = new THREE.Group();
-  const pole = mesh(new THREE.CylinderGeometry(0.012, 0.015, 1.5, 12), mats.wood);
-  pole.position.set(0, 0.75, 0);
+  const pole = mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.99, 12), mats.wood);
+  pole.position.set(0, 0.495, 0);
   staff.add(pole);
   const knob = mesh(new THREE.SphereGeometry(0.025, 14, 12), mats.wood);
-  knob.position.set(0, 1.505, 0);
+  knob.position.set(0, 1.0, 0);
   staff.add(knob);
   for (let i = 0; i < 3; i += 1) {
     const petal = mesh(new THREE.ConeGeometry(0.018, 0.08, 8), mats.creamRobe);
     const a = (i / 3) * TAU;
-    petal.position.set(Math.cos(a) * 0.023, 1.545, Math.sin(a) * 0.023);
+    petal.position.set(Math.cos(a) * 0.023, 1.04, Math.sin(a) * 0.023);
     petal.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
     staff.add(petal);
   }
@@ -689,12 +689,12 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
 
   // curved apse shell behind the statue so the niche has depth
   const shell = mesh(
-    new THREE.CylinderGeometry(0.62, 0.62, nicheH - 0.2, 32, 1, true, Math.PI * 0.17, TAU - Math.PI * 0.34),
+    new THREE.CylinderGeometry(0.62, 0.62, nicheH + 0.3, 32, 1, true, Math.PI * 0.17, TAU - Math.PI * 0.34),
     backMat,
     { cast: false },
   );
   shell.material = backMat;
-  shell.position.set(0, 0.16 + (nicheH - 0.2) / 2, -0.1);
+  shell.position.set(0, 0.16 + (nicheH + 0.3) / 2, -0.1);
   shell.scale.set(1.0, 1.0, 0.5);
   group.add(shell);
 
