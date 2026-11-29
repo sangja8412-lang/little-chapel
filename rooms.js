@@ -1,5 +1,5 @@
-import THREE from './three-loader.js';
-import { repeat } from './textures.js';
+import THREE from './three-loader.js?v=261129171135';
+import { repeat } from './textures.js?v=261129171135';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -622,7 +622,7 @@ export function buildCourtyard(scene, M, T) {
     spawn: { x: 0, z: 10.2, facing: 0 },
     cameraBounds: { minX: -11.6, maxX: 11.6, minZ: -7.9, maxZ: 14.2 },
     sky: T.sky,
-    exposure: 1.0,
+    exposure: 1.12,
   };
 }
 

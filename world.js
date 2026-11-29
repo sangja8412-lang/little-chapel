@@ -1,6 +1,6 @@
-import THREE from './three-loader.js';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js';
-import { createTextures } from './textures.js';
+import THREE from './three-loader.js?v=261129171135';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129171135';
+import { createTextures } from './textures.js?v=261129171135';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -13,6 +13,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function buildCharacter(T) {
   const mats = {
     coat: new THREE.MeshStandardMaterial({ color: 0x35566b, roughness: 0.82 }),
+    sleeve: new THREE.MeshStandardMaterial({ color: 0x2a4557, roughness: 0.86 }),
     coatDark: new THREE.MeshStandardMaterial({ color: 0x28404f, roughness: 0.85 }),
     trouser: new THREE.MeshStandardMaterial({ color: 0x2c3340, roughness: 0.9 }),
     skin: new THREE.MeshStandardMaterial({ color: 0xe7bd99, roughness: 0.72 }),
@@ -113,14 +114,14 @@ function buildCharacter(T) {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.235, 0.44, 0);
     spine.add(shoulder);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.2, 4, 10), mats.coat);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.2, 4, 10), mats.sleeve);
     upper.position.y = -0.13;
     upper.castShadow = true;
     shoulder.add(upper);
     const elbow = new THREE.Group();
     elbow.position.y = -0.26;
     shoulder.add(elbow);
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.18, 4, 10), mats.coat);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, 0.18, 4, 10), mats.sleeve);
     fore.position.y = -0.12;
     fore.castShadow = true;
     elbow.add(fore);
@@ -322,8 +323,8 @@ export class ChapelWorld {
   updateCamera(dt, state) {
     const yaw = state.camYaw;
     const pray = state.prayCam || 0;
-    const dist = THREE.MathUtils.lerp(4.4, 2.9, pray);
-    const pitch = THREE.MathUtils.lerp(0.28, 0.1, pray);
+    const dist = THREE.MathUtils.lerp(4.9, 2.9, pray);
+    const pitch = THREE.MathUtils.lerp(0.3, 0.1, pray);
     const lookY = THREE.MathUtils.lerp(1.12, 1.18, pray);
     const target = new THREE.Vector3(state.x, (this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0) + lookY, state.z);
     const camYaw = state.camYaw + pray * 2.15;
