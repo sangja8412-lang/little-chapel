@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129174502';
-import { repeat } from './textures.js?v=261129174502';
+import THREE from './three-loader.js?v=261129174610';
+import { repeat } from './textures.js?v=261129174610';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -260,18 +260,26 @@ function tree(b, x, z, scale = 1, seed = 0) {
   const rand = mulberryLocal(seed + 3);
   const trunkH = 2.4 * scale;
   b.cyl(0.12 * scale, 0.2 * scale, trunkH, 7, b.M.woodDark(1, 1), x, trunkH / 2, z);
-  const tones = [0x2c4632, 0x35543a, 0x25402f, 0x3d5c40];
-  const layers = 3;
-  for (let i = 0; i < layers; i += 1) {
-    const r = (1.5 - i * 0.32) * scale;
-    const y = trunkH + i * 0.85 * scale;
-    const geo = new THREE.IcosahedronGeometry(r, 1);
+  const tones = [0x406b48, 0x4c7a52, 0x35594040 & 0xffffff, 0x57885c, 0x3a6145];
+  const blobs = 5;
+  for (let i = 0; i < blobs; i += 1) {
+    const r = (1.35 - i * 0.13) * scale;
+    const angle = (i / blobs) * Math.PI * 2 + seed;
+    const spread = i === 0 ? 0 : 0.75 * scale;
+    const geo = new THREE.IcosahedronGeometry(r, 2);
     const pos = geo.attributes.position;
     for (let v = 0; v < pos.count; v += 1) {
-      pos.setXYZ(v, pos.getX(v) * (0.9 + rand() * 0.25), pos.getY(v) * (0.75 + rand() * 0.2), pos.getZ(v) * (0.9 + rand() * 0.25));
+      const n = 0.9 + rand() * 0.22;
+      pos.setXYZ(v, pos.getX(v) * n, pos.getY(v) * (0.78 + rand() * 0.22), pos.getZ(v) * n);
     }
     geo.computeVertexNormals();
-    b.add(geo, b.M.leaf(tones[(i + seed) % tones.length]), { x, y, z, cast: true, receive: false });
+    b.add(geo, b.M.leaf(tones[i % tones.length]), {
+      x: x + Math.cos(angle) * spread,
+      y: trunkH + (i === 0 ? 0.55 : 0.25 + (i % 3) * 0.55) * scale,
+      z: z + Math.sin(angle) * spread,
+      cast: true,
+      receive: false,
+    });
   }
   b.circle(x, z, 0.45 * scale);
 }
@@ -292,7 +300,7 @@ function bush(b, x, z, scale = 1, seed = 1) {
     pos.setXYZ(v, pos.getX(v) * (0.9 + rand() * 0.4), pos.getY(v) * (0.65 + rand() * 0.3), pos.getZ(v) * (0.9 + rand() * 0.4));
   }
   geo.computeVertexNormals();
-  b.add(geo, b.M.leaf(0x2f4a33), { x, y: 0.35 * scale, z, receive: true });
+  b.add(geo, b.M.leaf(0x486b4a), { x, y: 0.35 * scale, z, receive: true });
 }
 
 function lampPost(b, x, z, height = 3.1, withLight = true) {
@@ -440,7 +448,7 @@ export function buildCourtyard(scene, M, T) {
   const rand = mulberryLocal(2024);
 
   // ground
-  b.box(64, 0.4, 64, M.grass(16, 16), 0, -0.2, 3, { cast: false });
+  b.box(64, 0.4, 64, M.grass(22, 22, 0xd6dec4), 0, -0.2, 3, { cast: false });
   // paved path to the chapel
   b.box(3.8, 0.06, 25, M.cobble(3, 14), 0, 0.02, 2.5, { cast: false });
   b.box(15, 0.06, 6.2, M.cobble(8, 4), 0, 0.02, -5.6, { cast: false });
@@ -1060,7 +1068,7 @@ export function buildGarden(scene, M, T) {
   const b = new Builder(scene, M, T);
   const rand = mulberryLocal(555);
 
-  b.box(52, 0.4, 52, M.grass(14, 14, 0xd8e0cc), 0, -0.2, 3, { cast: false });
+  b.box(52, 0.4, 52, M.grass(20, 20, 0xd2dcc2), 0, -0.2, 3, { cast: false });
   // winding path
   for (let i = 0; i < 12; i += 1) {
     const t = i / 11;
