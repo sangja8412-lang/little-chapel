@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129230209';
-import { repeat } from './textures.js?v=261129230209';
+import THREE from './three-loader.js?v=261129230548';
+import { repeat } from './textures.js?v=261129230548';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -65,10 +65,45 @@ function clothBump() {
   return bumpCache;
 }
 
+/* A quiet painted-cloth map: soft tonal drift, no marble veins scribbling the robe. */
+function clothMapTexture() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(S, S);
+  const rand = mulberry(311);
+  for (let y = 0; y < S; y += 1) {
+    for (let x = 0; x < S; x += 1) {
+      const drift = 0.965 + 0.028 * Math.sin(x * 0.021 + Math.sin(y * 0.017) * 2.4) + 0.014 * Math.sin(y * 0.05);
+      const speck = (rand() - 0.5) * 0.035;
+      const v = clamp((drift + speck) * 255, 0, 255);
+      const i = (y * S + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2.4);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+let clothCache = null;
+function clothMap() {
+  if (!clothCache) clothCache = clothMapTexture();
+  return clothCache;
+}
+
 function statueMaterials(T) {
   const bump = clothBump();
   const carved = (map, color, rough) => new THREE.MeshStandardMaterial({
-    map: repeat(map, 2, 2.4),
+    map: clothMap(),
     bumpMap: bump,
     bumpScale: 0.045,
     color,
@@ -278,6 +313,7 @@ function headGroup(mats, { painted = true, tilt = 0.14, beard = false } = {}) {
   }
 
   g.rotation.x = tilt;
+  g.scale.setScalar(1.08);
   return g;
 }
 
@@ -380,80 +416,98 @@ function plinth(mats, { r = 0.3, h = 0.2 } = {}) {
 /* ------------------------------- figures ------------------------------- */
 
 const ROBE_PROFILE = [
-  [0.0, 0.0], [0.178, 0.0], [0.188, 0.012], [0.185, 0.032], [0.178, 0.062],
-  [0.170, 0.11], [0.163, 0.17], [0.157, 0.24], [0.151, 0.32], [0.146, 0.40],
-  [0.141, 0.47], [0.137, 0.53], [0.137, 0.575], [0.140, 0.62], [0.142, 0.665],
-  [0.140, 0.705], [0.133, 0.745], [0.119, 0.775], [0.096, 0.797], [0.064, 0.811],
-  [0.032, 0.818], [0.0, 0.821],
+  [0.0, 0.0], [0.196, 0.0], [0.204, 0.012], [0.200, 0.032], [0.193, 0.062],
+  [0.184, 0.11], [0.174, 0.18], [0.164, 0.26], [0.154, 0.34], [0.145, 0.42],
+  [0.136, 0.49], [0.129, 0.55], [0.126, 0.60], [0.130, 0.65], [0.133, 0.69],
+  [0.130, 0.725], [0.120, 0.762], [0.101, 0.789], [0.072, 0.812], [0.040, 0.825],
+  [0.0, 0.832],
 ];
 
-function figureBody({ mats, robeMat, mantleMat, veilMat, mantle = true, veil = true, seed = 3, sleeves = true }) {
+function figureBody({ mats, robeMat, mantleMat, veilMat, mantle = true, veil = true, seed = 3 }) {
   const g = new THREE.Group();
 
-  // under-robe
+  // under-robe: narrow at the shoulders, full at the hem
   const robe = mesh(lathe(ROBE_PROFILE, 96, {
-    drape: { amp: 0.045, freq: 8, seed, heightAmp: (t) => 0.45 + 0.9 * (1 - t) * (1 - t) },
-    hem: { amp: 0.011, freq: 6, seed },
+    drape: { amp: 0.05, freq: 9, seed, heightAmp: (t) => 0.35 + 1.1 * (1 - t) * (1 - t) },
+    hem: { amp: 0.013, freq: 6, seed },
   }), robeMat);
   g.add(robe);
 
-  // a fuller over-drape down the front, hem a little higher
-  const front = mesh(lathe([
-    [0.176, 0.014], [0.178, 0.03], [0.170, 0.08], [0.161, 0.15], [0.153, 0.24],
-    [0.147, 0.33], [0.142, 0.42], [0.139, 0.5], [0.140, 0.57], [0.144, 0.63],
-  ], 64, {
-    phiStart: -0.95, phiLength: 1.9,
-    drape: { amp: 0.06, freq: 5, seed: seed + 1.3 },
-    hem: { amp: 0.018, freq: 4, seed: seed + 0.7 },
-  }), mantleMat || robeMat);
-  front.scale.set(1.07, 1, 1.07);
-  g.add(front);
-
-  // mantle: over both shoulders, open at the front, falling to the hem
-  if (mantle) {
-    const mGeo = lathe([
-      [0.086, 0.848], [0.104, 0.826], [0.122, 0.796], [0.136, 0.762], [0.147, 0.722],
-      [0.156, 0.678], [0.164, 0.63], [0.172, 0.575], [0.180, 0.515], [0.187, 0.45],
-      [0.194, 0.38], [0.201, 0.31], [0.208, 0.24], [0.214, 0.17], [0.220, 0.10],
-      [0.224, 0.05], [0.226, 0.015],
-    ], 72, {
-      phiStart: 0.62, phiLength: TAU - 1.24,
-      drape: { amp: 0.05, freq: 6, seed: seed + 2.6, heightAmp: (t) => 0.4 + 1.1 * t },
-      hem: { amp: 0.022, freq: 5, seed: seed + 4.1, below: 0.05 },
-    });
-    const mantleMesh = mesh(mGeo, mantleMat || robeMat);
-    mantleMesh.scale.set(1.04, 1, 1.03);
-    g.add(mantleMesh);
+  // shoulders: rounded caps that give the figure a human top line
+  for (const side of [-1, 1]) {
+    const cap = mesh(new THREE.SphereGeometry(0.058, 22, 16), robeMat);
+    cap.position.set(side * 0.082, 0.779, 0.0);
+    cap.scale.set(1.15, 0.92, 0.92);
+    g.add(cap);
   }
 
-  // veil: crown, sides of the head and the back of the shoulders
+  // a fuller over-drape falling down the front, gathered at the waist
+  const front = mesh(lathe([
+    [0.200, 0.012], [0.202, 0.03], [0.194, 0.08], [0.184, 0.15], [0.173, 0.24],
+    [0.162, 0.33], [0.152, 0.42], [0.143, 0.5], [0.136, 0.56], [0.132, 0.61],
+    [0.130, 0.66],
+  ], 64, {
+    phiStart: -0.78, phiLength: 1.56,
+    drape: { amp: 0.055, freq: 5, seed: seed + 1.3, heightAmp: (t) => 0.5 + 0.9 * t },
+    hem: { amp: 0.02, freq: 4, seed: seed + 0.7 },
+  }), robeMat);
+  front.scale.set(1.035, 1, 1.035);
+  g.add(front);
+
+  // mantle: a cape behind the body, its edges falling beside the arms
+  if (mantle) {
+    const mGeo = lathe([
+      [0.074, 0.848], [0.096, 0.826], [0.116, 0.798], [0.132, 0.766], [0.145, 0.730],
+      [0.156, 0.690], [0.166, 0.645], [0.176, 0.595], [0.186, 0.540], [0.196, 0.480],
+      [0.206, 0.415], [0.216, 0.345], [0.226, 0.275], [0.236, 0.200], [0.244, 0.130],
+      [0.250, 0.070], [0.253, 0.020],
+    ], 76, {
+      phiStart: 1.42, phiLength: TAU - 2.84,
+      drape: { amp: 0.055, freq: 6, seed: seed + 2.6, heightAmp: (t) => 0.45 + 1.05 * t },
+      hem: { amp: 0.024, freq: 5, seed: seed + 4.1, below: 0.05 },
+    });
+    const mantleMesh = mesh(mGeo, mantleMat || robeMat);
+    mantleMesh.scale.set(1.02, 1, 1.02);
+    g.add(mantleMesh);
+    // collar rolled over the shoulders
+    const collar = mesh(new THREE.TorusGeometry(0.088, 0.014, 8, 40, Math.PI * 1.1), mantleMat || robeMat);
+    collar.position.set(0, 0.828, -0.012);
+    collar.rotation.set(Math.PI / 2, 0, 0.05);
+    collar.rotation.z = Math.PI * 0.45;
+    g.add(collar);
+  }
+
+  // veil: over the crown, down the sides of the face and onto the shoulders
   if (veil) {
     const vGeo = lathe([
-      [0.0, 0.962], [0.014, 0.958], [0.030, 0.950], [0.048, 0.940], [0.062, 0.924],
-      [0.070, 0.906], [0.075, 0.888], [0.075, 0.868], [0.072, 0.848], [0.076, 0.828],
-      [0.090, 0.806], [0.108, 0.786], [0.126, 0.762], [0.140, 0.735], [0.150, 0.708],
-      [0.156, 0.684],
+      [0.0, 0.968], [0.016, 0.964], [0.033, 0.956], [0.050, 0.945], [0.062, 0.930],
+      [0.070, 0.912], [0.074, 0.893], [0.075, 0.872], [0.074, 0.852], [0.080, 0.830],
+      [0.094, 0.806], [0.110, 0.782], [0.124, 0.758], [0.134, 0.734],
     ], 64, {
-      phiStart: 0.55, phiLength: TAU - 1.1,
-      drape: { amp: 0.026, freq: 7, seed: seed + 3.4, heightAmp: (t) => 0.3 + 1.0 * (1 - t) },
-      hem: { amp: 0.012, freq: 5, seed: seed + 5, below: 0.008 },
+      phiStart: 0.6, phiLength: TAU - 1.2,
+      drape: { amp: 0.024, freq: 7, seed: seed + 3.4, heightAmp: (t) => 0.3 + 1.0 * (1 - t) },
+      hem: { amp: 0.014, freq: 5, seed: seed + 5, below: 0.008 },
     });
     const veilMesh = mesh(vGeo, veilMat || robeMat);
     g.add(veilMesh);
+    // the rim of the veil framing the face
+    const rim = mesh(new THREE.TorusGeometry(0.077, 0.0075, 8, 44, Math.PI * 1.28), veilMat || robeMat);
+    rim.position.set(0, 0.893, 0.012);
+    rim.rotation.z = -Math.PI * 0.14;
+    g.add(rim);
   }
 
   return g;
 }
 
-/** Sleeved arm from shoulder to wrist. */
-function sleevedArm({ mats, sleeveMat, shoulder, elbow, wrist, r = 0.042, cuff = 0.05 }) {
+/** Sleeved arm from shoulder to wrist, with a wide cuff. */
+function sleevedArm({ sleeveMat, shoulder, elbow, wrist, r = 0.045, cuff = 0.052 }) {
   const g = new THREE.Group();
-  g.add(limb(shoulder, elbow, r, r * 0.86, sleeveMat));
-  g.add(limb(elbow, wrist, r * 0.8, r * 0.55, sleeveMat));
-  // wide cuff at the wrist
+  g.add(limb(shoulder, elbow, r, r * 0.88, sleeveMat));
+  g.add(limb(elbow, wrist, r * 0.82, r * 0.58, sleeveMat));
   const dir = new THREE.Vector3(wrist[0] - elbow[0], wrist[1] - elbow[1], wrist[2] - elbow[2]).normalize();
-  const cuffMesh = mesh(new THREE.CylinderGeometry(cuff, r * 0.62, 0.055, 14, 1, true), sleeveMat);
-  cuffMesh.position.set(wrist[0] - dir.x * 0.022, wrist[1] - dir.y * 0.022, wrist[2] - dir.z * 0.022);
+  const cuffMesh = mesh(new THREE.CylinderGeometry(cuff, r * 0.64, 0.06, 16, 1, true), sleeveMat);
+  cuffMesh.position.set(wrist[0] - dir.x * 0.024, wrist[1] - dir.y * 0.024, wrist[2] - dir.z * 0.024);
   cuffMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
   g.add(cuffMesh);
   return g;
@@ -465,72 +519,72 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
   const mantleMat = mats.blueMantle;
   g.add(figureBody({ mats, robeMat, mantleMat, veilMat: mantleMat, seed }));
 
-  // head, turned a touch toward the child
   const head = headGroup(mats, { painted });
-  head.position.set(0.006, 0.888, 0.006);
-  head.rotation.y = withChild ? -0.16 : 0.02;
-  head.rotation.z = 0.03;
+  head.position.set(0.004, 0.898, 0.008);
+  head.rotation.y = withChild ? -0.18 : 0.02;
+  head.rotation.z = 0.02;
   g.add(head);
 
-  // hair showing at the temples under the veil
-  const hair = hairCap(mats, { r: 0.062, y: 0.004, z: 0.004 });
-  hair.position.set(0.006, 0.888 + 0.004, 0.004);
+  const hair = hairCap(mats, { r: 0.067, y: 0.006, z: 0.006 });
+  hair.position.set(0.004, 0.902, 0.006);
   g.add(hair);
 
-  // halo
-  const h = halo(mats, { r: 0.098, y: 0.945, z: -0.03 });
-  h.position.x = 0.006;
+  const h = halo(mats, { r: 0.104, y: 0.958, z: -0.055, tilt: -0.32 });
+  h.position.x = 0.004;
   g.add(h);
 
   if (withChild) {
-    // left arm (viewer's right) cradles the child; right hand rests in prayer
+    // the left arm cradles the child; the right hand is raised in prayer
     g.add(sleevedArm({
-      mats, sleeveMat: robeMat,
-      shoulder: [-0.088, 0.795, 0.004], elbow: [-0.122, 0.685, 0.052], wrist: [-0.083, 0.612, 0.135],
+      sleeveMat: robeMat,
+      shoulder: [-0.132, 0.768, 0.012], elbow: [-0.156, 0.662, 0.062], wrist: [-0.082, 0.636, 0.160],
     }));
-    const cradle = handGroup(mats, { scale: 1.05, pose: 'hold' });
-    cradle.position.set(-0.083, 0.618, 0.152);
-    cradle.rotation.set(-1.15, 0.25, 0.2);
+    const cradle = handGroup(mats, { scale: 1.06, pose: 'hold' });
+    cradle.position.set(-0.08, 0.632, 0.176);
+    cradle.rotation.set(-1.2, 0.32, 0.22);
     g.add(cradle);
 
     g.add(sleevedArm({
-      mats, sleeveMat: robeMat,
-      shoulder: [0.088, 0.795, 0.004], elbow: [0.118, 0.688, 0.038], wrist: [0.045, 0.63, 0.128],
+      sleeveMat: robeMat,
+      shoulder: [0.132, 0.768, 0.012], elbow: [0.150, 0.664, 0.052], wrist: [0.048, 0.644, 0.150],
     }));
     const prayer = handGroup(mats, { scale: 1.0, pose: 'prayer' });
-    prayer.position.set(0.032, 0.645, 0.148);
-    prayer.rotation.set(-0.55, 0.15, -0.08);
+    prayer.position.set(0.032, 0.652, 0.166);
+    prayer.rotation.set(-0.5, 0.16, -0.08);
     g.add(prayer);
 
-    // the child: swaddled, nestled on the cradle arm
+    // the child, swaddled on the cradle arm
     const child = new THREE.Group();
-    child.position.set(-0.075, 0.63, 0.115);
-    child.rotation.set(-0.1, -0.35, 0.12);
+    child.position.set(-0.082, 0.706, 0.132);
+    child.rotation.set(-0.12, -0.38, 0.14);
     const swaddle = mesh(lathe([
-      [0.0, -0.085], [0.042, -0.08], [0.05, -0.05], [0.052, -0.01], [0.048, 0.03],
-      [0.040, 0.055], [0.030, 0.07], [0.0, 0.072],
-    ], 40, { drape: { amp: 0.03, freq: 6, seed: 8.2 } }), mats.creamRobe);
+      [0.0, -0.105], [0.046, -0.10], [0.056, -0.07], [0.058, -0.03], [0.055, 0.01],
+      [0.048, 0.045], [0.036, 0.068], [0.0, 0.074],
+    ], 40, { drape: { amp: 0.032, freq: 6, seed: 8.2 } }), mats.creamRobe);
     child.add(swaddle);
-    const childHead = mesh(new THREE.SphereGeometry(0.031, 20, 16), painted ? mats.skin : mats.whiteRobe);
-    childHead.position.set(0, 0.093, 0.008);
-    childHead.scale.set(0.96, 1.02, 0.96);
+    const childHead = mesh(new THREE.SphereGeometry(0.036, 22, 18), painted ? mats.skin : mats.whiteRobe);
+    childHead.position.set(0, 0.098, 0.01);
+    childHead.scale.set(0.95, 1.03, 0.95);
     child.add(childHead);
-    const childHalo = halo(mats, { r: 0.038, y: 0.1, z: -0.02, stars: 0, tilt: -0.12 });
+    const childHalo = halo(mats, { r: 0.044, y: 0.104, z: -0.022, stars: 0, tilt: -0.14 });
     child.add(childHalo);
-    const childHand = mesh(new THREE.SphereGeometry(0.011, 10, 8), painted ? mats.skin : mats.whiteRobe);
-    childHand.position.set(0.03, 0.02, 0.03);
-    child.add(childHand);
+    for (const side of [-1, 1]) {
+      const arm = mesh(new THREE.CapsuleGeometry(0.011, 0.035, 4, 8), painted ? mats.skin : mats.whiteRobe);
+      arm.position.set(side * 0.03, 0.028, 0.042);
+      arm.rotation.set(0.6, 0, side * 0.7);
+      child.add(arm);
+    }
     g.add(child);
   } else {
-    // open-armed pose: both hands turned outward, palms up
+    // open-armed pose: hands turned outward, palms up
     for (const side of [-1, 1]) {
       g.add(sleevedArm({
-        mats, sleeveMat: robeMat,
-        shoulder: [side * 0.088, 0.795, 0.004], elbow: [side * 0.135, 0.70, 0.05], wrist: [side * 0.175, 0.635, 0.105],
+        sleeveMat: robeMat,
+        shoulder: [side * 0.132, 0.768, 0.012], elbow: [side * 0.168, 0.672, 0.048], wrist: [side * 0.196, 0.606, 0.108],
       }));
-      const handOpen = handGroup(mats, { scale: 1.02, pose: 'open' });
-      handOpen.position.set(side * 0.182, 0.625, 0.118);
-      handOpen.rotation.set(-1.35, 0, side * 0.55);
+      const handOpen = handGroup(mats, { scale: 1.04, pose: 'open' });
+      handOpen.position.set(side * 0.202, 0.594, 0.122);
+      handOpen.rotation.set(-1.42, 0, side * 0.5);
       g.add(handOpen);
     }
   }
@@ -544,49 +598,49 @@ function standingJoseph(mats, { seed = 4.1, scale = 1 } = {}) {
   g.add(figureBody({ mats, robeMat: mats.creamRobe, mantleMat: mats.brownRobe, veilMat: null, seed, mantle: true, veil: false }));
 
   const head = headGroup(mats, { painted: true, beard: true });
-  head.position.set(0, 0.888, 0.004);
-  head.rotation.y = 0.08;
+  head.position.set(0, 0.898, 0.008);
+  head.rotation.y = 0.1;
   g.add(head);
-  const hair = hairCap(mats, { r: 0.064, y: 0.006, z: -0.004 });
-  hair.position.set(0, 0.894, 0.002);
+  const hair = hairCap(mats, { r: 0.068, y: 0.008, z: -0.002 });
+  hair.position.set(0, 0.902, 0.004);
   g.add(hair);
 
   // right hand holds the staff, left hand rests at the chest
   g.add(sleevedArm({
-    mats, sleeveMat: mats.brownRobe,
-    shoulder: [0.088, 0.795, 0.004], elbow: [0.128, 0.686, 0.028], wrist: [0.148, 0.60, 0.062],
+    sleeveMat: mats.brownRobe,
+    shoulder: [0.132, 0.768, 0.012], elbow: [0.158, 0.668, 0.048], wrist: [0.170, 0.586, 0.078],
   }));
   const grip = handGroup(mats, { scale: 1.0, pose: 'hold' });
-  grip.position.set(0.152, 0.598, 0.07);
-  grip.rotation.set(-0.15, 0.2, 0.1);
+  grip.position.set(0.174, 0.582, 0.086);
+  grip.rotation.set(-0.2, 0.24, 0.1);
   g.add(grip);
 
   g.add(sleevedArm({
-    mats, sleeveMat: mats.creamRobe,
-    shoulder: [-0.088, 0.795, 0.004], elbow: [-0.115, 0.69, 0.04], wrist: [-0.05, 0.645, 0.12],
+    sleeveMat: mats.creamRobe,
+    shoulder: [-0.132, 0.768, 0.012], elbow: [-0.152, 0.672, 0.052], wrist: [-0.052, 0.652, 0.146],
   }));
   const chest = handGroup(mats, { scale: 1.0, pose: 'prayer' });
-  chest.position.set(-0.03, 0.655, 0.142);
-  chest.rotation.set(-0.6, -0.2, 0.1);
+  chest.position.set(-0.03, 0.662, 0.162);
+  chest.rotation.set(-0.55, -0.22, 0.1);
   g.add(chest);
 
-  // staff: a straight wooden pole with a curled lily top
+  // staff with a lily top
   const staff = new THREE.Group();
-  const pole = mesh(new THREE.CylinderGeometry(0.011, 0.014, 1.45, 10), mats.wood);
-  pole.position.set(0, 0.725, 0);
+  const pole = mesh(new THREE.CylinderGeometry(0.012, 0.015, 1.5, 12), mats.wood);
+  pole.position.set(0, 0.75, 0);
   staff.add(pole);
-  const knob = mesh(new THREE.SphereGeometry(0.024, 14, 12), mats.wood);
-  knob.position.set(0, 1.455, 0);
+  const knob = mesh(new THREE.SphereGeometry(0.025, 14, 12), mats.wood);
+  knob.position.set(0, 1.505, 0);
   staff.add(knob);
   for (let i = 0; i < 3; i += 1) {
-    const petal = mesh(new THREE.ConeGeometry(0.017, 0.075, 8), mats.creamRobe);
+    const petal = mesh(new THREE.ConeGeometry(0.018, 0.08, 8), mats.creamRobe);
     const a = (i / 3) * TAU;
-    petal.position.set(Math.cos(a) * 0.022, 1.492, Math.sin(a) * 0.022);
+    petal.position.set(Math.cos(a) * 0.023, 1.545, Math.sin(a) * 0.023);
     petal.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
     staff.add(petal);
   }
-  staff.position.set(0.158, 0, 0.075);
-  staff.rotation.z = -0.02;
+  staff.position.set(0.182, 0, 0.092);
+  staff.rotation.z = -0.03;
   g.add(staff);
 
   g.scale.setScalar(scale);
@@ -607,11 +661,9 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.rotation.y = facing;
 
   // recessed back panel + moulded arch surround
-  const backMat = new THREE.MeshStandardMaterial({
-    map: repeat(T.plaster, 2, 2), color: 0xf6e7cd, roughness: 0.9, metalness: 0,
-  });
-  const nicheW = 1.24;
-  const nicheH = 2.34;
+  const backMat = new THREE.MeshStandardMaterial({ color: 0xe7d4b4, roughness: 0.95, metalness: 0 });
+  const nicheW = 1.34;
+  const nicheH = 2.2;
   const archR = nicheW / 2;
   const shape = new THREE.Shape();
   shape.moveTo(-nicheW / 2, 0);
@@ -654,12 +706,12 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.add(key);
 
   // the statue on its turned stone plinth
-  const base = plinth(mats, { r: 0.3, h: 0.24 });
+  const base = plinth(mats, { r: 0.4, h: 0.26 });
   base.position.y = 0.16;
   group.add(base);
 
   const figure = kind === 'joseph' ? standingJoseph(mats) : standingMadonna(mats, { withChild: kind !== 'madonna-open' });
-  figure.position.y = 0.16 + 0.24;
+  figure.position.y = 0.16 + 0.26;
   figure.rotation.y = 0.18;
   group.add(figure);
 
@@ -675,12 +727,12 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.add(shadow);
 
   // warm downlight in the niche
-  const spot = new THREE.SpotLight(0xffe3b8, 22, 9, 0.52, 0.85, 1.7);
-  spot.position.set(0, 4.1, 1.15);
+  const spot = new THREE.SpotLight(0xffe0b0, 34, 10, 0.5, 0.8, 1.6);
+  spot.position.set(0, 3.9, 1.35);
   spot.target.position.set(0, 1.0, -0.1);
   group.add(spot.target);
   group.add(spot);
-  const fill = new THREE.PointLight(0xffd9a8, 2.2, 4.2, 2);
+  const fill = new THREE.PointLight(0xffd3a0, 2.6, 4.4, 2);
   fill.position.set(0, 1.55, 0.85);
   group.add(fill);
 
@@ -708,7 +760,7 @@ export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
   base.position.y = 0.18;
   group.add(base);
 
-  const figure = standingMadonna(mats, { withChild: false, painted: false, seed: 5.7, scale: 1.28 });
+  const figure = standingMadonna(mats, { withChild: false, painted: false, seed: 5.7, scale: 1.5 });
   figure.position.y = 0.46;
   figure.rotation.y = 0.0;
   group.add(figure);
