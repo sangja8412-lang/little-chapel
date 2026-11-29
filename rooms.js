@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129233533';
-import { repeat } from './textures.js?v=261129233533';
-import { buildNicheStatue, buildGardenStatue, buildCorpus, statueMaterials } from './statue-kit.js?v=261129233533';
+import THREE from './three-loader.js?v=261129233718';
+import { repeat } from './textures.js?v=261129233718';
+import { buildNicheStatue, buildGardenStatue, buildCorpus, statueMaterials } from './statue-kit.js?v=261129233718';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1322,7 +1322,7 @@ export function buildGarden(scene, M, T) {
   moonLight.shadow.bias = -0.0006;
   moonLight.shadow.normalBias = 0.03;
   scene.add(moonLight);
-  const statueSpot = new THREE.SpotLight(0xfff1d2, 30, 18, 0.44, 0.8, 1.35);
+  const statueSpot = new THREE.SpotLight(0xfff1d2, 20, 18, 0.46, 0.82, 1.4);
   statueSpot.position.set(0, 5.4, -5.4);
   statueSpot.target.position.set(0, 1.5, -9.8);
   scene.add(statueSpot);
@@ -1331,7 +1331,7 @@ export function buildGarden(scene, M, T) {
   const statueFill = new THREE.PointLight(0xffeed2, 5.2, 7.5, 2);
   statueFill.position.set(0, 1.7, grottoZ + 2.6);
   scene.add(statueFill);
-  b.anim.push((t) => { statueFill.intensity = 5.0 + Math.sin(t * 1.4) * 0.25; });
+  b.anim.push((t) => { statueFill.intensity = 4.0 + Math.sin(t * 1.4) * 0.2; });
   const moon = new THREE.Mesh(new THREE.SphereGeometry(1.9, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff4d8 }));
   moon.position.set(18, 26, -38);
   b.group.add(moon);
