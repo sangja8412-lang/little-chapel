@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129201713';
-import { repeat } from './textures.js?v=261129201713';
+import THREE from './three-loader.js?v=261129202218';
+import { repeat } from './textures.js?v=261129202218';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -147,6 +147,48 @@ function vaultGeometry(width, length, baseY, rise, xSegments = 20, zSegments = 2
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  return geo;
+}
+
+/* A bright gabled (pitched) ceiling: two slopes meeting at a ridge. */
+function gableGeometry(width, length, baseY, rise, xSegments = 2, zSegments = 2) {
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  for (let zi = 0; zi <= zSegments; zi += 1) {
+    const z = -length / 2 + (zi / zSegments) * length;
+    for (let xi = 0; xi <= xSegments; xi += 1) {
+      const u = xi / xSegments;
+      const x = -width + u * width * 2;
+      const y = baseY + rise * (1 - Math.abs(x) / width);
+      positions.push(x, y, z);
+      uvs.push((x / width + 1) * 2, z / 3);
+    }
+  }
+  for (let zi = 0; zi < zSegments; zi += 1) {
+    for (let xi = 0; xi < xSegments; xi += 1) {
+      const a = zi * (xSegments + 1) + xi;
+      const b = a + 1;
+      const c = a + (xSegments + 1);
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/* A flat triangle with unit UVs, used for the pediment stained glass. */
+function gableWindowGeometry(halfW, height) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([-halfW, 0, 0, halfW, 0, 0, 0, height, 0], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+  geo.setIndex([0, 1, 2]);
   return geo;
 }
 
@@ -786,36 +828,36 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   const Z1 = 14;
   const wallH = 9.6;
 
-  // floor
-  b.box(W * 2 + 1.6, 0.3, Z1 - Z0, M.stoneFloor(7, 12, 0xc9beac), 0, -0.15, (Z0 + Z1) / 2, { cast: false });
-  // central carpet
-  b.box(2.4, 0.03, 22.4, M.fabric(1, 12, 0x672325), 0, 0.02, 2.6, { cast: false });
+  // floor — pale stone tiles, bright and open
+  b.box(W * 2 + 1.6, 0.3, Z1 - Z0, M.stoneFloor(7, 12, 0xe9e3d6), 0, -0.15, (Z0 + Z1) / 2, { cast: false });
+  // central aisle runner — soft ivory with a thin gold border
+  b.box(2.4, 0.03, 22.4, M.fabric(1, 12, 0xd8ccb4), 0, 0.02, 2.6, { cast: false });
   for (const side of [-1, 1]) {
-    b.box(0.06, 0.032, 22.4, M.cloth(0x9a7a3c, 0.55), side * 1.14, 0.023, 2.6, { cast: false });
+    b.box(0.06, 0.032, 22.4, M.cloth(0xc3a76a, 0.55), side * 1.14, 0.023, 2.6, { cast: false });
   }
-  // sanctuary platform
-  b.box(W * 2 - 0.8, 0.45, 6.2, M.marble(4, 2, 0xcfc5b4), 0, 0.225, Z0 + 3.1, { cast: false });
+  // sanctuary platform — white marble, three shallow steps
+  b.box(W * 2 - 0.8, 0.45, 6.2, M.marble(4, 2, 0xe6dfd0), 0, 0.225, Z0 + 3.1, { cast: false });
   for (let i = 0; i < 3; i += 1) {
-    b.box(6.4, 0.15, 0.42, M.marble(2, 1, 0xd6ccbb), 0, 0.075 + i * 0.15, -9.35 + i * 0.42, { cast: false });
+    b.box(6.4, 0.15, 0.42, M.marble(2, 1, 0xefe9dc), 0, 0.075 + i * 0.15, -9.35 + i * 0.42, { cast: false });
   }
 
-  // side walls
+  // side walls — bright cream plaster with a pale stone wainscot
   for (const side of [-1, 1]) {
-    b.box(0.8, wallH, Z1 - Z0, M.stone(4, 3, 0xa89c8c), side * (W + 0.4), wallH / 2, (Z0 + Z1) / 2);
+    b.box(0.8, wallH, Z1 - Z0, M.plaster(3, 10, 0xf4efe3), side * (W + 0.4), wallH / 2, (Z0 + Z1) / 2);
     // wainscot
-    b.box(0.14, 1.25, Z1 - Z0 - 0.4, M.woodDark(8, 1), side * (W - 0.02), 0.62, (Z0 + Z1) / 2);
+    b.box(0.14, 1.15, Z1 - Z0 - 0.4, M.stone(8, 1, 0xe9e2d3), side * (W - 0.02), 0.58, (Z0 + Z1) / 2);
     // cornice
-    b.box(0.3, 0.26, Z1 - Z0, M.stone(6, 1, 0xb9ad9c), side * (W - 0.1), wallH - 0.2, (Z0 + Z1) / 2);
+    b.box(0.3, 0.24, Z1 - Z0, M.plaster(6, 2, 0xfbf7ec), side * (W - 0.1), wallH - 0.2, (Z0 + Z1) / 2);
   }
   // back wall (altar end)
-  b.box(W * 2 + 1.6, wallH, 0.8, M.stone(4, 3, 0xa1968a), 0, wallH / 2, Z0 - 0.4);
+  b.box(W * 2 + 1.6, wallH, 0.8, M.plaster(4, 6, 0xf2ece0), 0, wallH / 2, Z0 - 0.4);
   // front wall with a real arched entrance
-  const entryWall = new THREE.Mesh(archedWallGeometry(W * 2 + 1.6, wallH, 3.4, 5.6, 0.8), M.stoneUv(0.36, 0xa89c8c));
+  const entryWall = new THREE.Mesh(archedWallGeometry(W * 2 + 1.6, wallH, 3.4, 5.6, 0.8), M.stoneUv(0.36, 0xe8e1d3));
   entryWall.position.set(0, 0, Z1);
   entryWall.castShadow = true;
   entryWall.receiveShadow = true;
   b.group.add(entryWall);
-  b.add(new THREE.TorusGeometry(1.7, 0.2, 8, 28, Math.PI), M.stone(2, 2, 0xb2a696), { x: 0, y: 3.9, z: Z1 + 0.02 });
+  b.add(new THREE.TorusGeometry(1.7, 0.2, 8, 28, Math.PI), M.plaster(2, 2, 0xf6f1e6), { x: 0, y: 3.9, z: Z1 + 0.02 });
   // doors
   b.box(3.1, 5.4, 0.4, M.dark(0x141110), 0, 2.7, Z1 + 0.55, { cast: false });
   for (const side of [-1, 1]) {
@@ -824,7 +866,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   }
   // rose window over the door
   b.add(new THREE.CircleGeometry(1.12, 36), M.glass(repeat(T.glassRose, 1, 1), 1.1), { x: 0, y: 8.3, z: Z1 - 0.02, cast: false });
-  b.add(new THREE.TorusGeometry(1.22, 0.12, 8, 30), M.stone(2, 1, 0xc2b6a4), { x: 0, y: 8.3, z: Z1 - 0.03 });
+  b.add(new THREE.TorusGeometry(1.22, 0.12, 8, 30), M.plaster(2, 1, 0xf1ebdd), { x: 0, y: 8.3, z: Z1 - 0.03 });
 
   // windows + shafts + pools
   const windowZ = [-6.6, -1.6, 3.4, 8.4];
@@ -834,8 +876,8 @@ export function buildInterior(scene, M, T, candleCount = 0) {
       const x = side * (W - 0.02);
       // glass
       b.add(lancetGeometry(1.95, 6.4), M.glass(repeat(T.glassLancet, 1, 1), 1.25), { x, y: 2.5, z, ry: side * -Math.PI / 2, cast: false, receive: false });
-      // stone frame
-      const frameMat = M.stone(1, 1, 0xc4b8a6);
+      // pale stone frame
+      const frameMat = M.plaster(1, 1, 0xefe8da);
       b.box(0.18, 5.42, 0.26, frameMat, x - side * 0.08, 5.21, z - 1.1);
       b.box(0.18, 5.42, 0.26, frameMat, x - side * 0.08, 5.21, z + 1.1);
       b.box(0.34, 0.22, 2.5, frameMat, x - side * 0.08, 2.45, z);
@@ -860,45 +902,39 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     }
   });
 
-  // columns
+  // white square piers along the nave
   for (const z of [-9.0, -4.0, 1.0, 6.0, 11.0]) {
     for (const side of [-1, 1]) {
       const x = side * 7.75;
-      b.cyl(0.34, 0.4, 8.6, 12, M.stone(2, 3, 0xbfb3a1), x, 4.3, z);
-      b.box(1.05, 0.3, 1.05, M.stone(1, 1, 0xc7bbaa), x, 0.15, z);
-      b.box(1.15, 0.26, 1.15, M.stone(1, 1, 0xc7bbaa), x, 8.5, z);
-      b.box(0.85, 0.34, 0.85, M.stone(1, 1, 0xb4a897), x, 8.78, z);
-      b.circle(x, z, 0.5);
-    }
-  }
-  // arcade arches along the nave
-  for (let i = 0; i < 4; i += 1) {
-    const z = -6.5 + i * 5;
-    for (const side of [-1, 1]) {
-      b.add(new THREE.TorusGeometry(2.5, 0.16, 8, 26, Math.PI), M.stone(2, 2, 0xb2a696), { x: side * 7.75, y: 8.75, z, ry: Math.PI / 2 });
+      b.box(0.72, 8.9, 0.72, M.plaster(1, 8, 0xf8f4ea), x, 4.45, z);
+      b.box(0.94, 0.22, 0.94, M.plaster(1, 1, 0xf8f4ea), x, 0.11, z);
+      b.box(0.88, 0.28, 0.88, M.plaster(1, 1, 0xfbf8f0), x, 8.74, z);
+      b.box(1.0, 0.12, 1.0, M.plaster(1, 1, 0xfbf8f0), x, 8.94, z);
+      b.circle(x, z, 0.52);
     }
   }
 
-  // vaulted ceiling
-  const vault = b.add(vaultGeometry(W, Z1 - Z0, wallH - 0.2, 3.0, 22, 2), M.plaster(5, 6, 0xd6c8b0), { z: (Z0 + Z1) / 2, cast: false, receive: false });
-  vault.material.side = THREE.DoubleSide;
-  b.materialVault = vault;
-  // transverse ribs
-  for (let i = 0; i < 6; i += 1) {
-    const z = Z0 + 2.5 + i * 5.1;
-    b.add(new THREE.TorusGeometry(W, 0.14, 6, 30, Math.PI), M.stone(2, 1, 0xb0a494), { y: wallH - 0.2, z, cast: false });
+  // bright cream gabled ceiling with a white ridge beam
+  const gable = b.add(gableGeometry(W + 0.9, Z1 - Z0, wallH - 0.3, 3.5, 2, 3), M.plaster(4, 10, 0xf7f2e7), { z: (Z0 + Z1) / 2, cast: false, receive: false });
+  gable.material.side = THREE.DoubleSide;
+  b.materialVault = gable;
+  b.box(0.34, 0.4, Z1 - Z0, M.plaster(1, 10, 0xfffbf2), 0, wallH + 3.15, (Z0 + Z1) / 2, { cast: false, receive: false });
+  // slim tie beams between the piers
+  for (const z of [-4.0, 1.0, 6.0, 11.0]) {
+    b.box(W * 2 + 0.6, 0.2, 0.24, M.plaster(1, 1, 0xfffbf2), 0, wallH - 0.15, z, { cast: false, receive: false });
   }
 
-  // altar
-  b.box(4.2, 0.16, 2.4, M.marble(2, 1, 0xe3d9c8), 0, 0.53, -12.4);
-  b.box(3.4, 0.94, 1.5, M.marble(2, 1, 0xd8cdbb), 0, 0.47, -12.4);
-  b.box(3.8, 0.06, 1.9, M.fabric(2, 1, 0xfbf6ec), 0, 0.62, -12.35, { cast: false });
-  b.box(3.9, 0.42, 0.06, M.fabric(2, 1, 0xfbf6ec), 0, 0.42, -11.6, { cast: false });
+  /* ----------------------------- sanctuary ----------------------------- */
+  // white marble altar dressed with a linen cloth
+  b.box(4.2, 0.16, 2.4, M.marble(2, 1, 0xf1ebde), 0, 0.53, -12.4);
+  b.box(3.4, 0.94, 1.5, M.marble(2, 1, 0xe8e0d1), 0, 0.47, -12.4);
+  b.box(3.8, 0.06, 1.9, M.fabric(2, 1, 0xfffcf4), 0, 0.62, -12.35, { cast: false });
+  b.box(3.9, 0.42, 0.06, M.fabric(2, 1, 0xfffcf4), 0, 0.42, -11.6, { cast: false });
   b.rect(0, -12.4, 4.4, 2.6);
-  // altar cross + candles
-  b.box(0.1, 0.95, 0.1, M.brass(0xd9b877), 0, 1.1, -12.6);
-  b.box(0.52, 0.1, 0.1, M.brass(0xd9b877), 0, 1.32, -12.6);
-  for (const x of [-1.5, 1.5]) {
+  // brass cross and candles on the altar
+  b.box(0.08, 0.8, 0.08, M.brass(0xd9b877), 0, 1.05, -12.6);
+  b.box(0.44, 0.08, 0.08, M.brass(0xd9b877), 0, 1.24, -12.6);
+  for (const x of [-1.55, 1.55]) {
     b.cyl(0.05, 0.12, 0.5, 10, M.brass(0xd9b877), x, 0.9, -12.55);
     b.cyl(0.032, 0.032, 0.3, 8, M.wax(), x, 1.26, -12.55);
     b.flame(x, 1.44, -12.55, { scale: 1.05 });
@@ -906,100 +942,218 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   b.station('altar', '제대 앞에서 기도', 'prayer', 0, -10.2, 3.0, { prayer: '제대 앞에서 기도', icon: '🙏' });
   b.ring(0, -10.2, 1.05, 0xffe0a8, 0.4);
 
-  // apse — deep blue sanctuary curve with gold ribs, arched glass and a gilded cross
-  b.add(
-    new THREE.CylinderGeometry(5, 5, 6.6, 44, 1, true, Math.PI - 0.76, 1.52),
-    new THREE.MeshStandardMaterial({
-      map: repeat(T.plaster, 3, 3), color: 0x425b88, roughness: 0.8, metalness: 0.05, emissive: 0x0a1226, emissiveIntensity: 0.55, side: THREE.DoubleSide,
-    }),
-    { x: 0, y: 3.3, z: -10, cast: false, receive: true },
-  );
-  for (let i = -3; i <= 3; i += 1) {
-    const a = Math.PI + i * 0.2;
-    b.cyl(0.032, 0.032, 6.4, 8, M.gold(), Math.sin(a) * 4.97, 3.3, -10 + Math.cos(a) * 4.97, { cast: false });
-  }
-  b.add(new THREE.TorusGeometry(3.45, 0.22, 10, 44, Math.PI), M.stone(2, 2, 0xcdbfa6), { x: 0, y: 4.95, z: -14.22 });
-  b.add(new THREE.TorusGeometry(3.2, 0.05, 8, 40, Math.PI), M.gold(), { x: 0, y: 4.95, z: -14.05, cast: false });
-  for (const side of [-1, 1]) {
-    b.box(0.46, 4.95, 0.54, M.stone(2, 2, 0xc9bba2), side * 3.45, 2.47, -14.22);
-    b.box(0.06, 4.5, 0.06, M.gold(), side * 3.23, 2.3, -14.02, { cast: false });
-  }
-
-  // luminous stained-glass window
-  const winH = 3.85;
-  const winY = 1.75;
-  const apseGlass = b.add(lancetGeometry(2.9, winH), M.glass(T.glassApse, 1.5), { x: 0, y: winY, z: -14.46, cast: false, receive: false });
-  apseGlass.renderOrder = 1;
-  b.add(new THREE.TorusGeometry(1.52, 0.15, 10, 34, Math.PI), M.stone(1, 1, 0xd4c6ac), { x: 0, y: winY + winH - 1.45, z: -14.36 });
-  for (const side of [-1, 1]) {
-    b.box(0.2, 2.5, 0.28, M.stone(1, 1, 0xd4c6ac), side * 1.52, winY + 1.45, -14.36);
-    b.box(0.06, 2.45, 0.06, M.gold(), side * 1.36, winY + 1.45, -14.3, { cast: false });
-  }
-  b.add(new THREE.TorusGeometry(1.36, 0.05, 8, 30, Math.PI), M.gold(), { x: 0, y: winY + winH - 1.45, z: -14.31, cast: false });
-  b.box(2.8, 0.06, 0.06, M.gold(), 0, winY + 0.02, -14.31, { cast: false });
-  const windowGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: T.halo, color: 0xffe6b4, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.34,
+  /* --- pediment reredos: warm wood wall with a diamond slat lattice --- */
+  const rerZ = -13.42;
+  const rerW = 8.6;
+  const rerBase = 0.45;
+  const rerSide = 6.1;
+  const rerPeak = 8.55;
+  const rerShape = new THREE.Shape();
+  rerShape.moveTo(-rerW / 2, rerBase);
+  rerShape.lineTo(rerW / 2, rerBase);
+  rerShape.lineTo(rerW / 2, rerSide);
+  rerShape.lineTo(0, rerPeak);
+  rerShape.lineTo(-rerW / 2, rerSide);
+  rerShape.closePath();
+  const rerTexture = repeat(T.reredosWood, 1, 1);
+  rerTexture.repeat.set(1 / 5.2, 1 / 5.2);
+  rerTexture.offset.set(0.5, 0);
+  const reredos = new THREE.Mesh(new THREE.ShapeGeometry(rerShape, 6), new THREE.MeshStandardMaterial({
+    map: rerTexture, roughness: 0.58, metalness: 0.02, envMapIntensity: 0.5,
   }));
-  windowGlow.position.set(0, 3.65, -14.28);
-  windowGlow.scale.set(4.4, 5.4, 1);
-  b.group.add(windowGlow);
-
-  // gilded cross standing before the glass, with a quiet halo
-  const crossMat = new THREE.MeshStandardMaterial({
-    color: 0xdcb262, metalness: 0.72, roughness: 0.3, emissive: 0x5a3c0e, emissiveIntensity: 0.85, envMapIntensity: 1.2,
-  });
-  b.box(0.16, 2.2, 0.16, crossMat, 0, 3.35, -13.55, { cast: false });
-  b.box(1.25, 0.16, 0.16, crossMat, 0, 3.85, -13.55, { cast: false });
-  for (const [cx, cy] of [[0, 4.4], [0, 2.3], [-0.6, 3.85], [0.6, 3.85]]) {
-    const cap = b.sphere(0.115, crossMat, cx, cy, -13.55, { cast: false });
-    cap.scale.set(1, 0.9, 0.62);
+  reredos.position.set(0, 0, rerZ);
+  reredos.castShadow = false;
+  reredos.receiveShadow = true;
+  b.group.add(reredos);
+  // wood trim along the gable edges
+  const trimMat = M.wood(2, 3, 0x8f5d3a);
+  for (const sx of [-1, 1]) {
+    b.box(0.22, rerSide - rerBase, 0.3, trimMat, sx * (rerW / 2 + 0.03), (rerBase + rerSide) / 2, rerZ + 0.03);
+    const slopeLen = Math.hypot(rerW / 2, rerPeak - rerSide);
+    const slopeAng = Math.atan2(rerPeak - rerSide, rerW / 2);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.24, 0.32), trimMat);
+    beam.position.set(sx * rerW / 4, (rerSide + rerPeak) / 2, rerZ + 0.03);
+    beam.rotation.z = -sx * slopeAng;
+    beam.castShadow = true;
+    b.group.add(beam);
   }
-  b.add(new THREE.CylinderGeometry(0.18, 0.18, 0.07, 22), M.gold(), { x: 0, y: 3.85, z: -13.47, rx: Math.PI / 2, cast: false });
-  const crossHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: T.halo, color: 0xffeec4, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5,
-  }));
-  crossHalo.position.set(0, 3.9, -13.76);
-  crossHalo.scale.set(3.0, 3.0, 1);
-  b.group.add(crossHalo);
 
-  // soft beams falling from the window into the nave
-  const beamMat = new THREE.MeshBasicMaterial({
-    map: T.shaft, color: 0xffe4b4, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  /* --- bronze crucifix hung on the reredos --- */
+  const bronze = new THREE.MeshStandardMaterial({ color: 0x3c332a, metalness: 0.72, roughness: 0.38, envMapIntensity: 1.1 });
+  b.box(0.16, 2.75, 0.14, bronze, 0, 5.05, rerZ + 0.13);
+  b.box(1.55, 0.16, 0.14, bronze, 0, 5.75, rerZ + 0.13);
+  const corpusBody = b.box(0.24, 0.78, 0.16, bronze, 0, 5.28, rerZ + 0.27);
+  corpusBody.rotation.x = 0.04;
+  const corpusHead = b.sphere(0.13, bronze, 0, 5.78, rerZ + 0.27);
+  corpusHead.scale.set(0.86, 1.1, 0.9);
+  corpusHead.rotation.x = 0.25;
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.12), bronze);
+    arm.position.set(sx * 0.36, 5.56, rerZ + 0.27);
+    arm.rotation.z = sx * 0.12;
+    arm.castShadow = true;
+    b.group.add(arm);
+  }
+  const legs = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.16), bronze);
+  legs.position.set(0, 4.62, rerZ + 0.27);
+  b.group.add(legs);
+
+  /* --- triangular stained glass in the pediment above the reredos --- */
+  const winBase = 7.0;
+  const winPeak = 11.3;
+  const winHalf = 6.85;
+  const pediment = new THREE.Mesh(gableWindowGeometry(winHalf, winPeak - winBase), M.glass(T.glassGable, 1.45));
+  pediment.position.set(0, winBase, rerZ - 0.5);
+  pediment.castShadow = false;
+  pediment.receiveShadow = false;
+  b.group.add(pediment);
+  // white surround along the sloped edges
+  const pedSlope = Math.hypot(winHalf, winPeak - winBase);
+  const pedAng = Math.atan2(winPeak - winBase, winHalf);
+  for (const sx of [-1, 1]) {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(pedSlope, 0.28, 0.34), M.plaster(1, 1, 0xfbf7ee));
+    edge.position.set(sx * winHalf / 2, (winBase + winPeak) / 2, rerZ - 0.42);
+    edge.rotation.z = -sx * pedAng;
+    b.group.add(edge);
+  }
+  b.box(winHalf * 2 + 0.3, 0.28, 0.34, M.plaster(1, 1, 0xfbf7ee), 0, winBase + 0.04, rerZ - 0.42, { cast: false });
+  const pedGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: T.halo, color: 0xbfe6ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.3,
+  }));
+  pedGlow.position.set(0, 9.0, rerZ - 0.95);
+  pedGlow.scale.set(11, 8, 1);
+  b.group.add(pedGlow);
+  // cool daylight falling from the window into the sanctuary
+  const windowLight = new THREE.PointLight(0xcfeeff, 15, 20, 2);
+  windowLight.position.set(0, 8.6, -11.9);
+  scene.add(windowLight);
+  b.anim.push((t) => { windowLight.intensity = 14 + Math.sin(t * 0.7) * 0.8; });
+  const beamMat2 = new THREE.MeshBasicMaterial({
+    map: T.shaft, color: 0xbfe9ff, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   });
-  for (const [bx, tilt] of [[-1.4, -0.1], [0, 0], [1.4, 0.1]]) {
-    const beam = b.add(new THREE.PlaneGeometry(2.2, 9.5), beamMat, {
-      x: bx, y: 3.2, z: -9.7, rx: 1.16, ry: tilt, cast: false, receive: false,
-    });
+  for (const [bx, tilt] of [[-1.7, -0.1], [0, 0], [1.7, 0.1]]) {
+    const beam = b.add(new THREE.PlaneGeometry(2.4, 10), beamMat2, { x: bx, y: 3.4, z: -9.4, rx: 1.15, ry: tilt, cast: false, receive: false });
     beam.renderOrder = 2;
   }
-  const apsePool = b.add(new THREE.PlaneGeometry(5.5, 4.6), new THREE.MeshBasicMaterial({
-    map: T.poolWarm, color: 0xffd9a4, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false,
-  }), { x: 0, y: 0.47, z: -10.6, rx: -Math.PI / 2, cast: false, receive: false });
-  apsePool.renderOrder = 1;
 
-  for (const x of [-4.3, 4.3]) {
-    b.cyl(0.16, 0.2, 4.4, 10, M.marbleWhite(1, 2), x, 2.65, Z0 + 0.5);
+  /* --- wood lattice screens in the sanctuary side walls --- */
+  const latMat = M.wood(2, 2, 0xa06c46);
+  for (const side of [-1, 1]) {
+    const cx = side * 6.85;
+    const panelW = 3.9;
+    const panelH = 4.7;
+    const baseY = 0.45;
+    b.box(panelW, panelH, 0.16, M.dark(0x2c231a), cx, baseY + panelH / 2, rerZ + 0.02, { cast: false });
+    b.box(panelW + 0.34, 0.26, 0.3, latMat, cx, baseY + panelH + 0.08, rerZ + 0.06);
+    b.box(panelW + 0.34, 0.26, 0.3, latMat, cx, baseY - 0.08, rerZ + 0.06);
+    for (const sx of [-1, 1]) {
+      b.box(0.26, panelH + 0.4, 0.3, latMat, cx + sx * (panelW / 2 + 0.12), baseY + panelH / 2, rerZ + 0.06);
+    }
+    for (let i = 0; i <= 8; i += 1) {
+      const x = cx - panelW / 2 + (panelW / 8) * i;
+      b.box(0.07, panelH, 0.18, latMat, x, baseY + panelH / 2, rerZ + 0.1, { cast: false });
+    }
+    for (const hy of [panelH * 0.42, panelH * 0.7]) {
+      b.box(panelW, 0.07, 0.18, latMat, cx, baseY + hy, rerZ + 0.1, { cast: false });
+    }
+    for (let i = 0; i < 8; i += 1) {
+      const x = cx - panelW / 2 + (panelW / 8) * (i + 0.5);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(panelW / 16, 0.03, 6, 16, Math.PI), latMat);
+      arch.position.set(x, baseY + panelH * 0.55, rerZ + 0.12);
+      b.group.add(arch);
+    }
+    b.rect(cx, rerZ + 0.12, panelW + 0.34, 0.45);
   }
-  // tabernacle on a marble plinth
+
+  /* --- niche statues on either side of the sanctuary --- */
+  const nicheFigure = (sx, robeTint, mantleTint) => {
+    const px = sx * 5.85;
+    const pz = rerZ + 0.75;
+    const base = 0.45;
+    const robeMat = new THREE.MeshStandardMaterial({ color: robeTint, roughness: 0.7, metalness: 0.0 });
+    const mantleMat = new THREE.MeshStandardMaterial({ color: mantleTint, roughness: 0.66, metalness: 0.02, side: THREE.DoubleSide });
+    const skin = new THREE.MeshStandardMaterial({ color: 0xe9d3b4, roughness: 0.55 });
+    const body = new THREE.Mesh(drapeLathe([
+      [0.0, 0.0], [0.25, 0.0], [0.26, 0.08], [0.245, 0.26], [0.232, 0.5], [0.222, 0.74],
+      [0.212, 0.95], [0.203, 1.1], [0.198, 1.2], [0.178, 1.3], [0.12, 1.36], [0.0, 1.38],
+    ], 26, { foldAmp: 0.03, foldFreq: 9, seed: sx > 0 ? 1.3 : 2.7 }), robeMat);
+    body.position.set(px, base, pz);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    b.group.add(body);
+    const mantle = new THREE.Mesh(drapeLathe([
+      [0.21, 1.29], [0.216, 1.18], [0.226, 1.0], [0.24, 0.8], [0.255, 0.55], [0.268, 0.24],
+    ], 26, { phiStart: 1.05, phiLength: TAU - 2.1, foldAmp: 0.035, foldFreq: 7, seed: sx > 0 ? 3.1 : 4.6 }), mantleMat);
+    mantle.position.set(px, base, pz);
+    b.group.add(mantle);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.108, 18, 14), skin);
+    head.position.set(px, base + 1.455, pz + 0.02);
+    head.scale.set(0.95, 1.05, 0.98);
+    head.castShadow = true;
+    b.group.add(head);
+    const veil = new THREE.Mesh(drapeLathe([
+      [0.02, 1.6], [0.068, 1.58], [0.112, 1.54], [0.138, 1.47], [0.15, 1.37], [0.168, 1.28],
+    ], 24, { phiStart: 1.15, phiLength: TAU - 2.3, foldAmp: 0.03, foldFreq: 6, seed: sx > 0 ? 5.2 : 6.4 }), mantleMat);
+    veil.position.set(px, base, pz);
+    b.group.add(veil);
+    // hands folded at the chest
+    const hands = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), skin);
+    hands.position.set(px, base + 1.14, pz + 0.2);
+    hands.scale.set(0.7, 1.25, 0.55);
+    b.group.add(hands);
+    b.circle(px, pz, 0.42);
+  };
+  nicheFigure(-1, 0xefe7d6, 0x3f5da8);
+  nicheFigure(1, 0xe6dcc6, 0x6d5a3c);
+
+  /* --- pipe organ against the right sanctuary wall --- */
+  const organZ = -11.1;
+  b.box(0.6, 5.6, 3.4, M.wood(2, 3, 0x72452c), 8.72, 2.8 + 0.45, organZ);
+  const pipeMat = new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 0.92, roughness: 0.26, envMapIntensity: 1.4 });
+  for (let i = 0; i < 9; i += 1) {
+    const h = 2.3 + Math.sin((i / 8) * Math.PI) * 2.5;
+    b.cyl(0.075, 0.095, h, 12, pipeMat, 8.32, 0.45 + h / 2, organZ + 1.5 - i * 0.375);
+  }
+  b.rect(8.4, organZ, 1.2, 3.6);
+
+  /* --- plants and tall candles flanking the sanctuary --- */
+  for (const side of [-1, 1]) {
+    b.cyl(0.05, 0.13, 1.35, 10, M.brass(), side * 2.75, 1.12, -12.85);
+    b.cyl(0.03, 0.03, 0.34, 8, M.wax(), side * 2.75, 1.96, -12.85);
+    b.flame(side * 2.75, 2.16, -12.85, { scale: 1.05 });
+    b.cyl(0.3, 0.24, 0.36, 16, M.dark(0x3a2a20), side * 3.78, 0.63, -12.95);
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * TAU;
+      b.add(new THREE.ConeGeometry(0.09, 0.9 + (i % 3) * 0.3, 7), M.leaf(0x2f5d3a, true), {
+        x: side * 3.78 + Math.cos(a) * 0.15,
+        y: 1.02 + (i % 3) * 0.1,
+        z: -12.95 + Math.sin(a) * 0.15,
+        rz: Math.cos(a) * 0.32,
+        rx: Math.sin(a) * 0.32,
+      });
+    }
+  }
+
+  /* --- gold tabernacle on a white marble plinth behind the altar --- */
   const tabernacleMat = new THREE.MeshStandardMaterial({
-    color: 0xdcb46a, metalness: 0.62, roughness: 0.3, emissive: 0x4a3208, emissiveIntensity: 0.7,
+    color: 0xe2bb6a, metalness: 0.78, roughness: 0.26, emissive: 0x5a3d0c, emissiveIntensity: 0.7, envMapIntensity: 1.4,
   });
-  b.box(1.16, 0.56, 0.86, M.marbleWhite(1, 1), 0, 0.73, -14.1);
-  b.box(0.82, 0.8, 0.55, tabernacleMat, 0, 1.4, -14.1);
-  b.box(0.56, 0.56, 0.04, M.brass(0xe6c684), 0, 1.4, -13.81);
+  b.box(1.34, 0.62, 0.8, M.marbleWhite(1, 1), 0, 0.76, -13.02);
+  b.box(0.92, 0.88, 0.62, tabernacleMat, 0, 1.49, -13.02);
+  b.box(0.62, 0.62, 0.04, M.brass(0xf0d79a), 0, 1.49, -12.7);
   // sanctuary lamp on a brass stand beside the altar
   b.cyl(0.05, 0.1, 1.5, 10, M.brass(), 2.6, 1.2, -12.1);
   b.cyl(0.24, 0.16, 0.1, 12, M.brass(), 2.6, 1.96, -12.1);
   b.sphere(0.15, M.brass(0xd7b16a), 2.6, 2.08, -12.1);
   b.flame(2.6, 2.22, -12.1, { scale: 1.0 });
-  const reredosLight = new THREE.PointLight(0xffe0ae, 8.5, 12, 2);
-  reredosLight.position.set(0, 4.0, -12.6);
+  const reredosLight = new THREE.PointLight(0xffe8c4, 10, 13, 2);
+  reredosLight.position.set(0, 4.2, -12.4);
   scene.add(reredosLight);
-  b.anim.push((t) => { reredosLight.intensity = 8.2 + Math.sin(t * 0.9) * 0.5; });
-  const sanctuaryLight = new THREE.PointLight(0xffab5c, 5.5, 8, 2);
+  b.anim.push((t) => { reredosLight.intensity = 9.6 + Math.sin(t * 0.9) * 0.5; });
+  const sanctuaryLight = new THREE.PointLight(0xffbf80, 6, 9, 2);
   sanctuaryLight.position.set(2.6, 2.2, -12.1);
   scene.add(sanctuaryLight);
-  b.anim.push((t) => { sanctuaryLight.intensity = 5.2 + Math.sin(t * 2.4) * 0.5; });
+  b.anim.push((t) => { sanctuaryLight.intensity = 5.6 + Math.sin(t * 2.4) * 0.5; });
 
   // pews
   const pewRows = [-5.9, -4.2, -2.5, 2.3, 4.0, 5.7, 7.4];
@@ -1161,12 +1315,12 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   });
 
   scene.background = T.skyInterior;
-  scene.fog = new THREE.FogExp2(0x1a1712, 0.018);
+  scene.fog = new THREE.FogExp2(0xded6c6, 0.009);
   scene.environment = T.env;
-  scene.environmentIntensity = 0.32;
+  scene.environmentIntensity = 0.6;
 
-  scene.add(new THREE.HemisphereLight(0x9db0d6, 0x40362a, 0.95));
-  const sun = new THREE.DirectionalLight(0xffd9a0, 2.4);
+  scene.add(new THREE.HemisphereLight(0xf2f7ff, 0xd9cbb4, 1.5));
+  const sun = new THREE.DirectionalLight(0xfff0d6, 2.3);
   sun.position.set(9, 26, 5);
   sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
@@ -1181,12 +1335,12 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
   scene.add(sun.target);
-  const fill = new THREE.DirectionalLight(0x93b5e8, 0.85);
+  const fill = new THREE.DirectionalLight(0xdce9ff, 1.0);
   fill.position.set(-10, 10, 8);
   scene.add(fill);
-  const altarSpot = new THREE.SpotLight(0xffd8a4, 34, 20, 0.55, 0.65, 1.5);
-  altarSpot.position.set(0, 9.0, -14.4);
-  altarSpot.target.position.set(0, 1.1, -12.0);
+  const altarSpot = new THREE.SpotLight(0xfff0d2, 26, 20, 0.6, 0.7, 1.5);
+  altarSpot.position.set(0, 8.6, -11.0);
+  altarSpot.target.position.set(0, 1.1, -12.2);
   scene.add(altarSpot);
   scene.add(altarSpot.target);
 
@@ -1201,7 +1355,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   }
   // hanging lamps over the nave
   for (const z of [1.6, 7.8]) {
-    b.cyl(0.012, 0.012, 2.9, 6, M.brass(0x8f7136), 0, 8.05, z, { cast: false });
+    b.cyl(0.012, 0.012, 6.0, 6, M.brass(0x8f7136), 0, 9.6, z, { cast: false });
     b.add(new THREE.ConeGeometry(0.44, 0.34, 14, 1, true), M.brass(0x8f7136), { x: 0, y: 6.5, z, cast: false });
     b.sphere(0.15, M.wax(0xffe9c4), 0, 6.36, z, { cast: false });
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -1215,8 +1369,8 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     scene.add(lampLight);
     b.anim.push((t) => { lampLight.intensity = 9.4 + Math.sin(t * 1.7 + z) * 0.6; });
   }
-  scene.add(new THREE.AmbientLight(0x4c5566, 0.5));
-  const backWash = new THREE.PointLight(0xffc794, 7, 12, 2);
+  scene.add(new THREE.AmbientLight(0xcfd6e2, 0.55));
+  const backWash = new THREE.PointLight(0xffd9ae, 8, 13, 2);
   backWash.position.set(0, 8.2, Z0 + 2.4);
   scene.add(backWash);
   // soft coloured light coming from the two window walls
@@ -1243,7 +1397,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     cameraBounds: { minX: -8.3, maxX: 8.3, minZ: -14.4, maxZ: 13.2 },
     sky: T.skyInterior,
     candleSlots: candleSpots,
-    exposure: 1.14,
+    exposure: 1.22,
   };
 }
 

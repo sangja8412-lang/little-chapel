@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261129201713';
+import THREE from './three-loader.js?v=261129202218';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
@@ -798,6 +798,93 @@ function skyTexture(dusk = true) {
   return c;
 }
 
+/* Warm wood with a diagonally slatted diamond lattice, as on the pediment reredos. */
+function reredosWood() {
+  const S = 512;
+  const c = canvas(S, S);
+  const ctx = c.getContext('2d');
+  ctx.drawImage(wood(47, [156, 100, 64]), 0, 0);
+  const img = ctx.getImageData(0, 0, S, S);
+  const P = 128;
+  const groove = 5;
+  for (let y = 0; y < S; y += 1) {
+    for (let x = 0; x < S; x += 1) {
+      const s1 = (x + y) % P;
+      const s2 = (((x - y) % P) + P) % P;
+      let shade = 1;
+      if (s1 < groove || s2 < groove) shade = 0.58;
+      else if (s1 < groove + 3 || s2 < groove + 3) shade = 1.16;
+      else if (s1 > P - 3 || s2 > P - 3) shade = 1.09;
+      const i = (y * S + x) * 4;
+      img.data[i] = Math.min(255, img.data[i] * shade);
+      img.data[i + 1] = Math.min(255, img.data[i + 1] * shade);
+      img.data[i + 2] = Math.min(255, img.data[i + 2] * shade);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+/* Airy teal-cyan and gold stained glass for the pediment window. */
+function gableGlass() {
+  const S = 512;
+  const c = canvas(S, S);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(203);
+  const palette = ['#2b8fb8', '#39b6c4', '#7fd8d2', '#bfe9e4', '#e6c96e', '#c9a63e', '#3d6fbf', '#8fd3ea', '#f2e6bb', '#2f7f8f', '#59c3ba'];
+  const field = ctx.createLinearGradient(0, 0, 0, S);
+  field.addColorStop(0, '#8fd8e6');
+  field.addColorStop(0.55, '#5fc3cf');
+  field.addColorStop(1, '#2f7f9a');
+  ctx.fillStyle = field;
+  ctx.fillRect(0, 0, S, S);
+  // diamond panes
+  const dw = 64;
+  const dh = 84;
+  for (let y = -dh; y < S + dh; y += dh) {
+    for (let x = -dw; x < S + dw; x += dw) {
+      const cx = x + dw / 2 + ((Math.round(y / dh)) % 2 ? dw / 2 : 0);
+      const cy = y + dh / 2;
+      const color = palette[(rand() * palette.length) | 0];
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - dh * 0.44);
+      ctx.lineTo(cx + dw * 0.42, cy);
+      ctx.lineTo(cx, cy + dh * 0.44);
+      ctx.lineTo(cx - dw * 0.42, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(12,26,34,.55)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+  }
+  // soft rosette medallions of gold light
+  for (const [cx, cy, r] of [[150, 200, 58], [366, 168, 46], [256, 372, 64]]) {
+    for (let p = 0; p < 8; p += 1) {
+      const a0 = (p / 8) * Math.PI * 2;
+      const a1 = ((p + 1) / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, a0, a1);
+      ctx.closePath();
+      ctx.fillStyle = p % 2 ? 'rgba(246,232,178,.85)' : 'rgba(232,200,110,.7)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20,40,46,.5)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.34, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,246,214,.92)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20,40,46,.6)';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+  }
+  return c;
+}
+
 function environmentTexture() {
   const W = 512;
   const H = 256;
@@ -851,6 +938,8 @@ export function createTextures(renderer) {
     glassApse: make(apseWindow()),
     altarpiece: make(altarpiece()),
     glassRose: make(roseGlass()),
+    glassGable: make(gableGlass()),
+    reredosWood: make(reredosWood()),
     flame: make(flameSprite()),
     dust: make(radialSprite('rgba(255,248,225,.95)', 'rgba(255,238,196,.32)', 'rgba(255,238,196,0)')),
     glow: make(radialSprite('rgba(255,226,168,.9)', 'rgba(255,198,120,.30)', 'rgba(255,190,110,0)')),
