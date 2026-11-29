@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129231949';
-import { repeat } from './textures.js?v=261129231949';
+import THREE from './three-loader.js?v=261129232125';
+import { repeat } from './textures.js?v=261129232125';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -113,9 +113,9 @@ function statueMaterials(T) {
     side: THREE.DoubleSide,
   });
   return {
-    whiteRobe: carved(T.marbleWhite, 0xf7f2e6, 0.46),
-    whiteShade: carved(T.marbleWhite, 0xeee8db, 0.42),
-    blueMantle: carved(T.marbleWhite, 0x8ba6cb, 0.44),
+    whiteRobe: carved(T.marbleWhite, 0xeee7d8, 0.54),
+    whiteShade: carved(T.marbleWhite, 0xded6c6, 0.52),
+    blueMantle: carved(T.marbleWhite, 0x829dc4, 0.48),
     brownRobe: carved(T.marbleWhite, 0x9a7040, 0.5),
     creamRobe: carved(T.marbleWhite, 0xf1e7d2, 0.42),
     skin: new THREE.MeshStandardMaterial({ color: 0xdcb693, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.45 }),
@@ -520,7 +520,7 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
   g.add(head);
 
 
-  const h = halo(mats, { r: 0.124, y: 0.95, z: -0.09, tilt: -0.02 });
+  const h = halo(mats, { r: 0.134, y: 0.952, z: -0.155, tilt: -0.02 });
   h.position.x = 0.004;
   g.add(h);
 
@@ -725,7 +725,7 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.add(shadow);
 
   // warm downlight in the niche
-  const spot = new THREE.SpotLight(0xffdcae, 13, 11, 0.38, 0.66, 1.45);
+  const spot = new THREE.SpotLight(0xffdcae, 10, 11, 0.38, 0.7, 1.4);
   spot.position.set(0.45, 3.7, 1.5);
   spot.target.position.set(0, 1.15, -0.05);
   group.add(spot.target);
