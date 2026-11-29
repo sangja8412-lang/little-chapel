@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129172227';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129172227';
-import { createTextures } from './textures.js?v=261129172227';
+import THREE from './three-loader.js?v=261129172405';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129172405';
+import { createTextures } from './textures.js?v=261129172405';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -91,6 +91,14 @@ function buildCharacter(T) {
   fringe.rotation.x = -0.5;
   headPivot.add(fringe);
 
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), mats.skin);
+  nose.position.set(0, 0.112, -0.128);
+  nose.scale.set(1, 0.85, 0.8);
+  headPivot.add(nose);
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 6, 12, Math.PI), mats.eye);
+  smile.position.set(0, 0.085, -0.122);
+  smile.rotation.set(0.15, 0, Math.PI);
+  headPivot.add(smile);
   for (const side of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), mats.skin);
     ear.position.set(side * 0.125, 0.12, 0);
@@ -307,8 +315,8 @@ export class ChapelWorld {
       const arm = c.arms[key];
       const armSwing = (sign > 0 ? swing2 : swing) * 0.75 * (1 - sit);
       arm.shoulder.rotation.x = armSwing + pray * -0.62 + reach * (key === 'R' ? -0.85 : 0.05);
-      arm.shoulder.rotation.z = sign * (0.09 + pray * 0.42 + sit * 0.06);
-      arm.elbow.rotation.x = -0.12 - Math.max(0, armSwing) * 0.3 - pray * 1.42 - reach * (key === 'R' ? 0.25 : 0);
+      arm.shoulder.rotation.z = sign * (0.035 + pray * 0.44 + sit * 0.05);
+      arm.elbow.rotation.x = -0.06 - Math.max(0, armSwing) * 0.3 - pray * 1.42 - reach * (key === 'R' ? 0.25 : 0);
       arm.elbow.rotation.y = sign * pray * -0.28;
       arm.hand.rotation.x = pray * 0.25;
     }

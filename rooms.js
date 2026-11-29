@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129172227';
-import { repeat } from './textures.js?v=261129172227';
+import THREE from './three-loader.js?v=261129172405';
+import { repeat } from './textures.js?v=261129172405';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -674,7 +674,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   // doors
   b.box(3.1, 5.4, 0.4, M.dark(0x141110), 0, 2.7, Z1 + 0.55, { cast: false });
   for (const side of [-1, 1]) {
-    b.box(1.4, 5.1, 0.16, M.woodDark(2, 3), side * 0.73, 2.55, Z1 + 0.32, { cast: false });
+    b.box(1.4, 5.1, 0.16, M.wood(2, 3, 0xc79a6a), side * 0.73, 2.55, Z1 + 0.32, { cast: false });
     b.sphere(0.06, M.brass(), side * 0.12, 2.6, Z1 + 0.22);
   }
   // rose window over the door
@@ -980,10 +980,30 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     const z = side > 0 ? 6 : -3;
     b.box(0.18, 0.5, 0.18, M.brass(), side * 8.35, 3.7, z);
     b.flame(side * 8.2, 4.05, z, { scale: 0.9 });
-    const l = new THREE.PointLight(0xffb066, 4.2, 8, 2);
+    const l = new THREE.PointLight(0xffb066, 6.5, 10, 2);
     l.position.set(side * 8.1, 4.0, z);
     scene.add(l);
   }
+  // hanging lamps over the nave
+  for (const z of [1.6, 7.8]) {
+    b.cyl(0.012, 0.012, 2.9, 6, M.brass(0x8f7136), 0, 8.05, z, { cast: false });
+    b.add(new THREE.ConeGeometry(0.44, 0.34, 14, 1, true), M.brass(0x8f7136), { x: 0, y: 6.5, z, cast: false });
+    b.sphere(0.15, M.wax(0xffe9c4), 0, 6.36, z, { cast: false });
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: T.glow, color: 0xffc98a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7,
+    }));
+    glow.position.set(0, 6.36, z);
+    glow.scale.set(2.2, 2.2, 1);
+    b.group.add(glow);
+    const lampLight = new THREE.PointLight(0xffc98a, 10, 12, 2);
+    lampLight.position.set(0, 6.3, z);
+    scene.add(lampLight);
+    b.anim.push((t) => { lampLight.intensity = 9.4 + Math.sin(t * 1.7 + z) * 0.6; });
+  }
+  scene.add(new THREE.AmbientLight(0x4c5566, 0.5));
+  const backWash = new THREE.PointLight(0xffc794, 7, 12, 2);
+  backWash.position.set(0, 8.2, Z0 + 2.4);
+  scene.add(backWash);
   // soft coloured light coming from the two window walls
   for (const side of [-1, 1]) {
     const cLight = new THREE.PointLight(side > 0 ? 0xffcf9a : 0x9fc0ff, 5.0, 16, 2);
