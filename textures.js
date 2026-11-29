@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261129180734';
+import THREE from './three-loader.js?v=261129181029';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
@@ -496,94 +496,109 @@ function roseGlass() {
 
 function apseWindow() {
   const W = 512;
-  const H = 864;
+  const H = 768;
   const c = canvas(W, H);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0c1420';
+  const rand = mulberry32(91);
+
+  // deep blue field
+  const field = ctx.createLinearGradient(0, 0, 0, H);
+  field.addColorStop(0, '#1b4382');
+  field.addColorStop(0.55, '#122a56');
+  field.addColorStop(1, '#0e2044');
+  ctx.fillStyle = field;
   ctx.fillRect(0, 0, W, H);
+
+  // diamond lattice of blue panes
+  const dw = 62;
+  const dh = 76;
+  const blues = ['#1b4382', '#255091', '#16386c', '#1f477f'];
+  for (let row = 0; row * dh < H + dh; row += 1) {
+    for (let col = -1; col * dw < W + dw; col += 1) {
+      const px = col * dw + (row % 2 ? dw / 2 : 0) + dw / 2;
+      const py = row * dh + dh / 2;
+      ctx.beginPath();
+      ctx.moveTo(px, py - dh * 0.46);
+      ctx.lineTo(px + dw * 0.44, py);
+      ctx.lineTo(px, py + dh * 0.46);
+      ctx.lineTo(px - dw * 0.44, py);
+      ctx.closePath();
+      ctx.fillStyle = blues[(row * 3 + col) % blues.length];
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(8,12,18,.8)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  }
+
+  // rays of golden light from the medallion
   const cx = W / 2;
-  const cy = H * 0.42;
+  const cy = H * 0.4;
   const reach = Math.hypot(W, H);
-
-  // radiant wedges of coloured glass
-  const wedges = 24;
-  for (let i = 0; i < wedges; i += 1) {
-    const a0 = (i / wedges) * Math.PI * 2;
-    const a1 = ((i + 1) / wedges) * Math.PI * 2;
+  for (let i = 0; i < 24; i += 1) {
+    const a = (i / 24) * Math.PI * 2;
+    const half = i % 2 ? 0.028 : 0.05;
     ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a0) * 90, cy + Math.sin(a0) * 90);
-    ctx.arc(cx, cy, reach, a0, a1);
+    ctx.moveTo(cx + Math.cos(a - 0.012) * 108, cy + Math.sin(a - 0.012) * 108);
+    ctx.lineTo(cx + Math.cos(a - half) * reach, cy + Math.sin(a - half) * reach);
+    ctx.lineTo(cx + Math.cos(a + half) * reach, cy + Math.sin(a + half) * reach);
+    ctx.lineTo(cx + Math.cos(a + 0.012) * 108, cy + Math.sin(a + 0.012) * 108);
     ctx.closePath();
-    ctx.fillStyle = i % 4 === 0 ? '#c8a244' : GLASS[(i * 5 + 1) % GLASS.length];
+    ctx.fillStyle = i % 2 ? 'rgba(236,203,124,.42)' : 'rgba(246,224,170,.22)';
     ctx.fill();
   }
 
-  // concentric jewel band
-  const band = { r0: 150, r1: 196, n: 28 };
-  for (let i = 0; i < band.n; i += 1) {
-    const a0 = (i / band.n) * Math.PI * 2;
-    const a1 = ((i + 1) / band.n) * Math.PI * 2;
+  // ring of jewels
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    const jx = cx + Math.cos(a) * 150;
+    const jy = cy + Math.sin(a) * 150;
     ctx.beginPath();
-    ctx.arc(cx, cy, band.r1, a0, a1);
-    ctx.arc(cx, cy, band.r0, a1, a0, true);
-    ctx.closePath();
-    ctx.fillStyle = GLASS[(i * 3 + 2) % GLASS.length];
+    ctx.arc(jx, jy, 13, 0, Math.PI * 2);
+    ctx.fillStyle = ['#8e1f2c', '#1c6a4f', '#c39a38', '#4a2a78'][i % 4];
     ctx.fill();
-  }
-
-  // lead cames
-  ctx.strokeStyle = 'rgba(8,12,18,.9)';
-  ctx.lineWidth = 4;
-  for (let i = 0; i < wedges; i += 1) {
-    const a = (i / wedges) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * 90, cy + Math.sin(a) * 90);
-    ctx.lineTo(cx + Math.cos(a) * reach, cy + Math.sin(a) * reach);
-    ctx.stroke();
-  }
-  for (const r of [band.r0, band.r1, 262]) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#0b0f15';
     ctx.stroke();
   }
 
   // golden medallion with a cross
-  const med = 96;
-  const g = ctx.createRadialGradient(cx, cy - 18, 6, cx, cy, med);
-  g.addColorStop(0, '#fff0bd');
-  g.addColorStop(0.42, '#f2cd7c');
-  g.addColorStop(0.82, '#c08b2e');
-  g.addColorStop(1, '#5e3d14');
+  const med = 104;
+  const g = ctx.createRadialGradient(cx, cy - 20, 6, cx, cy, med);
+  g.addColorStop(0, '#fff6d8');
+  g.addColorStop(0.38, '#f5d78f');
+  g.addColorStop(0.78, '#c99233');
+  g.addColorStop(1, '#6b4715');
   ctx.beginPath();
   ctx.arc(cx, cy, med, 0, Math.PI * 2);
   ctx.fillStyle = g;
   ctx.fill();
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 8;
   ctx.strokeStyle = '#0b0f15';
   ctx.stroke();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(255,238,190,.55)';
+  ctx.strokeStyle = 'rgba(255,242,204,.6)';
   ctx.beginPath();
-  ctx.arc(cx, cy, med - 12, 0, Math.PI * 2);
+  ctx.arc(cx, cy, med - 13, 0, Math.PI * 2);
   ctx.stroke();
-  // cross silhouette
-  ctx.fillStyle = '#5a2a16';
-  ctx.fillRect(cx - 8, cy - 58, 16, 112);
-  ctx.fillRect(cx - 42, cy - 22, 84, 16);
-  ctx.fillStyle = 'rgba(255,236,182,.85)';
-  ctx.fillRect(cx - 3, cy - 54, 6, 104);
-  ctx.fillRect(cx - 38, cy - 18, 76, 6);
+  ctx.fillStyle = '#63301a';
+  ctx.fillRect(cx - 9, cy - 62, 18, 120);
+  ctx.fillRect(cx - 46, cy - 24, 92, 18);
+  ctx.fillStyle = 'rgba(255,240,196,.9)';
+  ctx.fillRect(cx - 3, cy - 58, 6, 112);
+  ctx.fillRect(cx - 42, cy - 20, 84, 6);
 
-  // outer border with alternating jewels
+  // border bands
   ctx.strokeStyle = '#0b0f15';
-  ctx.lineWidth = 16;
-  ctx.strokeRect(8, 8, W - 16, H - 16);
+  ctx.lineWidth = 18;
+  ctx.strokeRect(9, 9, W - 18, H - 18);
   ctx.strokeStyle = '#c8a244';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(20, 20, W - 40, H - 40);
-  for (let i = 0; i < 26; i += 1) {
-    const y = 34 + i * 30;
-    for (const x of [34, W - 34]) {
+  ctx.lineWidth = 6;
+  ctx.strokeRect(22, 22, W - 44, H - 44);
+  for (let i = 0; i < 24; i += 1) {
+    const y = 38 + i * 30;
+    for (const x of [36, W - 36]) {
+      if (y > H - 30) continue;
       ctx.beginPath();
       ctx.arc(x, y, 7, 0, Math.PI * 2);
       ctx.fillStyle = i % 2 ? '#8e1f2c' : '#1c6a4f';
@@ -593,12 +608,11 @@ function apseWindow() {
       ctx.stroke();
     }
   }
-  // a little sparkle so the glass reads as lit
-  const rand = mulberry32(7);
-  for (let i = 0; i < 90; i += 1) {
+  // sparkle so the glass reads as lit
+  for (let i = 0; i < 120; i += 1) {
     ctx.beginPath();
-    ctx.arc(rand() * W, rand() * H, 1 + rand() * 2.2, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(255,245,214,${0.15 + rand() * 0.35})`;
+    ctx.arc(rand() * W, rand() * H, 1 + rand() * 2.4, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,246,214,${0.12 + rand() * 0.3})`;
     ctx.fill();
   }
   return c;
