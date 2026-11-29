@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129171229';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129171229';
-import { createTextures } from './textures.js?v=261129171229';
+import THREE from './three-loader.js?v=261129171339';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129171339';
+import { createTextures } from './textures.js?v=261129171339';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -12,11 +12,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function buildCharacter(T) {
   const mats = {
-    coat: new THREE.MeshStandardMaterial({ color: 0x35566b, roughness: 0.82 }),
-    sleeve: new THREE.MeshStandardMaterial({ color: 0x2a4557, roughness: 0.86 }),
+    coat: new THREE.MeshStandardMaterial({ color: 0x3f6480, roughness: 0.8 }),
+    sleeve: new THREE.MeshStandardMaterial({ color: 0x33546b, roughness: 0.84 }),
     coatDark: new THREE.MeshStandardMaterial({ color: 0x28404f, roughness: 0.85 }),
     trouser: new THREE.MeshStandardMaterial({ color: 0x2c3340, roughness: 0.9 }),
-    skin: new THREE.MeshStandardMaterial({ color: 0xe7bd99, roughness: 0.72 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xefcba7, roughness: 0.7 }),
     hair: new THREE.MeshStandardMaterial({ color: 0x2f2420, roughness: 0.82 }),
     scarf: new THREE.MeshStandardMaterial({ color: 0xe4d3b2, roughness: 0.92 }),
     shoe: new THREE.MeshStandardMaterial({ color: 0x3a2d24, roughness: 0.7 }),

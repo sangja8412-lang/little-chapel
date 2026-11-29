@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129171229';
-import { repeat } from './textures.js?v=261129171229';
+import THREE from './three-loader.js?v=261129171339';
+import { repeat } from './textures.js?v=261129171339';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -578,8 +578,8 @@ export function buildCourtyard(scene, M, T) {
   scene.environment = T.env;
   scene.environmentIntensity = 0.35;
 
-  scene.add(new THREE.HemisphereLight(0x9fb4d8, 0x33322a, 0.9));
-  const moonLight = new THREE.DirectionalLight(0xc4d1f2, 1.9);
+  scene.add(new THREE.HemisphereLight(0x93aede, 0x3c3527, 1.25));
+  const moonLight = new THREE.DirectionalLight(0xc8d5f5, 2.3);
   moonLight.position.set(-16, 22, -14);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(2048, 2048);
@@ -592,6 +592,12 @@ export function buildCourtyard(scene, M, T) {
   moonLight.shadow.bias = -0.0006;
   moonLight.shadow.normalBias = 0.03;
   scene.add(moonLight);
+  const pathLight = new THREE.PointLight(0xffd9ae, 7, 18, 2);
+  pathLight.position.set(0, 4.2, 3.0);
+  scene.add(pathLight);
+  const fillMoon = new THREE.DirectionalLight(0x8ea6d8, 0.5);
+  fillMoon.position.set(6, 9, 16);
+  scene.add(fillMoon);
   const doorLight = new THREE.PointLight(0xffc27a, 22, 14, 2);
   doorLight.position.set(0, 4.6, frontZ + 1.8);
   scene.add(doorLight);
