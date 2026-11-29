@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130002756';
-import { repeat } from './textures.js?v=261130002756';
+import THREE from './three-loader.js?v=261130003413';
+import { repeat } from './textures.js?v=261130003413';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -922,7 +922,7 @@ export function buildCrucifix(T, {
   const corpusW = corpusHeight * aspect;
   const corpusGeo = new THREE.PlaneGeometry(corpusW, corpusHeight, 150, 200);
   const corpusMat = new THREE.MeshStandardMaterial({
-    color: 0xe8e0d2, roughness: 0.64, metalness: 0.02, alphaTest: 0.45, envMapIntensity: 0.25, side: THREE.FrontSide,
+    color: 0xd8cec0, roughness: 0.7, metalness: 0.02, alphaTest: 0.45, envMapIntensity: 0.25, side: THREE.FrontSide,
   });
   const corpus = mesh(corpusGeo, corpusMat);
   corpus.position.set(0, corpusTop - corpusHeight / 2, 0.105);

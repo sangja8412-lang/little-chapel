@@ -5,6 +5,6 @@ try {
   THREE = await import(CDN);
 } catch (error) {
   console.warn('[chapel] CDN unavailable, using the local three.js build.', error);
-  THREE = await import('./vendor/three.module.js?v=261130002756');
+  THREE = await import('./vendor/three.module.js?v=261130003413');
 }
 export default THREE;
