@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130053345';
-import { repeat } from './textures.js?v=261130053345';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130053345';
+import THREE from './three-loader.js?v=261130053703';
+import { repeat } from './textures.js?v=261130053703';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130053703';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1215,14 +1215,14 @@ export function buildGarden(scene, M, T) {
     const y = 0.4 + Math.sin(a) * r;
     if (Math.abs(x) < 1.6 && Math.sin(a) < 0.15) continue;
     const geo = new THREE.DodecahedronGeometry(0.9 + rand() * 0.5, 0);
-    const mesh = b.add(geo, rockMat, { x: x, y: Math.max(0.4, y * 0.72), z: grottoZ - 0.75 + (rand() - 0.5) * 0.5, ry: rand() * TAU, cast: true, receive: true });
+    const mesh = b.add(geo, rockMat, { x: x, y: Math.max(0.4, y * 0.72), z: grottoZ - 1.35 + (rand() - 0.5) * 0.4, ry: rand() * TAU, cast: true, receive: true });
     mesh.scale.set(1.3 + rand() * 0.6, 1.0 + rand() * 0.5, 1.05 + rand() * 0.35);
   }
   // boulder cluster on top
   for (let i = 0; i < 12; i += 1) {
     const geo = new THREE.DodecahedronGeometry(1.0 + rand() * 0.8, 0);
     b.add(geo, rockMat, {
-      x: (rand() - 0.5) * 7.2, y: 3.0 + rand() * 1.6, z: grottoZ - 1.3 + (rand() - 0.5) * 1.8, ry: rand() * TAU,
+      x: (rand() - 0.5) * 7.2, y: 3.2 + rand() * 1.6, z: grottoZ - 2.0 + (rand() - 0.5) * 1.4, ry: rand() * TAU,
     }).scale.set(1.4, 0.9, 1.2);
   }
   // cave darkness

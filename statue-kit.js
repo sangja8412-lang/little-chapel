@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130053345';
-import { repeat } from './textures.js?v=261130053345';
+import THREE from './three-loader.js?v=261130053703';
+import { repeat } from './textures.js?v=261130053703';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -955,17 +955,13 @@ export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
       return null;
     });
 
-  // a soft key light from above the entrance so the marble folds and the
-  // child read as volume instead of a flat white silhouette
-  const marbleKey = new THREE.SpotLight(0xfff4e2, 13, 11, 0.44, 0.9, 1.5);
-  marbleKey.position.set(0.55, 3.85, 1.9);
-  marbleKey.target.position.set(0, 1.28, -0.05);
-  marbleKey.castShadow = true;
-  marbleKey.shadow.mapSize.set(1024, 1024);
-  marbleKey.shadow.camera.near = 0.8;
-  marbleKey.shadow.camera.far = 8;
-  marbleKey.shadow.bias = -0.0012;
-  marbleKey.shadow.radius = 3;
+  // a soft frontal key from just above the entrance so the veil, the face
+  // and the child read as carved volume instead of a flat white silhouette.
+  // It does not cast shadows: the moonlight already grounds her, and a shadow
+  // caster this close would drop the face into its own veil shade.
+  const marbleKey = new THREE.SpotLight(0xfff4e2, 20, 11, 0.52, 0.95, 1.5);
+  marbleKey.position.set(0.7, 2.75, 2.75);
+  marbleKey.target.position.set(0, 1.45, -0.05);
   group.add(marbleKey);
   group.add(marbleKey.target);
   // a cooler rim from the upper left so the veil edge and the shoulder separate
