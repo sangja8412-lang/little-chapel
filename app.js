@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261129202218';
-import { ChapelAudio } from './audio.js?v=261129202218';
+import { ChapelWorld } from './world.js?v=261129202521';
+import { ChapelAudio } from './audio.js?v=261129202521';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -42,6 +42,7 @@ const S = {
   z: 12.6,
   facing: 0,
   camYaw: 0,
+  camTilt: 0,
   path: [],
   walking: false,
   moving: false,
@@ -600,6 +601,7 @@ function enterRoom(index, point, done) {
     S.z = spawn.z;
     S.facing = spawn.facing;
     S.camYaw = spawn.facing;
+    S.camTilt = 0;
     S.path = [];
     S.pending = null;
     S.reach = 0;
@@ -770,14 +772,17 @@ function setupCanvas() {
   let gesture = null;
   canvas.addEventListener('pointerdown', (event) => {
     canvas.setPointerCapture(event.pointerId);
-    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: S.camYaw, dragged: false };
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: S.camYaw, tilt: S.camTilt, dragged: false };
   });
   canvas.addEventListener('pointermove', (event) => {
     if (!gesture || gesture.id !== event.pointerId) return;
     const dx = event.clientX - gesture.x;
-    if (Math.abs(dx) > 7) gesture.dragged = true;
+    const dy = event.clientY - gesture.y;
+    if (Math.abs(dx) > 7 || Math.abs(dy) > 7) gesture.dragged = true;
     if (gesture.dragged) {
       S.camYaw = gesture.yaw - dx * 0.0065;
+      // drag down to raise the eyes toward the pediment window, up to look down
+      S.camTilt = clamp(gesture.tilt + dy * 0.0038, -0.18, 0.8);
       S.lastDrag = performance.now();
     }
   });
@@ -1039,6 +1044,7 @@ function boot() {
       pray: clamp(S.pray, 0, 1),
       reach: clamp(S.reach, 0, 1),
       camYaw: S.camYaw,
+      camTilt: S.camTilt,
       prayCam: S.camPray,
     });
     requestAnimationFrame(frame);
@@ -1046,7 +1052,7 @@ function boot() {
 
   setTimeout(() => {
     $('#loading').classList.add('off');
-    setTimeout(() => toast('바닥을 탭하면 걸어가고, 좌우로 끌면 둘러볼 수 있어요.', 4200), 900);
+    setTimeout(() => toast('바닥을 탭하면 걸어가고, 좌우로 끌면 둘러보고 위아래로 끌면 올려다볼 수 있어요.', 4200), 900);
   }, 650);
 
   window.__chapel = {

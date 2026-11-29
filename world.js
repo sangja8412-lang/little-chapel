@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129202218';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129202218';
-import { createTextures } from './textures.js?v=261129202218';
+import THREE from './three-loader.js?v=261129202521';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129202521';
+import { createTextures } from './textures.js?v=261129202521';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -370,14 +370,19 @@ export class ChapelWorld {
   updateCamera(dt, state) {
     const yaw = state.camYaw;
     const pray = state.prayCam || 0;
+    const tilt = state.camTilt || 0;
     const dist = THREE.MathUtils.lerp(4.9, 2.9, pray);
     const pitch = THREE.MathUtils.lerp(0.3, 0.1, pray);
-    const lookY = THREE.MathUtils.lerp(1.12, 1.18, pray);
-    const target = new THREE.Vector3(state.x, (this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0) + lookY, state.z);
+    const eyeY = THREE.MathUtils.lerp(1.12, 1.18, pray);
+    const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
+    // Tilting raises the gaze without lifting the camera, so the ceiling and the
+    // pediment window come into view while walking through the nave.
+    const lookY = eyeY + tilt * 2.4;
+    const target = new THREE.Vector3(state.x, floorY + lookY, state.z);
     const camYaw = state.camYaw + pray * 2.15;
     const desired = new THREE.Vector3(
       target.x + Math.sin(camYaw) * dist * Math.cos(pitch),
-      target.y + Math.sin(pitch) * dist + 0.15,
+      floorY + eyeY + Math.sin(pitch) * dist + 0.15,
       target.z + Math.cos(camYaw) * dist * Math.cos(pitch),
     );
     if ((state.sit || 0) > 0.4 && pray > 0.01) {
