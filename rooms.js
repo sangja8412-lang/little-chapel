@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129234116';
-import { repeat } from './textures.js?v=261129234116';
-import { buildNicheStatue, buildGardenStatue, buildCorpus, statueMaterials } from './statue-kit.js?v=261129234116';
+import THREE from './three-loader.js?v=261129235329';
+import { repeat } from './textures.js?v=261129235329';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261129235329';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -785,15 +785,23 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     b.group.add(beam);
   }
 
-  /* --- bronze crucifix hung on the reredos --- */
-  const bronze = new THREE.MeshStandardMaterial({ color: 0x3c332a, metalness: 0.72, roughness: 0.38, envMapIntensity: 1.1 });
-  b.box(0.16, 2.75, 0.14, bronze, 0, 5.05, rerZ + 0.13);
-  b.box(1.55, 0.16, 0.14, bronze, 0, 5.75, rerZ + 0.13);
-  const corpus = buildCorpus(statueMaterials(T), { height: 1.02 });
-  corpus.position.set(0, 5.245, rerZ + 0.3);
-  b.group.add(corpus);
-  // the plaque above the cross
-  b.box(0.62, 0.16, 0.05, M.brass(0xd9b877), 0, 5.98, rerZ + 0.16);
+  /* --- dark hardwood crucifix with a carved corpus on the reredos --- */
+  const crucifix = buildCrucifix(T, { z: rerZ + 0.055 });
+  b.group.add(crucifix.group);
+  // warm sanctuary spot raking across the corpus so the relief reads as sculpture
+  const corpusLight = new THREE.SpotLight(0xfff1d8, 58, 12, 0.44, 0.85, 1.7);
+  corpusLight.position.set(-1.35, 7.55, -10.85);
+  corpusLight.target.position.set(0, 5.3, -13.32);
+  corpusLight.castShadow = true;
+  corpusLight.shadow.mapSize.set(1024, 1024);
+  corpusLight.shadow.camera.near = 0.6;
+  corpusLight.shadow.camera.far = 12;
+  corpusLight.shadow.bias = -0.0012;
+  corpusLight.shadow.radius = 2.5;
+  scene.add(corpusLight);
+  scene.add(corpusLight.target);
+  b.anim.push((t) => { corpusLight.intensity = 57 + Math.sin(t * 1.7) * 0.7; });
+  crucifix.ready.then(() => { window.__CHAPEL_CORPUS_READY__ = true; });
 
   /* --- triangular stained glass in the pediment above the reredos --- */
   const winBase = 7.0;

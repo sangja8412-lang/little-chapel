@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129234116';
-import { repeat } from './textures.js?v=261129234116';
+import THREE from './three-loader.js?v=261129235329';
+import { repeat } from './textures.js?v=261129235329';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -793,6 +793,174 @@ export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
 
   b.group.add(group);
   return group;
+}
+
+/* ------------------------- sanctuary crucifix -------------------------- */
+
+/** Rounded-section timber used for the cross: a rounded rectangle extruded. */
+function timberGeometry(w, d, len, r = 0.022) {
+  const hw = w / 2;
+  const hd = d / 2;
+  const rr = Math.min(r, hw * 0.8, hd * 0.8);
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + rr, -hd);
+  shape.lineTo(hw - rr, -hd);
+  shape.quadraticCurveTo(hw, -hd, hw, -hd + rr);
+  shape.lineTo(hw, hd - rr);
+  shape.quadraticCurveTo(hw, hd, hw - rr, hd);
+  shape.lineTo(-hw + rr, hd);
+  shape.quadraticCurveTo(-hw, hd, -hw, hd - rr);
+  shape.lineTo(-hw, -hd + rr);
+  shape.quadraticCurveTo(-hw, -hd, -hw + rr, -hd);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: len, bevelEnabled: true, bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 2, curveSegments: 3,
+  });
+  geo.translate(0, 0, -len / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Push every vertex of a plane forward along +z by the relief map, so the
+ * painted corpus becomes a piece of sculpture with a real silhouette and
+ * real shading instead of a flat decal.
+ */
+function displaceRelief(geo, image, { base = 0.012, depth = 0.15, samples = 512 } = {}) {
+  const S = samples;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0, S, S);
+  const data = ctx.getImageData(0, 0, S, S).data;
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const heights = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i += 1) {
+    const u = clamp(uv.getX(i), 0, 1);
+    const v = clamp(uv.getY(i), 0, 1);
+    const x = Math.min(S - 1, Math.round(u * (S - 1)));
+    const y = Math.min(S - 1, Math.round((1 - v) * (S - 1)));
+    heights[i] = data[(y * S + x) * 4] / 255;
+  }
+  // one blur pass over the grid so facets do not show at grazing angles
+  const pass = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i += 1) {
+    let sum = 0;
+    let n = 0;
+    const x = i % (geo.parameters.widthSegments + 1);
+    const y = (i / (geo.parameters.widthSegments + 1)) | 0;
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const xx = x + dx;
+        const yy = y + dy;
+        if (xx < 0 || yy < 0 || xx > geo.parameters.widthSegments || yy > geo.parameters.heightSegments) continue;
+        sum += heights[yy * (geo.parameters.widthSegments + 1) + xx];
+        n += 1;
+      }
+    }
+    pass[i] = sum / n;
+  }
+  for (let i = 0; i < pos.count; i += 1) pos.setZ(i, base + pass[i] * depth);
+  geo.attributes.position.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+}
+
+/**
+ * The crucifix over the altar: a dark hardwood cross with the carved corpus
+ * mounted on it. The corpus is a museum-grade carved statue image that is cut
+ * out with its alpha and displaced into a relief from a matching height map,
+ * so it keeps real volume under the sanctuary spot light.
+ *
+ * Returns { group, ready } — ready resolves once the photographic corpus is
+ * in place; if the assets cannot load the procedural bronze corpus stays.
+ */
+export function buildCrucifix(T, {
+  z = 0,
+  baseY = 2.72,
+  armY = 6.3,
+  armLength = 2.06,
+  corpusHeight = 2.05,
+  corpusUrl = './assets/corpus-jesus.png',
+  heightUrl = './assets/corpus-jesus-height.png',
+} = {}) {
+  const group = new THREE.Group();
+  group.position.z = z;
+
+  const topY = armY + 0.31;
+  const ebony = new THREE.MeshStandardMaterial({
+    map: repeat(T.woodDark, 1.6, 5.5), color: 0x241a14, roughness: 0.4, metalness: 0.04, envMapIntensity: 0.55,
+  });
+  const ebonyGrain = new THREE.MeshStandardMaterial({
+    map: repeat(T.woodDark, 4, 1.2), color: 0x2a1f18, roughness: 0.36, metalness: 0.04, envMapIntensity: 0.6,
+  });
+
+  const upright = mesh(timberGeometry(0.2, 0.17, topY - baseY), ebony);
+  upright.rotation.x = Math.PI / 2;
+  upright.position.y = (topY + baseY) / 2;
+  group.add(upright);
+
+  const beam = mesh(timberGeometry(0.19, 0.16, armLength), ebonyGrain);
+  beam.rotation.y = Math.PI / 2;
+  beam.position.set(0, armY, 0.005);
+  group.add(beam);
+
+  // small ledger block the feet rest on, as on the reference cross
+  const footRest = mesh(timberGeometry(0.34, 0.11, 0.16), ebonyGrain);
+  footRest.position.set(0, armY - corpusHeight * 0.895, 0.09);
+  group.add(footRest);
+
+  // ---- the corpus ---------------------------------------------------------
+  const aspect = 900 / 1001; // saved texture proportions
+  const corpusW = corpusHeight * aspect;
+  const corpusGeo = new THREE.PlaneGeometry(corpusW, corpusHeight, 150, 200);
+  const corpusMat = new THREE.MeshStandardMaterial({
+    color: 0xfff7ec, roughness: 0.56, metalness: 0.03, alphaTest: 0.45, envMapIntensity: 0.32, side: THREE.FrontSide,
+  });
+  const corpus = mesh(corpusGeo, corpusMat);
+  corpus.position.set(0, topY - 0.055 - corpusHeight / 2, 0.175);
+  corpus.castShadow = true;
+  corpus.receiveShadow = true;
+  group.add(corpus);
+
+  // keep the old bronze figure underneath until the photo corpus is ready
+  const fallback = buildCorpus(statueMaterials(T), { height: corpusHeight * 0.9 });
+  fallback.position.copy(corpus.position).setZ(corpus.position.z - 0.02);
+  group.add(fallback);
+
+  let settled = false;
+  const ready = new Promise((resolve) => {
+    const loader = new THREE.TextureLoader();
+    let pending = 2;
+    const done = () => {
+      pending -= 1;
+      if (pending === 0) resolve(true);
+    };
+    loader.load(corpusUrl, (map) => {
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 8;
+      map.generateMipmaps = true;
+      map.minFilter = THREE.LinearMipmapLinearFilter;
+      corpusMat.map = map;
+      corpusMat.needsUpdate = true;
+      if (settled === false) {
+        group.remove(fallback);
+        settled = true;
+      }
+      done();
+    }, undefined, () => { done(); });
+    loader.load(heightUrl, (map) => {
+      map.colorSpace = THREE.NoColorSpace;
+      displaceRelief(corpusGeo, map.image, { depth: 0.15 });
+      corpusMat.bumpMap = map;
+      corpusMat.bumpScale = 2.4;
+      corpusMat.needsUpdate = true;
+      done();
+    }, undefined, () => { done(); });
+  });
+
+  return { group, ready, corpus };
 }
 
 /* ------------------------------- corpus -------------------------------- */
