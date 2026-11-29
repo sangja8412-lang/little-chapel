@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129230647';
-import { repeat } from './textures.js?v=261129230647';
-import { buildNicheStatue, buildGardenStatue, buildCorpus, statueMaterials } from './statue-kit.js?v=261129230647';
+import THREE from './three-loader.js?v=261129230800';
+import { repeat } from './textures.js?v=261129230800';
+import { buildNicheStatue, buildGardenStatue, buildCorpus, statueMaterials } from './statue-kit.js?v=261129230800';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -878,8 +878,8 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   }
 
   /* --- carved statues in arched niches on either side of the sanctuary --- */
-  buildNicheStatue(b, 'madonna', { x: -5.85, z: rerZ + 0.95, facing: 0.42, scale: 1.62 });
-  buildNicheStatue(b, 'joseph', { x: 5.85, z: rerZ + 0.95, facing: -0.42, scale: 1.62 });
+  buildNicheStatue(b, 'madonna', { x: -5.85, z: rerZ + 0.95, facing: 0.42, scale: 1.8 });
+  buildNicheStatue(b, 'joseph', { x: 5.85, z: rerZ + 0.95, facing: -0.42, scale: 1.8 });
   b.circle(-5.85, rerZ + 0.85, 0.62);
   b.circle(5.85, rerZ + 0.85, 0.62);
 

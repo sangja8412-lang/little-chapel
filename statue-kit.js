@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129230647';
-import { repeat } from './textures.js?v=261129230647';
+import THREE from './three-loader.js?v=261129230800';
+import { repeat } from './textures.js?v=261129230800';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -661,7 +661,7 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.rotation.y = facing;
 
   // recessed back panel + moulded arch surround
-  const backMat = new THREE.MeshStandardMaterial({ color: 0xe7d4b4, roughness: 0.95, metalness: 0 });
+  const backMat = new THREE.MeshStandardMaterial({ color: 0xd9c3a2, roughness: 0.96, metalness: 0 });
   const nicheW = 1.34;
   const nicheH = 2.2;
   const archR = nicheW / 2;
@@ -706,14 +706,14 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.add(key);
 
   // the statue on its turned stone plinth
-  const base = plinth(mats, { r: 0.4, h: 0.26 });
+  const base = plinth(mats, { r: 0.42, h: 0.2 });
   base.position.y = 0.16;
   group.add(base);
 
   const figure = kind === 'joseph'
     ? standingJoseph(mats, { scale: scale / 1.02 })
     : standingMadonna(mats, { withChild: kind !== 'madonna-open', scale: scale / 1.02 });
-  figure.position.y = 0.16 + 0.26;
+  figure.position.y = 0.16 + 0.2;
   figure.rotation.y = 0.18;
   group.add(figure);
 
@@ -729,9 +729,9 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.add(shadow);
 
   // warm downlight in the niche
-  const spot = new THREE.SpotLight(0xffe0b0, 34, 10, 0.5, 0.8, 1.6);
-  spot.position.set(0, 3.9, 1.35);
-  spot.target.position.set(0, 1.0, -0.1);
+  const spot = new THREE.SpotLight(0xffdcae, 16, 11, 0.46, 0.72, 1.5);
+  spot.position.set(0.5, 4.0, 1.3);
+  spot.target.position.set(0, 1.15, -0.05);
   group.add(spot.target);
   group.add(spot);
   const fill = new THREE.PointLight(0xffd3a0, 2.6, 4.4, 2);
