@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129182214';
-import { repeat } from './textures.js?v=261129182214';
+import THREE from './three-loader.js?v=261129182409';
+import { repeat } from './textures.js?v=261129182409';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -489,8 +489,8 @@ function maryStatue(b, x, z) {
   const haloMat = new THREE.MeshStandardMaterial({
     color: 0xe9c987, metalness: 0.55, roughness: 0.32, emissive: 0x8a6320, emissiveIntensity: 1.1,
   });
-  const halo = put(new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.016, 10, 44), haloMat), 0, y0 + 1.73, -0.02);
-  halo.rotation.x = -0.16;
+  const halo = put(new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.017, 10, 44), haloMat), 0, y0 + 1.75, -0.135);
+  halo.rotation.x = -0.1;
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: b.T.halo, color: 0xffe6b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5,
   }));
