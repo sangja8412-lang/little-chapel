@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129202521';
-import { repeat } from './textures.js?v=261129202521';
+import THREE from './three-loader.js?v=261129202755';
+import { repeat } from './textures.js?v=261129202755';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1002,7 +1002,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   const winBase = 7.0;
   const winPeak = 11.3;
   const winHalf = 6.85;
-  const pediment = new THREE.Mesh(gableWindowGeometry(winHalf, winPeak - winBase), M.glass(T.glassGable, 1.45));
+  const pediment = new THREE.Mesh(gableWindowGeometry(winHalf, winPeak - winBase), M.glass(repeat(T.glassGable, 3, 1), 1.05));
   pediment.position.set(0, winBase, rerZ - 0.5);
   pediment.castShadow = false;
   pediment.receiveShadow = false;
@@ -1018,7 +1018,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   }
   b.box(winHalf * 2 + 0.3, 0.28, 0.34, M.plaster(1, 1, 0xfbf7ee), 0, winBase + 0.04, rerZ - 0.42, { cast: false });
   const pedGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: T.halo, color: 0xbfe6ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.3,
+    map: T.halo, color: 0xbfe6ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.2,
   }));
   pedGlow.position.set(0, 9.0, rerZ - 0.95);
   pedGlow.scale.set(11, 8, 1);
@@ -1034,6 +1034,21 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   for (const [bx, tilt] of [[-1.7, -0.1], [0, 0], [1.7, 0.1]]) {
     const beam = b.add(new THREE.PlaneGeometry(2.4, 10), beamMat2, { x: bx, y: 3.4, z: -9.4, rx: 1.15, ry: tilt, cast: false, receive: false });
     beam.renderOrder = 2;
+  }
+
+  /* --- pediment end walls so the gable closes above the front and back walls --- */
+  for (const endZ of [Z0 - 0.2, Z1 + 0.1]) {
+    const endShape = new THREE.Shape();
+    endShape.moveTo(-(W + 0.9), 5.6);
+    endShape.lineTo(W + 0.9, 5.6);
+    endShape.lineTo(W + 0.9, wallH - 0.3);
+    endShape.lineTo(0, wallH + 3.2);
+    endShape.lineTo(-(W + 0.9), wallH - 0.3);
+    endShape.closePath();
+    const endPanel = new THREE.Mesh(new THREE.ShapeGeometry(endShape, 4), M.plaster(3, 4, 0xf2ece0));
+    endPanel.position.set(0, 0, endZ);
+    endPanel.receiveShadow = true;
+    b.group.add(endPanel);
   }
 
   /* --- wood lattice screens in the sanctuary side walls --- */

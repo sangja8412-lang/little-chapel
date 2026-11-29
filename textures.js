@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261129202521';
+import THREE from './three-loader.js?v=261129202755';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
@@ -831,11 +831,11 @@ function gableGlass() {
   const c = canvas(S, S);
   const ctx = c.getContext('2d');
   const rand = mulberry32(203);
-  const palette = ['#2b8fb8', '#39b6c4', '#7fd8d2', '#bfe9e4', '#e6c96e', '#c9a63e', '#3d6fbf', '#8fd3ea', '#f2e6bb', '#2f7f8f', '#59c3ba'];
+  const palette = ['#1f7fa8', '#2aa6b8', '#5fc7c9', '#9fdedb', '#e0c05c', '#c19a34', '#3a62ad', '#6fc0e0', '#ecdfb0', '#256f80', '#3fb0a8'];
   const field = ctx.createLinearGradient(0, 0, 0, S);
-  field.addColorStop(0, '#8fd8e6');
-  field.addColorStop(0.55, '#5fc3cf');
-  field.addColorStop(1, '#2f7f9a');
+  field.addColorStop(0, '#6fc8dc');
+  field.addColorStop(0.55, '#46aabf');
+  field.addColorStop(1, '#256d88');
   ctx.fillStyle = field;
   ctx.fillRect(0, 0, S, S);
   // diamond panes
