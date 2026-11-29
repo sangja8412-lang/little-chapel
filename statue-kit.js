@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129232954';
-import { repeat } from './textures.js?v=261129232954';
+import THREE from './three-loader.js?v=261129233147';
+import { repeat } from './textures.js?v=261129233147';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -125,6 +125,7 @@ function statueMaterials(T) {
     eyeWhite: new THREE.MeshStandardMaterial({ color: 0xf2ebdf, roughness: 0.4 }),
     gold: new THREE.MeshStandardMaterial({ color: 0xd6ad5f, metalness: 0.92, roughness: 0.3, emissive: 0x3a2606, emissiveIntensity: 0.4, envMapIntensity: 1.3 }),
     bronze: new THREE.MeshStandardMaterial({ color: 0x6a5334, metalness: 0.78, roughness: 0.36, envMapIntensity: 1.2 }),
+    carve: new THREE.MeshStandardMaterial({ color: 0xc4bba6, roughness: 0.52, metalness: 0.0, envMapIntensity: 0.5 }),
     stone: carved(T.marble, 0xe7e0d2, 0.6),
     wood: new THREE.MeshStandardMaterial({ color: 0x8a6039, roughness: 0.62 }),
   };
@@ -221,7 +222,8 @@ function limb(a, b, r0, r1, mat, radial = 14) {
 function headGroup(mats, { painted = true, tilt = 0.14, beard = false } = {}) {
   const g = new THREE.Group();
   const skin = painted ? mats.skin : mats.whiteRobe;
-  const shade = painted ? mats.skinShade : mats.whiteShade;
+  const shade = painted ? mats.skinShade : mats.carve;
+  const feature = painted ? mats.skinShade : mats.carve;
 
   const neck = mesh(new THREE.CylinderGeometry(0.031, 0.038, 0.075, 16), skin);
   neck.position.set(0, -0.072, 0.004);
@@ -259,19 +261,19 @@ function headGroup(mats, { painted = true, tilt = 0.14, beard = false } = {}) {
 
   // eyes
   for (const side of [-1, 1]) {
-    const socket = mesh(new THREE.SphereGeometry(0.0135, 14, 12), shade);
+    const socket = mesh(new THREE.SphereGeometry(0.0135, 14, 12), feature);
     socket.position.set(side * 0.024, 0.004, 0.049);
     socket.scale.set(1.15, 0.72, 0.5);
     g.add(socket);
-    const eye = mesh(new THREE.SphereGeometry(0.0088, 14, 12), painted ? mats.eye : mats.whiteShade);
+    const eye = mesh(new THREE.SphereGeometry(0.0088, 14, 12), painted ? mats.eye : mats.carve);
     eye.position.set(side * 0.024, 0.004, 0.054);
     eye.scale.set(1.15, 0.42, 0.4);
     g.add(eye);
-    const lid = mesh(new THREE.TorusGeometry(0.0125, 0.0028, 6, 16, Math.PI * 0.92), shade);
+    const lid = mesh(new THREE.TorusGeometry(0.0125, 0.0028, 6, 16, Math.PI * 0.92), feature);
     lid.position.set(side * 0.024, 0.007, 0.054);
     lid.rotation.set(0.1, 0, Math.PI + 0.08);
     g.add(lid);
-    const eyebrow = mesh(new THREE.TorusGeometry(0.0155, 0.0026, 6, 16, Math.PI * 0.62), shade);
+    const eyebrow = mesh(new THREE.TorusGeometry(0.0155, 0.0026, 6, 16, Math.PI * 0.62), feature);
     eyebrow.position.set(side * 0.025, 0.028, 0.048);
     eyebrow.rotation.set(0.2, 0, Math.PI + 0.28);
     g.add(eyebrow);
@@ -282,11 +284,11 @@ function headGroup(mats, { painted = true, tilt = 0.14, beard = false } = {}) {
   }
 
   // lips
-  const lips = mesh(new THREE.TorusGeometry(0.0115, 0.0036, 8, 18, Math.PI * 0.9), shade);
+  const lips = mesh(new THREE.TorusGeometry(0.0115, 0.0036, 8, 18, Math.PI * 0.9), feature);
   lips.position.set(0, -0.03, 0.056);
   lips.rotation.set(0.28, 0, Math.PI + 0.1);
   g.add(lips);
-  const lowerLip = mesh(new THREE.SphereGeometry(0.0075, 12, 10), shade);
+  const lowerLip = mesh(new THREE.SphereGeometry(0.0075, 12, 10), feature);
   lowerLip.position.set(0, -0.036, 0.056);
   lowerLip.scale.set(1.5, 0.5, 0.7);
   g.add(lowerLip);
