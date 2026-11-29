@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129181223';
-import { repeat } from './textures.js?v=261129181223';
+import THREE from './three-loader.js?v=261129181934';
+import { repeat } from './textures.js?v=261129181934';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -384,15 +384,16 @@ function drapeLathe(points, segments, { phiStart = 0, phiLength = TAU, foldAmp =
 function maryStatue(b, x, z) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
+  g.scale.setScalar(0.86);
   b.group.add(g);
 
   const robe = b.M.marbleWhite(1, 1);
   const skin = new THREE.MeshStandardMaterial({ color: 0xf2e9da, roughness: 0.44, metalness: 0.0 });
   const mantle = new THREE.MeshStandardMaterial({
-    map: b.T.marbleWhite, color: 0xbed3e8, roughness: 0.34, metalness: 0.03, side: THREE.DoubleSide,
+    map: b.T.marbleWhite, color: 0xa6c3e0, roughness: 0.36, metalness: 0.03, side: THREE.DoubleSide,
   });
   const veilMat = new THREE.MeshStandardMaterial({
-    map: b.T.marbleWhite, color: 0xdbe7f3, roughness: 0.32, metalness: 0.02, side: THREE.DoubleSide,
+    map: b.T.marbleWhite, color: 0xcfe0f0, roughness: 0.34, metalness: 0.02, side: THREE.DoubleSide,
   });
 
   const put = (mesh, px, py, pz) => {
@@ -431,9 +432,9 @@ function maryStatue(b, x, z) {
 
   /* --- veil: over the crown, around the face, falling behind the shoulders --- */
   const veilMesh = new THREE.Mesh(drapeLathe([
-    [0.02, 1.68], [0.075, 1.655], [0.128, 1.6], [0.152, 1.52],
+    [0.02, 1.655], [0.075, 1.635], [0.128, 1.585], [0.152, 1.51],
     [0.15, 1.44], [0.16, 1.38], [0.19, 1.31], [0.245, 1.23], [0.30, 1.14],
-  ], 40, { phiStart: 1.06, phiLength: TAU - 2.12, foldAmp: 0.035, foldFreq: 7, seed: 2.9 }), veilMat);
+  ], 40, { phiStart: 1.2, phiLength: TAU - 2.4, foldAmp: 0.035, foldFreq: 7, seed: 2.9 }), veilMat);
   put(veilMesh, 0, y0, 0);
 
   /* --- head and gentle face --- */
@@ -472,11 +473,11 @@ function maryStatue(b, x, z) {
 
   /* --- hands gathered at the chest --- */
   for (const side of [-1, 1]) {
-    const sleeve = put(new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.26, 6, 12), mantle), side * 0.145, y0 + 1.18, 0.12);
-    sleeve.rotation.set(-0.5, 0, side * 0.62);
-    const hand = put(new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), skin), side * 0.03, y0 + 1.13, 0.225);
+    const sleeve = put(new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.26, 6, 12), mantle), side * 0.155, y0 + 1.19, 0.19);
+    sleeve.rotation.set(-0.55, 0, side * 0.6);
+    const hand = put(new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), skin), side * 0.032, y0 + 1.13, 0.3);
     hand.scale.set(0.55, 1.55, 0.8);
-    hand.rotation.set(0.18, 0, side * 0.1);
+    hand.rotation.set(0.2, 0, side * 0.1);
   }
 
   /* --- halo ring and a quiet glow --- */
@@ -846,7 +847,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   b.add(
     new THREE.CylinderGeometry(5, 5, 6.6, 44, 1, true, Math.PI - 0.76, 1.52),
     new THREE.MeshStandardMaterial({
-      map: repeat(T.plaster, 3, 3), color: 0x35476d, roughness: 0.82, metalness: 0.05, side: THREE.DoubleSide,
+      map: repeat(T.plaster, 3, 3), color: 0x425b88, roughness: 0.8, metalness: 0.05, emissive: 0x0a1226, emissiveIntensity: 0.55, side: THREE.DoubleSide,
     }),
     { x: 0, y: 3.3, z: -10, cast: false, receive: true },
   );
@@ -1322,16 +1323,16 @@ export function buildGarden(scene, M, T) {
   moonLight.shadow.bias = -0.0006;
   moonLight.shadow.normalBias = 0.03;
   scene.add(moonLight);
-  const statueSpot = new THREE.SpotLight(0xfff1d2, 34, 18, 0.46, 0.8, 1.3);
+  const statueSpot = new THREE.SpotLight(0xfff1d2, 15, 18, 0.5, 0.85, 1.4);
   statueSpot.position.set(0, 6.6, -3.6);
-  statueSpot.target.position.set(0, 1.5, -9.7);
+  statueSpot.target.position.set(0, 1.2, -9.7);
   scene.add(statueSpot);
   scene.add(statueSpot.target);
   // soft warm fill so the white robe and pale mantle stay readable at night
-  const statueFill = new THREE.PointLight(0xffe9c8, 3.0, 6.5, 2);
+  const statueFill = new THREE.PointLight(0xffe9c8, 1.4, 6.5, 2);
   statueFill.position.set(0, 1.9, grottoZ + 2.6);
   scene.add(statueFill);
-  b.anim.push((t) => { statueFill.intensity = 2.85 + Math.sin(t * 1.4) * 0.18; });
+  b.anim.push((t) => { statueFill.intensity = 1.3 + Math.sin(t * 1.4) * 0.12; });
   const moon = new THREE.Mesh(new THREE.SphereGeometry(1.9, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff4d8 }));
   moon.position.set(18, 26, -38);
   b.group.add(moon);
