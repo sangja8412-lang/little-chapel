@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261129182409';
-import { ChapelAudio } from './audio.js?v=261129182409';
+import { ChapelWorld } from './world.js?v=261129182938';
+import { ChapelAudio } from './audio.js?v=261129182938';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -978,10 +978,11 @@ function boot() {
   setupJoystick();
   setupCanvas();
   setupKeyboard();
-  // Unlock the audio context on the first real touch so a later enable is instant.
-  const unlockOnce = () => { audio.unlock(); };
-  window.addEventListener('pointerdown', unlockOnce, { capture: true, once: true, passive: true });
-  window.addEventListener('touchstart', unlockOnce, { capture: true, once: true, passive: true });
+  // Create the audio context on the first real touch (silent) so a later enable is instant
+  // and allowed by iOS, without taking over the phone's audio session before the user asks.
+  const primeOnce = () => { audio.prime(); };
+  window.addEventListener('pointerdown', primeOnce, { capture: true, once: true, passive: true });
+  window.addEventListener('touchstart', primeOnce, { capture: true, once: true, passive: true });
 
   $('#spaceBtn').addEventListener('click', openSpaceMenu);
   $('#recordBtn').addEventListener('click', openRecords);

@@ -13,6 +13,17 @@ export class ChapelAudio {
   }
 
   /**
+   * Creates the context inside a real gesture without starting any sound.
+   * iOS then allows a later resume() from the speaker button.
+   */
+  prime() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx || this.ctx) return false;
+    try { this.ctx = new Ctx(); } catch (error) { return false; }
+    return true;
+  }
+
+  /**
    * Must be called synchronously from a real click/touch handler.
    * iOS Safari only lets an AudioContext start inside the gesture itself,
    * so this creates it and resumes it before anything is awaited.
