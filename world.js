@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129204150';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129204150';
-import { createTextures } from './textures.js?v=261129204150';
+import THREE from './three-loader.js?v=261129204511';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129204511';
+import { createTextures } from './textures.js?v=261129204511';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -387,7 +387,7 @@ export class ChapelWorld {
     );
     if ((state.sit || 0) > 0.4 && pray > 0.01) {
       // seated prayer: look from just behind the pew so the pose and the altar beyond both read
-      const aisle = new THREE.Vector3((state.x || 0) * 0.62, target.y + 0.5, state.z + 2.6);
+      const aisle = new THREE.Vector3((state.x || 0) * 0.6, target.y + 0.85, state.z + 2.15);
       desired.lerp(aisle, pray);
       target.y -= pray * 0.12;
     }
