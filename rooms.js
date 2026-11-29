@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129173028';
-import { repeat } from './textures.js?v=261129173028';
+import THREE from './three-loader.js?v=261129173159';
+import { repeat } from './textures.js?v=261129173159';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -360,54 +360,81 @@ function maryStatue(b, x, z, scale = 1) {
   g.scale.setScalar(scale);
   b.group.add(g);
   const marble = b.M.marbleWhite(1, 1);
-  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 1.0, 8), b.M.marble(2, 1, 0xcfc6b6));
-  pedestal.position.y = 0.5;
+  const mantle = new THREE.MeshStandardMaterial({ map: b.T.marbleWhite, color: 0xb6c4d8, roughness: 0.42 });
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.84, 1.05, 8), b.M.marble(2, 1, 0xcfc6b6));
+  pedestal.position.y = 0.52;
   pedestal.castShadow = true;
   pedestal.receiveShadow = true;
   g.add(pedestal);
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.08, 8), b.M.marbleWhite(1, 1));
-  rim.position.y = 1.02;
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.09, 8), b.M.marbleWhite(1, 1));
+  rim.position.y = 1.06;
   g.add(rim);
-  // robe (lathe)
+
+  // robe
   const profile = [
-    [0.0, 0.0], [0.34, 0.0], [0.36, 0.08], [0.32, 0.4], [0.26, 0.85], [0.2, 1.2], [0.16, 1.42], [0.15, 1.55], [0.0, 1.58],
+    [0.0, 0.0], [0.46, 0.0], [0.48, 0.1], [0.43, 0.45], [0.37, 0.85], [0.3, 1.2], [0.26, 1.45], [0.24, 1.6], [0.0, 1.62],
   ].map(([px, py]) => new THREE.Vector2(px, py));
-  const robe = new THREE.Mesh(new THREE.LatheGeometry(profile, 20), marble);
+  const robe = new THREE.Mesh(new THREE.LatheGeometry(profile, 24), marble);
   robe.position.y = 1.06;
   robe.castShadow = true;
   robe.receiveShadow = true;
   g.add(robe);
-  // veil over the head
-  const veil = new THREE.Mesh(new THREE.SphereGeometry(0.185, 16, 12, 0, TAU, 0, Math.PI * 0.66), marble);
-  veil.position.y = 2.78;
-  veil.scale.set(1.05, 1.2, 1.05);
-  veil.castShadow = true;
-  g.add(veil);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 16, 12), marble);
-  head.position.set(0, 2.7, -0.01);
-  head.scale.set(0.92, 1, 0.9);
+
+  // mantle falling from the shoulders
+  const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.35, 18, 1, true), mantle);
+  cloak.position.set(0, 1.82, 0.02);
+  cloak.castShadow = true;
+  g.add(cloak);
+
+  // shoulders / chest
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), marble);
+  chest.scale.set(1, 0.72, 0.9);
+  chest.position.y = 2.62;
+  chest.castShadow = true;
+  g.add(chest);
+
+  // head + veil
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.12, 10), marble);
+  neck.position.y = 2.76;
+  g.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 14), marble);
+  head.position.set(0, 2.92, -0.02);
+  head.scale.set(0.94, 1.04, 0.94);
   head.castShadow = true;
   g.add(head);
-  const mantel = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 14, 1, true), marble);
-  mantel.position.set(0, 2.52, 0.02);
-  g.add(mantel);
+  const veil = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), mantle);
+  veil.position.y = 2.95;
+  veil.scale.set(1.05, 1.14, 1.05);
+  veil.castShadow = true;
+  g.add(veil);
+  const veilBack = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.5, 14, 1, true), mantle);
+  veilBack.position.set(0, 2.72, 0.06);
+  g.add(veilBack);
+
   // praying hands
-  const hands = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), marble);
-  hands.scale.set(0.7, 1.5, 0.7);
-  hands.position.set(0, 2.02, -0.22);
-  hands.rotation.x = 0.32;
+  const hands = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), marble);
+  hands.scale.set(0.62, 1.4, 0.6);
+  hands.position.set(0, 2.28, -0.26);
+  hands.rotation.x = 0.3;
   g.add(hands);
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.34, 4, 8), marble);
-    arm.position.set(side * 0.19, 2.2, -0.1);
-    arm.rotation.set(-0.5, 0, side * -0.42);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.36, 4, 8), marble);
+    arm.position.set(side * 0.22, 2.42, -0.12);
+    arm.rotation.set(-0.45, 0, side * -0.4);
     g.add(arm);
   }
-  // halo
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.014, 8, 32), b.M.gold());
-  halo.position.set(0, 2.84, 0.06);
-  halo.rotation.x = -0.18;
+
+  // golden halo
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.016, 8, 32), b.M.gold());
+  halo.position.set(0, 3.02, 0.04);
+  halo.rotation.x = -0.14;
   g.add(halo);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: b.T.halo, color: 0xffe6b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55,
+  }));
+  glow.position.set(0, 3.0, 0.02);
+  glow.scale.set(1.9, 1.9, 1);
+  g.add(glow);
   return g;
 }
 
@@ -1088,10 +1115,10 @@ export function buildGarden(scene, M, T) {
     b.box(0.16, 0.2, 0.16, M.cloth(0x7a1d18, 0.5), x, 0.1, grottoZ + 1.9);
     b.flame(x, 0.3, grottoZ + 1.9, { scale: 0.9 });
   }
-  const candleLight = new THREE.PointLight(0xffa34c, 5.6, 7, 2);
+  const candleLight = new THREE.PointLight(0xffa34c, 3.4, 6, 2);
   candleLight.position.set(0, 1.1, grottoZ + 2.0);
   scene.add(candleLight);
-  b.anim.push((t) => { candleLight.intensity = 5.2 + Math.sin(t * 2.7) * 0.5 + Math.sin(t * 6.1) * 0.25; });
+  b.anim.push((t) => { candleLight.intensity = 3.1 + Math.sin(t * 2.7) * 0.35 + Math.sin(t * 6.1) * 0.18; });
 
   // rosary stones in front of the statue
   for (let i = 0; i < 10; i += 1) {
@@ -1160,8 +1187,8 @@ export function buildGarden(scene, M, T) {
   scene.fog = new THREE.FogExp2(0x101a22, 0.016);
   scene.environment = T.env;
   scene.environmentIntensity = 0.3;
-  scene.add(new THREE.HemisphereLight(0x93aed0, 0x25301f, 0.5));
-  const moonLight = new THREE.DirectionalLight(0xbed0ee, 1.5);
+  scene.add(new THREE.HemisphereLight(0x9db6d8, 0x2f3a26, 1.0));
+  const moonLight = new THREE.DirectionalLight(0xbed0ee, 2.1);
   moonLight.position.set(10, 20, -12);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(2048, 2048);
@@ -1174,6 +1201,11 @@ export function buildGarden(scene, M, T) {
   moonLight.shadow.bias = -0.0006;
   moonLight.shadow.normalBias = 0.03;
   scene.add(moonLight);
+  const statueSpot = new THREE.SpotLight(0xfff1d2, 26, 16, 0.42, 0.75, 1.4);
+  statueSpot.position.set(0, 7.0, -4.4);
+  statueSpot.target.position.set(0, 1.4, -9.7);
+  scene.add(statueSpot);
+  scene.add(statueSpot.target);
   const moon = new THREE.Mesh(new THREE.SphereGeometry(1.9, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff4d8 }));
   moon.position.set(18, 26, -38);
   b.group.add(moon);
