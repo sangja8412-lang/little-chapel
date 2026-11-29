@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261129180157';
-import { ChapelAudio } from './audio.js?v=261129180157';
+import { ChapelWorld } from './world.js?v=261129180457';
+import { ChapelAudio } from './audio.js?v=261129180457';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -108,6 +108,21 @@ function walkable(x, z) {
     }
   }
   return true;
+}
+
+/** Nearest point the character can actually stand and walk from. */
+function clearSpot(x, z) {
+  if (walkable(x, z)) return { x, z };
+  for (let r = 0.1; r <= 2.6; r += 0.1) {
+    const steps = Math.max(12, Math.round(r * 40));
+    for (let i = 0; i < steps; i += 1) {
+      const a = (i / steps) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const pz = z + Math.sin(a) * r;
+      if (walkable(px, pz)) return { x: px, z: pz };
+    }
+  }
+  return null;
 }
 
 function lineOfSight(ax, az, bx, bz) {
@@ -294,11 +309,19 @@ function nearestStation(radiusOverride) {
 }
 
 function seatApproach(seat) {
-  if (S.room === 1) {
-    return { x: Math.sign(seat.x) * 0.95, z: seat.z };
-  }
   const forward = { x: -Math.sin(seat.facing), z: -Math.cos(seat.facing) };
-  return { x: seat.x + forward.x * 1.15, z: seat.z + forward.z * 1.15 };
+  if (S.room === 1) {
+    const aisle = { x: Math.sign(seat.x || 1) * 0.95, z: seat.z };
+    return clearSpot(aisle.x, aisle.z) || aisle;
+  }
+  // Step out in front of the seat until the spot is clear of the bench box.
+  for (let d = 1.0; d <= 2.6; d += 0.12) {
+    const x = seat.x + forward.x * d;
+    const z = seat.z + forward.z * d;
+    if (walkable(x, z)) return { x, z };
+  }
+  return clearSpot(seat.x + forward.x * 1.15, seat.z + forward.z * 1.15)
+    || { x: seat.x + forward.x * 1.15, z: seat.z + forward.z * 1.15 };
 }
 
 function nearestSeat() {
@@ -331,11 +354,14 @@ function sitAt(seat) {
 function standUp() {
   if (!S.seat && !S.sitOn) return;
   const seat = S.seat;
-  if (seat) {
-    const approach = seatApproach(seat);
-    S.seatFrom = { x: approach.x, z: approach.z };
-    S.seatTo = { x: seat.x, z: seat.z };
+  const spot = seat ? seatApproach(seat) : clearSpot(S.x, S.z);
+  S.path = [];
+  S.pending = null;
+  if (spot) {
+    S.seatTo = { x: S.x, z: S.z };
+    S.seatFrom = { x: spot.x, z: spot.z };
   }
+  if (seat) S.facing = seat.facing;
   S.sitTarget = 0;
   S.sitOn = false;
   S.seat = null;
@@ -809,6 +835,12 @@ function update(dt) {
   let moved = false;
 
   const canMove = !S.praying && !S.sheetOpen && !S.transitioning && S.sit < 0.15;
+
+  // Safety net: never let the character stay wedged inside a bench or pew box.
+  if (S.sitOn === false && S.sit < 0.05 && !S.transitioning && !walkable(S.x, S.z)) {
+    const spot = clearSpot(S.x, S.z);
+    if (spot) { S.x = spot.x; S.z = spot.z; }
+  }
 
   if (canMove && stick.mag > 0.12) {
     S.path = [];

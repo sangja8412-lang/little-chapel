@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129180157';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129180157';
-import { createTextures } from './textures.js?v=261129180157';
+import THREE from './three-loader.js?v=261129180457';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129180457';
+import { createTextures } from './textures.js?v=261129180457';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -80,13 +80,13 @@ function buildCharacter(T) {
     spine.add(yoke);
   }
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.062, 0.12, 14), mats.skin);
-  neck.position.y = 0.556;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.06, 0.108, 14), mats.skin);
+  neck.position.y = 0.552;
   neck.castShadow = true;
   spine.add(neck);
 
   const headPivot = new THREE.Group();
-  headPivot.position.y = 0.63;
+  headPivot.position.y = 0.605;
   spine.add(headPivot);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.132, 18, 14), mats.skin);
