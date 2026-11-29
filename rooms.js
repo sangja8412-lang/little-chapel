@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129173159';
-import { repeat } from './textures.js?v=261129173159';
+import THREE from './three-loader.js?v=261129173322';
+import { repeat } from './textures.js?v=261129173322';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -360,80 +360,76 @@ function maryStatue(b, x, z, scale = 1) {
   g.scale.setScalar(scale);
   b.group.add(g);
   const marble = b.M.marbleWhite(1, 1);
-  const mantle = new THREE.MeshStandardMaterial({ map: b.T.marbleWhite, color: 0xb6c4d8, roughness: 0.42 });
-  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.84, 1.05, 8), b.M.marble(2, 1, 0xcfc6b6));
-  pedestal.position.y = 0.52;
+  const mantle = new THREE.MeshStandardMaterial({ map: b.T.marbleWhite, color: 0xa9bdd6, roughness: 0.4, metalness: 0.02 });
+
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.78, 0.8, 8), b.M.marble(2, 1, 0xcfc6b6));
+  pedestal.position.y = 0.4;
   pedestal.castShadow = true;
   pedestal.receiveShadow = true;
   g.add(pedestal);
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.09, 8), b.M.marbleWhite(1, 1));
-  rim.position.y = 1.06;
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.08, 8), b.M.marbleWhite(1, 1));
+  rim.position.y = 0.82;
   g.add(rim);
 
-  // robe
-  const profile = [
-    [0.0, 0.0], [0.46, 0.0], [0.48, 0.1], [0.43, 0.45], [0.37, 0.85], [0.3, 1.2], [0.26, 1.45], [0.24, 1.6], [0.0, 1.62],
-  ].map(([px, py]) => new THREE.Vector2(px, py));
-  const robe = new THREE.Mesh(new THREE.LatheGeometry(profile, 24), marble);
-  robe.position.y = 1.06;
-  robe.castShadow = true;
-  robe.receiveShadow = true;
-  g.add(robe);
+  const lathe = (points, material, y) => {
+    자: 0;
+    const mesh = new THREE.Mesh(new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), 26), material);
+    mesh.position.y = y;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    g.add(mesh);
+    return mesh;
+  };
 
-  // mantle falling from the shoulders
-  const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.35, 18, 1, true), mantle);
-  cloak.position.set(0, 1.82, 0.02);
-  cloak.castShadow = true;
-  g.add(cloak);
-
-  // shoulders / chest
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), marble);
-  chest.scale.set(1, 0.72, 0.9);
-  chest.position.y = 2.62;
+  // white robe
+  lathe([[0, 0], [0.46, 0], [0.47, 0.1], [0.4, 0.5], [0.33, 0.95], [0.28, 1.3], [0.25, 1.5], [0, 1.52]], marble, 0.82);
+  // blue mantle over the robe, leaving the white hem visible
+  lathe([[0.38, 0], [0.4, 0.06], [0.36, 0.42], [0.31, 0.78], [0.27, 1.02], [0, 1.08]], mantle, 1.24);
+  // shoulders and head
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), mantle);
+  chest.scale.set(1, 0.66, 0.92);
+  chest.position.y = 2.28;
   chest.castShadow = true;
   g.add(chest);
-
-  // head + veil
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.12, 10), marble);
-  neck.position.y = 2.76;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.1, 10), marble);
+  neck.position.y = 2.4;
   g.add(neck);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 14), marble);
-  head.position.set(0, 2.92, -0.02);
-  head.scale.set(0.94, 1.04, 0.94);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 14), marble);
+  head.position.set(0, 2.56, -0.02);
+  head.scale.set(0.94, 1.02, 0.94);
   head.castShadow = true;
   g.add(head);
-  const veil = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), mantle);
-  veil.position.y = 2.95;
-  veil.scale.set(1.05, 1.14, 1.05);
+  const veil = new THREE.Mesh(new THREE.SphereGeometry(0.215, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), mantle);
+  veil.position.y = 2.6;
+  veil.scale.set(1.04, 1.12, 1.04);
   veil.castShadow = true;
   g.add(veil);
-  const veilBack = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.5, 14, 1, true), mantle);
-  veilBack.position.set(0, 2.72, 0.06);
-  g.add(veilBack);
+  const drape = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.62, 16, 1, true), mantle);
+  drape.position.set(0, 2.36, 0.05);
+  g.add(drape);
 
   // praying hands
-  const hands = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), marble);
-  hands.scale.set(0.62, 1.4, 0.6);
-  hands.position.set(0, 2.28, -0.26);
-  hands.rotation.x = 0.3;
+  const hands = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), marble);
+  hands.scale.set(0.62, 1.45, 0.6);
+  hands.position.set(0, 2.02, -0.24);
+  hands.rotation.x = 0.28;
   g.add(hands);
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.36, 4, 8), marble);
-    arm.position.set(side * 0.22, 2.42, -0.12);
-    arm.rotation.set(-0.45, 0, side * -0.4);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.3, 4, 8), mantle);
+    arm.position.set(side * 0.21, 2.12, -0.1);
+    arm.rotation.set(-0.5, 0, side * -0.42);
     g.add(arm);
   }
-
-  // golden halo
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.016, 8, 32), b.M.gold());
-  halo.position.set(0, 3.02, 0.04);
-  halo.rotation.x = -0.14;
+  // golden halo + soft glow
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.016, 8, 32), b.M.gold());
+  halo.position.set(0, 2.7, 0.03);
+  halo.rotation.x = -0.12;
   g.add(halo);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: b.T.halo, color: 0xffe6b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55,
+    map: b.T.halo, color: 0xffe6b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5,
   }));
-  glow.position.set(0, 3.0, 0.02);
-  glow.scale.set(1.9, 1.9, 1);
+  glow.position.set(0, 2.7, 0.02);
+  glow.scale.set(1.8, 1.8, 1);
   g.add(glow);
   return g;
 }
@@ -1104,7 +1100,7 @@ export function buildGarden(scene, M, T) {
   b.rect(3.9, grottoZ + 0.4, 3.0, 3.2);
 
   // statue of Mary
-  maryStatue(b, 0, grottoZ + 0.9, 0.62);
+  maryStatue(b, 0, grottoZ + 0.9, 0.66);
   b.circle(0, grottoZ + 0.9, 0.75);
   b.station('rosary', '묵주기도', 'rosary', 0, -6.6, 3.2, { prayer: '묵주기도 한 단', icon: '📿' });
   b.ring(0, -6.6, 1.1, 0xc9d8ff, 0.42);
