@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129171442';
-import { repeat } from './textures.js?v=261129171442';
+import THREE from './three-loader.js?v=261129171633';
+import { repeat } from './textures.js?v=261129171633';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -644,7 +644,10 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   // floor
   b.box(W * 2 + 1.6, 0.3, Z1 - Z0, M.stoneFloor(7, 12, 0xc9beac), 0, -0.15, (Z0 + Z1) / 2, { cast: false });
   // central carpet
-  b.box(2.9, 0.03, 22.4, M.carpet(2, 12), 0, 0.02, 2.6, { cast: false });
+  b.box(2.6, 0.03, 22.4, M.fabric(1, 12, 0x7d2a2c), 0, 0.02, 2.6, { cast: false });
+  for (const side of [-1, 1]) {
+    b.box(0.06, 0.032, 22.4, M.cloth(0xa8853f, 0.55), side * 1.24, 0.023, 2.6, { cast: false });
+  }
   // sanctuary platform
   b.box(W * 2 - 0.8, 0.45, 6.2, M.marble(4, 2, 0xcfc5b4), 0, 0.225, Z0 + 3.1, { cast: false });
   for (let i = 0; i < 3; i += 1) {
@@ -785,7 +788,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
 
   // pews
   const pewRows = [-5.9, -4.2, -2.5, 2.3, 4.0, 5.7, 7.4];
-  const pewMat = M.wood(3, 1, 0xb07c4c);
+  const pewMat = M.wood(3, 1, 0xd8a878);
   const pewDark = M.woodDark(1, 1);
   for (const z of pewRows) {
     for (const side of [-1, 1]) {
@@ -944,8 +947,8 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   scene.environment = T.env;
   scene.environmentIntensity = 0.32;
 
-  scene.add(new THREE.HemisphereLight(0x8d9fc4, 0x2e2620, 0.38));
-  const sun = new THREE.DirectionalLight(0xffd9a0, 2.1);
+  scene.add(new THREE.HemisphereLight(0x9db0d6, 0x3a3026, 0.78));
+  const sun = new THREE.DirectionalLight(0xffd9a0, 2.6);
   sun.position.set(12, 16, 2);
   sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
@@ -960,7 +963,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
   scene.add(sun.target);
-  const fill = new THREE.DirectionalLight(0x93b5e8, 0.55);
+  const fill = new THREE.DirectionalLight(0x93b5e8, 0.85);
   fill.position.set(-10, 10, 8);
   scene.add(fill);
 
@@ -997,7 +1000,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     cameraBounds: { minX: -8.3, maxX: 8.3, minZ: -14.4, maxZ: 13.2 },
     sky: T.skyInterior,
     candleSlots: candleSpots,
-    exposure: 1.05,
+    exposure: 1.14,
   };
 }
 

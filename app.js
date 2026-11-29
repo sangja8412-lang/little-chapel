@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261129171442';
-import { ChapelAudio } from './audio.js?v=261129171442';
+import { ChapelWorld } from './world.js?v=261129171633';
+import { ChapelAudio } from './audio.js?v=261129171633';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -815,7 +815,7 @@ function update(dt) {
     if (len > 0.001) {
       dx /= len;
       dz /= len;
-      const speed = 1.9 * clamp(stick.mag, 0.3, 1);
+      const speed = 2.3 * clamp(stick.mag, 0.3, 1);
       tryMove(dx * speed * dt, dz * speed * dt);
       S.facing = Math.atan2(-dx, -dz);
       moved = true;
@@ -830,7 +830,7 @@ function update(dt) {
     } else {
       dx /= length;
       dz /= length;
-      tryMove(dx * 1.55 * dt, dz * 1.55 * dt);
+      tryMove(dx * 1.95 * dt, dz * 1.95 * dt);
       S.facing = Math.atan2(-dx, -dz);
       moved = true;
     }

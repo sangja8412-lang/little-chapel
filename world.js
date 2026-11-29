@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129171442';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129171442';
-import { createTextures } from './textures.js?v=261129171442';
+import THREE from './three-loader.js?v=261129171633';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129171633';
+import { createTextures } from './textures.js?v=261129171633';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -27,8 +27,8 @@ function buildCharacter(T) {
   root.add(rig);
 
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.05, 1.05),
-    new THREE.MeshBasicMaterial({ map: T.shadow, transparent: true, opacity: 0.55, depthWrite: false, color: 0x000000 }),
+    new THREE.PlaneGeometry(0.9, 0.9),
+    new THREE.MeshBasicMaterial({ map: T.shadow, transparent: true, opacity: 0.38, depthWrite: false, color: 0x000000 }),
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.02;
@@ -65,9 +65,9 @@ function buildCharacter(T) {
   scarf.position.y = 0.56;
   scarf.castShadow = true;
   spine.add(scarf);
-  const scarfEnd = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.3, 0.04), mats.scarf);
-  scarfEnd.position.set(0.075, 0.42, -0.15);
-  scarfEnd.rotation.z = 0.08;
+  const scarfEnd = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.035), mats.scarf);
+  scarfEnd.position.set(0.06, 0.4, -0.17);
+  scarfEnd.rotation.set(-0.08, 0, 0.12);
   spine.add(scarfEnd);
 
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.09, 10), mats.skin);
