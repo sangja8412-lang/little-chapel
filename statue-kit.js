@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130002542';
-import { repeat } from './textures.js?v=261130002542';
+import THREE from './three-loader.js?v=261130002756';
+import { repeat } from './textures.js?v=261130002756';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -888,7 +888,6 @@ export function buildCrucifix(T, {
   const group = new THREE.Group();
   group.position.z = z;
 
-  const topY = armY + 0.37;
   const ebony = new THREE.MeshStandardMaterial({
     map: repeat(T.woodDark, 1.6, 5.5), color: 0x352618, roughness: 0.68, metalness: 0.03, envMapIntensity: 0.28,
   });
@@ -900,6 +899,8 @@ export function buildCrucifix(T, {
   const handDrop = 0.085 * corpusHeight;
   const corpusTop = armY + 0.015 + handDrop;
   const feetY = corpusTop - corpusHeight;
+  // the upright reaches just above the head of the corpus, as on the reference
+  const topY = corpusTop + 0.13;
 
   const upright = mesh(timberGeometry(0.2, 0.17, topY - baseY), ebony);
   upright.rotation.x = Math.PI / 2;
