@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130001739';
-import { repeat } from './textures.js?v=261130001739';
+import THREE from './three-loader.js?v=261130002108';
+import { repeat } from './textures.js?v=261130002108';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -880,8 +880,8 @@ export function buildCrucifix(T, {
   z = 0,
   baseY = 0.62,
   armY = 3.25,
-  armLength = 1.66,
-  corpusHeight = 1.72,
+  armLength = 1.52,
+  corpusHeight = 1.58,
   corpusUrl = './assets/corpus-jesus.png',
   heightUrl = './assets/corpus-jesus-height.png',
 } = {}) {
