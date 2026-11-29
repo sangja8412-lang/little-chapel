@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129231506';
-import { repeat } from './textures.js?v=261129231506';
+import THREE from './three-loader.js?v=261129231726';
+import { repeat } from './textures.js?v=261129231726';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -510,7 +510,7 @@ function sleevedArm({ sleeveMat, shoulder, elbow, wrist, r = 0.045, cuff = 0.052
 function standingMadonna(mats, { withChild = true, painted = true, seed = 3, scale = 1 } = {}) {
   const g = new THREE.Group();
   const robeMat = mats.whiteRobe;
-  const mantleMat = mats.blueMantle;
+  const mantleMat = painted ? mats.blueMantle : mats.whiteShade;
   g.add(figureBody({ mats, robeMat, mantleMat, veilMat: mantleMat, seed }));
 
   const head = headGroup(mats, { painted });
@@ -520,7 +520,7 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
   g.add(head);
 
 
-  const h = halo(mats, { r: 0.118, y: 0.938, z: -0.095, tilt: -0.1 });
+  const h = halo(mats, { r: 0.126, y: 0.946, z: -0.105, tilt: -0.08 });
   h.position.x = 0.004;
   g.add(h);
 
