@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129172101';
-import { repeat } from './textures.js?v=261129172101';
+import THREE from './three-loader.js?v=261129172227';
+import { repeat } from './textures.js?v=261129172227';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -644,9 +644,9 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   // floor
   b.box(W * 2 + 1.6, 0.3, Z1 - Z0, M.stoneFloor(7, 12, 0xc9beac), 0, -0.15, (Z0 + Z1) / 2, { cast: false });
   // central carpet
-  b.box(2.6, 0.03, 22.4, M.fabric(1, 12, 0x7d2a2c), 0, 0.02, 2.6, { cast: false });
+  b.box(2.4, 0.03, 22.4, M.fabric(1, 12, 0x672325), 0, 0.02, 2.6, { cast: false });
   for (const side of [-1, 1]) {
-    b.box(0.06, 0.032, 22.4, M.cloth(0xa8853f, 0.55), side * 1.24, 0.023, 2.6, { cast: false });
+    b.box(0.06, 0.032, 22.4, M.cloth(0x9a7a3c, 0.55), side * 1.14, 0.023, 2.6, { cast: false });
   }
   // sanctuary platform
   b.box(W * 2 - 0.8, 0.45, 6.2, M.marble(4, 2, 0xcfc5b4), 0, 0.225, Z0 + 3.1, { cast: false });
@@ -781,6 +781,9 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   b.cyl(0.03, 0.03, 2.4, 6, M.brass(), 0, 6.6, -10.6);
   b.sphere(0.2, M.brass(0xd7b16a), 0, 5.35, -10.6);
   b.flame(0, 5.2, -10.6, { scale: 1.25 });
+  const reredosLight = new THREE.PointLight(0xffbf86, 9, 7, 2);
+  reredosLight.position.set(0, 4.2, Z0 + 1.4);
+  scene.add(reredosLight);
   const sanctuaryLight = new THREE.PointLight(0xff9d4a, 11, 13, 2);
   sanctuaryLight.position.set(0, 5.2, -10.6);
   scene.add(sanctuaryLight);
@@ -788,7 +791,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
 
   // pews
   const pewRows = [-5.9, -4.2, -2.5, 2.3, 4.0, 5.7, 7.4];
-  const pewMat = M.wood(3, 1, 0xd8a878);
+  const pewMat = M.wood(3, 1, 0xe0b287);
   const pewDark = M.woodDark(1, 1);
   for (const z of pewRows) {
     for (const side of [-1, 1]) {
@@ -947,7 +950,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   scene.environment = T.env;
   scene.environmentIntensity = 0.32;
 
-  scene.add(new THREE.HemisphereLight(0x9db0d6, 0x3a3026, 0.78));
+  scene.add(new THREE.HemisphereLight(0x9db0d6, 0x40362a, 0.95));
   const sun = new THREE.DirectionalLight(0xffd9a0, 2.6);
   sun.position.set(12, 16, 2);
   sun.target.position.set(0, 0, 0);

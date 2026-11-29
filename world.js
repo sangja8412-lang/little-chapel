@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129172101';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129172101';
-import { createTextures } from './textures.js?v=261129172101';
+import THREE from './three-loader.js?v=261129172227';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129172227';
+import { createTextures } from './textures.js?v=261129172227';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -42,27 +42,27 @@ function buildCharacter(T) {
   const spine = new THREE.Group();
   hips.add(spine);
 
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.2, 0.5, 14), mats.coat);
-  torso.position.y = 0.26;
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.168, 0.46, 14), mats.coat);
+  torso.position.y = 0.25;
   torso.castShadow = true;
   spine.add(torso);
 
-  const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.215, 0.1, 14), mats.coatDark);
+  const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.18, 0.09, 14), mats.coatDark);
   hem.position.y = 0.02;
   spine.add(hem);
 
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.203, 0.205, 0.05, 14), mats.coatDark);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.171, 0.173, 0.045, 14), mats.coatDark);
   belt.position.y = 0.13;
   spine.add(belt);
 
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), mats.coat);
-  chest.scale.set(1, 0.62, 0.86);
-  chest.position.y = 0.47;
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.148, 14, 10), mats.coat);
+  chest.scale.set(1, 0.66, 0.88);
+  chest.position.y = 0.44;
   chest.castShadow = true;
   spine.add(chest);
 
-  const scarf = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 0.11, 12), mats.scarf);
-  scarf.position.y = 0.56;
+  const scarf = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.085, 12), mats.scarf);
+  scarf.position.y = 0.545;
   scarf.castShadow = true;
   spine.add(scarf);
 
@@ -109,41 +109,41 @@ function buildCharacter(T) {
   for (const side of [-1, 1]) {
     const key = side < 0 ? 'L' : 'R';
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.235, 0.44, 0);
+    shoulder.position.set(side * 0.198, 0.42, 0);
     spine.add(shoulder);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.2, 4, 10), mats.sleeve);
-    upper.position.y = -0.13;
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.21, 4, 10), mats.sleeve);
+    upper.position.y = -0.135;
     upper.castShadow = true;
     shoulder.add(upper);
     const elbow = new THREE.Group();
-    elbow.position.y = -0.26;
+    elbow.position.y = -0.275;
     shoulder.add(elbow);
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, 0.18, 4, 10), mats.sleeve);
-    fore.position.y = -0.12;
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.185, 4, 10), mats.sleeve);
+    fore.position.y = -0.125;
     fore.castShadow = true;
     elbow.add(fore);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10), mats.coatDark);
-    cuff.position.y = -0.235;
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.04, 10), mats.coatDark);
+    cuff.position.y = -0.24;
     elbow.add(cuff);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), mats.skin);
-    hand.position.y = -0.27;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mats.skin);
+    hand.position.y = -0.275;
     hand.scale.set(0.85, 1.15, 0.7);
     hand.castShadow = true;
     elbow.add(hand);
     arms[key] = { shoulder, elbow, hand };
 
     const hip = new THREE.Group();
-    hip.position.set(side * 0.095, 0, 0);
+    hip.position.set(side * 0.088, 0, 0);
     hips.add(hip);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.077, 0.24, 4, 10), mats.trouser);
-    thigh.position.y = -0.19;
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.25, 4, 10), mats.trouser);
+    thigh.position.y = -0.195;
     thigh.castShadow = true;
     hip.add(thigh);
     const knee = new THREE.Group();
-    knee.position.y = -0.39;
+    knee.position.y = -0.4;
     hip.add(knee);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.066, 0.25, 4, 10), mats.trouser);
-    shin.position.y = -0.18;
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.25, 4, 10), mats.trouser);
+    shin.position.y = -0.185;
     shin.castShadow = true;
     knee.add(shin);
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.085, 0.24), mats.shoe);
