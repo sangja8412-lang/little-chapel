@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130004156';
-import { repeat } from './textures.js?v=261130004156';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130004156';
+import THREE from './three-loader.js?v=261130052054';
+import { repeat } from './textures.js?v=261130052054';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130052054';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1231,9 +1231,10 @@ export function buildGarden(scene, M, T) {
   b.rect(-3.9, grottoZ + 0.4, 3.0, 3.2);
   b.rect(3.9, grottoZ + 0.4, 3.0, 3.2);
 
-  // statue of Mary — white marble figure in the grotto
-  buildGardenStatue(b, { x: 0, z: grottoZ + 0.95 });
-  b.circle(0, grottoZ + 0.9, 0.78);
+  // statue of Mary — the scanned marble Madonna (Bruges Madonna, SMK CC0)
+  const grottoStatue = buildGardenStatue(b, { x: 0, z: grottoZ + 0.95 });
+  b.circle(0, grottoZ + 0.9, 1.12);
+  window.__CHAPEL_GROTTO_STATUE__ = grottoStatue;
   b.station('rosary', '묵주기도', 'rosary', 0, -6.6, 3.2, { prayer: '묵주기도 한 단', icon: '📿' });
   b.ring(0, -6.6, 1.1, 0xc9d8ff, 0.42);
 

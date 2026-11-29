@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130004156';
-import { repeat } from './textures.js?v=261130004156';
+import THREE from './three-loader.js?v=261130052054';
+import { repeat } from './textures.js?v=261130052054';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -755,8 +755,137 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   return group;
 }
 
+/* ---------------------- scanned marble madonna (GLB) -------------------- */
+
+/**
+ * A very small binary-glTF reader. It reads the geometry only — positions,
+ * normals and triangle indices, with node transforms baked in — and hands
+ * back one BufferGeometry. Textures, skins and animations are ignored
+ * because the grotto statue wears our own marble material.
+ * Keeps the app dependency-free: no GLTFLoader, no second copy of three.js.
+ */
+function readGlbGeometry(buffer) {
+  const dv = new DataView(buffer);
+  if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('not a glb file');
+  let json = null;
+  let bin = null;
+  let offset = 12;
+  while (offset + 8 <= buffer.byteLength) {
+    const length = dv.getUint32(offset, true);
+    const kind = dv.getUint32(offset + 4, true);
+    const start = offset + 8;
+    if (kind === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, start, length)));
+    else if (kind === 0x004e4942) bin = new Uint8Array(buffer, start, length);
+    offset = start + length + ((4 - (length % 4)) % 4);
+  }
+  if (!json || !bin) throw new Error('glb chunks missing');
+
+  const DIMS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
+  const rdv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
+  const component = (view) => {
+    switch (view) {
+      case 5120: return [1, (o) => rdv.getInt8(o)];
+      case 5121: return [1, (o) => rdv.getUint8(o)];
+      case 5122: return [2, (o) => rdv.getInt16(o, true)];
+      case 5123: return [2, (o) => rdv.getUint16(o, true)];
+      case 5125: return [4, (o) => rdv.getUint32(o, true)];
+      default: return [4, (o) => rdv.getFloat32(o, true)];
+    }
+  };
+  const readAccessor = (index) => {
+    const acc = json.accessors[index];
+    const comps = DIMS[acc.type];
+    const [size, get] = component(acc.componentType);
+    const bv = json.bufferViews[acc.bufferView];
+    const base = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+    const stride = bv.byteStride || comps * size;
+    const out = new Float64Array(acc.count * comps);
+    for (let i = 0; i < acc.count; i += 1) {
+      for (let c = 0; c < comps; c += 1) out[i * comps + c] = get(base + i * stride + c * size);
+    }
+    return out;
+  };
+
+  const positions = [];
+  const normals = [];
+  const indices = [];
+  let vertexBase = 0;
+  let highest = 0;
+  let hasNormals = true;
+
+  const addPrimitive = (prim, world) => {
+    if ((prim.mode ?? 4) !== 4 || prim.attributes.POSITION === undefined) return;
+    const pos = readAccessor(prim.attributes.POSITION);
+    const nor = prim.attributes.NORMAL !== undefined ? readAccessor(prim.attributes.NORMAL) : null;
+    const idx = prim.indices !== undefined ? readAccessor(prim.indices) : null;
+    const count = pos.length / 3;
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(world);
+    const v = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    for (let i = 0; i < count; i += 1) {
+      v.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).applyMatrix4(world);
+      positions.push(v.x, v.y, v.z);
+      if (nor) {
+        n.set(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]).applyMatrix3(normalMatrix).normalize();
+        normals.push(n.x, n.y, n.z);
+      }
+    }
+    if (!nor) hasNormals = false;
+    if (idx) {
+      for (let i = 0; i < idx.length; i += 1) indices.push(idx[i] + vertexBase);
+    } else {
+      for (let i = 0; i < count; i += 1) indices.push(i + vertexBase);
+    }
+    vertexBase += count;
+    highest = Math.max(highest, vertexBase - 1);
+  };
+
+  const visit = (nodeIndex, parent) => {
+    const node = json.nodes[nodeIndex];
+    const local = new THREE.Matrix4();
+    if (node.matrix) {
+      local.fromArray(node.matrix);
+    } else {
+      local.compose(
+        new THREE.Vector3(...(node.translation || [0, 0, 0])),
+        new THREE.Quaternion(...(node.rotation || [0, 0, 0, 1])),
+        new THREE.Vector3(...(node.scale || [1, 1, 1])),
+      );
+    }
+    const world = parent ? parent.clone().multiply(local) : local;
+    if (node.mesh !== undefined) {
+      for (const prim of json.meshes[node.mesh].primitives) addPrimitive(prim, world);
+    }
+    for (const child of node.children || []) visit(child, world);
+  };
+  const scene = json.scenes[json.scene || 0];
+  for (const node of scene.nodes || []) visit(node, null);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  if (hasNormals) geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setIndex(highest > 65535
+    ? new THREE.BufferAttribute(new Uint32Array(indices), 1)
+    : new THREE.BufferAttribute(new Uint16Array(indices), 1));
+  if (!hasNormals) geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/** The grotto pedestal is sized for the carved base of the scanned Madonna. */
+const GROTTO = { footingY: 0.09, plinthY: 0.18, plinthR: 0.62, plinthH: 0.3 };
+const GROTTO_TOP = GROTTO.plinthY + GROTTO.plinthH * 0.97;
+
 /* -------------------------------- garden ------------------------------- */
 
+/**
+ * The grotto Madonna. The marble figure is Michelangelo's Bruges Madonna,
+ * a CC0 3D scan from SMK (the Danish national gallery) shipped as
+ * assets/madonna-bruges.glb. Until that file arrives the procedurally
+ * sculpted figure stands in its place, so the garden is never empty.
+ * Returns { group, ready } where ready resolves with the loaded mesh.
+ */
 export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
   const T = b.T;
   const mats = statueMaterials(T);
@@ -764,25 +893,89 @@ export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
   group.position.set(x, y, z);
 
   // a low rock footing, then the white plinth
-  const footing = mesh(new THREE.CylinderGeometry(0.72, 0.83, 0.18, 12), new THREE.MeshStandardMaterial({
+  const footing = mesh(new THREE.CylinderGeometry(0.9, 1.02, 0.18, 14), new THREE.MeshStandardMaterial({
     map: repeat(T.rock, 1, 1), color: 0xbdb6a8, roughness: 0.95,
   }));
-  footing.position.y = 0.09;
+  footing.position.y = GROTTO.footingY;
   footing.rotation.y = 0.2;
   group.add(footing);
 
-  const base = plinth(mats, { r: 0.46, h: 0.3 });
-  base.position.y = 0.18;
+  const base = plinth(mats, { r: GROTTO.plinthR, h: GROTTO.plinthH });
+  base.position.y = GROTTO.plinthY;
   group.add(base);
 
+  // placeholder figure — stands in until the scan is in hand
   const figure = standingMadonna(mats, { withChild: false, painted: false, seed: 5.7, scale: 1.5 });
-  figure.position.y = 0.46;
+  figure.position.y = GROTTO_TOP - 0.012;
   figure.rotation.y = 0.0;
   group.add(figure);
 
+  // the marble madonna himself, front (+z) toward the benches and the rosary stones
+  const marble = new THREE.MeshStandardMaterial({
+    color: 0xf4f0e8,
+    roughness: 0.42,
+    metalness: 0.04,
+    envMapIntensity: 0.75,
+  });
+  const statue = new THREE.Group();
+  statue.position.y = GROTTO_TOP - 0.01;
+  group.add(statue);
+
+  const ready = fetch('./assets/madonna-bruges.glb')
+    .then((res) => {
+      if (!res.ok) throw new Error('madonna ' + res.status);
+      return res.arrayBuffer();
+    })
+    .then((buf) => {
+      const geo = readGlbGeometry(buf);
+      const bod = new THREE.Mesh(geo, marble);
+      bod.castShadow = true;
+      bod.receiveShadow = true;
+      bod.name = 'madonna-bruges';
+      statue.add(bod);
+      group.remove(figure);
+      const box = geo.boundingBox;
+      const info = {
+        faces: geo.index.count / 3,
+        vertices: geo.attributes.position.count,
+        height: Number((box.max.y - box.min.y).toFixed(3)),
+        width: Number((box.max.x - box.min.x).toFixed(3)),
+        depth: Number((box.max.z - box.min.z).toFixed(3)),
+        topY: Number((statue.position.y + box.max.y).toFixed(3)),
+        bytes: buf.byteLength,
+      };
+      window.__CHAPEL_MADONNA__ = info;
+      window.__CHAPEL_MADONNA_READY__ = true;
+      return bod;
+    })
+    .catch((error) => {
+      // the procedural figure stays up; the garden keeps working offline
+      console.warn('[chapel] scanned madonna unavailable, keeping the sculpted figure.', error);
+      window.__CHAPEL_MADONNA__ = { error: String(error && error.message ? error.message : error) };
+      return null;
+    });
+
+  // a soft key light from above the entrance so the marble folds and the
+  // child read as volume instead of a flat white silhouette
+  const marbleKey = new THREE.SpotLight(0xfff4e2, 26, 11, 0.4, 0.88, 1.5);
+  marbleKey.position.set(0.55, 3.85, 1.9);
+  marbleKey.target.position.set(0, 1.28, -0.05);
+  marbleKey.castShadow = true;
+  marbleKey.shadow.mapSize.set(1024, 1024);
+  marbleKey.shadow.camera.near = 0.8;
+  marbleKey.shadow.camera.far = 8;
+  marbleKey.shadow.bias = -0.0012;
+  marbleKey.shadow.radius = 3;
+  group.add(marbleKey);
+  group.add(marbleKey.target);
+  // a cooler rim from the upper left so the veil edge and the shoulder separate
+  const marbleRim = new THREE.PointLight(0xdfe9ff, 2.4, 4.6, 2);
+  marbleRim.position.set(-1.35, 2.55, -0.75);
+  group.add(marbleRim);
+
   // stone-soft ground shadow
   const shadow = mesh(
-    new THREE.PlaneGeometry(2.4, 2.4),
+    new THREE.PlaneGeometry(2.9, 2.9),
     new THREE.MeshBasicMaterial({ map: T.shadow, transparent: true, opacity: 0.42, depthWrite: false, color: 0x000000 }),
     { cast: false, receive: false },
   );
@@ -792,7 +985,7 @@ export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
   group.add(shadow);
 
   b.group.add(group);
-  return group;
+  return { group, ready, statue };
 }
 
 /* ------------------------- sanctuary crucifix -------------------------- */
