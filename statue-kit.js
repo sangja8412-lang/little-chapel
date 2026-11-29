@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130000122';
-import { repeat } from './textures.js?v=261130000122';
+import THREE from './three-loader.js?v=261130000416';
+import { repeat } from './textures.js?v=261130000416';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -878,10 +878,10 @@ function displaceRelief(geo, image, { base = 0.012, depth = 0.15, samples = 512 
  */
 export function buildCrucifix(T, {
   z = 0,
-  baseY = 1.15,
-  armY = 5.15,
-  armLength = 2.0,
-  corpusHeight = 2.1,
+  baseY = 0.85,
+  armY = 3.45,
+  armLength = 1.66,
+  corpusHeight = 1.72,
   corpusUrl = './assets/corpus-jesus.png',
   heightUrl = './assets/corpus-jesus-height.png',
 } = {}) {
@@ -896,6 +896,11 @@ export function buildCrucifix(T, {
     map: repeat(T.woodDark, 4, 1.2), color: 0x30241b, roughness: 0.66, metalness: 0.03, envMapIntensity: 0.28,
   });
 
+  // the corpus hangs from its outstretched hands, which sit on the crossbeam
+  const handDrop = 0.085 * corpusHeight;
+  const corpusTop = armY + 0.015 + handDrop;
+  const feetY = corpusTop - corpusHeight;
+
   const upright = mesh(timberGeometry(0.2, 0.17, topY - baseY), ebony);
   upright.rotation.x = Math.PI / 2;
   upright.position.y = (topY + baseY) / 2;
@@ -907,8 +912,8 @@ export function buildCrucifix(T, {
   group.add(beam);
 
   // small ledger block the feet rest on, as on the reference cross
-  const footRest = mesh(timberGeometry(0.34, 0.11, 0.16), ebonyGrain);
-  footRest.position.set(0, armY - corpusHeight * 0.895, 0.09);
+  const footRest = mesh(timberGeometry(0.3, 0.1, 0.13), ebonyGrain);
+  footRest.position.set(0, feetY - 0.025, 0.075);
   group.add(footRest);
 
   // ---- the corpus ---------------------------------------------------------
@@ -919,7 +924,7 @@ export function buildCrucifix(T, {
     color: 0xfff7ec, roughness: 0.56, metalness: 0.03, alphaTest: 0.45, envMapIntensity: 0.32, side: THREE.FrontSide,
   });
   const corpus = mesh(corpusGeo, corpusMat);
-  corpus.position.set(0, topY - 0.055 - corpusHeight / 2, 0.175);
+  corpus.position.set(0, corpusTop - corpusHeight / 2, 0.105);
   corpus.castShadow = true;
   corpus.receiveShadow = true;
   group.add(corpus);
