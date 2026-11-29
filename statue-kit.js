@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129233147';
-import { repeat } from './textures.js?v=261129233147';
+import THREE from './three-loader.js?v=261129233407';
+import { repeat } from './textures.js?v=261129233407';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -294,9 +294,12 @@ function headGroup(mats, { painted = true, tilt = 0.14, beard = false } = {}) {
   g.add(lowerLip);
 
   if (beard) {
-    const beardMesh = mesh(new THREE.SphereGeometry(0.031, 22, 16), mats.hair);
-    beardMesh.position.set(0, -0.064, 0.028);
-    beardMesh.scale.set(0.98, 0.72, 0.66);
+    const beardMesh = mesh(lathe([
+      [0.0, -0.085], [0.008, -0.075], [0.017, -0.062], [0.026, -0.05],
+      [0.032, -0.038], [0.036, -0.026], [0.037, -0.014], [0.034, -0.004],
+    ], 26, { drape: { amp: 0.06, freq: 7, seed: 4.2 } }), mats.hair);
+    beardMesh.position.set(0, -0.026, 0.026);
+    beardMesh.scale.set(1.0, 1.0, 0.82);
     g.add(beardMesh);
     const mouth = mesh(new THREE.SphereGeometry(0.01, 12, 10), mats.hair);
     mouth.position.set(0, -0.034, 0.054);
@@ -616,6 +619,18 @@ function standingJoseph(mats, { seed = 4.1, scale = 1 } = {}) {
   const hair = hairCap(mats, { r: 0.063, y: 0.004, z: -0.004 });
   hair.position.set(0, 0.902, 0.004);
   g.add(hair);
+
+  // cloak drawn over the left shoulder and falling down the front
+  const cloak = mesh(lathe([
+    [0.09, 0.83], [0.12, 0.80], [0.145, 0.75], [0.163, 0.69], [0.178, 0.62],
+    [0.19, 0.54], [0.20, 0.45], [0.209, 0.36], [0.216, 0.27], [0.222, 0.19], [0.226, 0.13],
+  ], 56, {
+    phiStart: -1.45, phiLength: 2.0,
+    drape: { amp: 0.06, freq: 5, seed: 9.3, heightAmp: (t) => 0.4 + 1.0 * t },
+    hem: { amp: 0.02, freq: 4, seed: 2.2, below: 0.04 },
+  }), mats.brownRobe);
+  cloak.scale.set(1.03, 1, 1.03);
+  g.add(cloak);
 
   // right hand holds the staff, left hand rests at the chest
   g.add(sleevedArm({
