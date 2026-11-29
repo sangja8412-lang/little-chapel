@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129173508';
-import { repeat } from './textures.js?v=261129173508';
+import THREE from './three-loader.js?v=261129173741';
+import { repeat } from './textures.js?v=261129173741';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -973,8 +973,8 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   scene.environmentIntensity = 0.32;
 
   scene.add(new THREE.HemisphereLight(0x9db0d6, 0x40362a, 0.95));
-  const sun = new THREE.DirectionalLight(0xffd9a0, 2.6);
-  sun.position.set(12, 16, 2);
+  const sun = new THREE.DirectionalLight(0xffd9a0, 2.4);
+  sun.position.set(9, 26, 5);
   sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
