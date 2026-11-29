@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129211429';
-import { repeat } from './textures.js?v=261129211429';
+import THREE from './three-loader.js?v=261129211652';
+import { repeat } from './textures.js?v=261129211652';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -441,7 +441,7 @@ function maryStatue(b, x, z) {
   const marble = stone(0xf7f3ea, 0.30);      // robe, veil, pedestal — softly polished
   const marbleSoft = stone(0xefe8db, 0.42);  // layered folds and shadowed cloth
   const marbleFace = stone(0xf6f1e6, 0.36);  // face and hands
-  const carve = new THREE.MeshStandardMaterial({ color: 0xd6cfc0, roughness: 0.55, metalness: 0.0 });
+  const carve = new THREE.MeshStandardMaterial({ color: 0xe3dccc, roughness: 0.55, metalness: 0.0 });
 
   const put = (mesh, px, py, pz, { parent = g, rx = 0, ry = 0, rz = 0 } = {}) => {
     mesh.position.set(px, py, pz);
@@ -513,6 +513,12 @@ function maryStatue(b, x, z) {
   mantle.scale.set(1.02, 1, 1.0);
   put(mantle, 0, y0, 0);
 
+  /* --- a closed hood cap over the crown hides the mantle's top edge --- */
+  const hood = new THREE.Mesh(drapeLathe([
+    [0.0, 1.705], [0.05, 1.695], [0.1, 1.665], [0.14, 1.625], [0.165, 1.58], [0.176, 1.535],
+  ], 42, { foldAmp: 0.02, foldFreq: 9, seed: 8.1 }), marble);
+  put(hood, 0, y0, 0);
+
   /* --- head: gently bowed, peaceful downward gaze --- */
   const headG = new THREE.Group();
   headG.position.set(0, y0 + 1.47, 0.012);
@@ -535,11 +541,11 @@ function maryStatue(b, x, z) {
   const nose = put(new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 10), marbleFace), 0, -0.012, 0.134, { parent: headG });
   nose.scale.set(0.8, 1.5, 0.95);
   for (const side of [-1, 1]) {
-    const eye = put(new THREE.Mesh(new THREE.SphereGeometry(0.0155, 12, 10), carve), side * 0.049, 0.022, 0.114, { parent: headG });
-    eye.scale.set(1.25, 0.7, 0.6);
-    const lid = put(new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0045, 6, 14, Math.PI * 0.85), carve), side * 0.049, 0.03, 0.113, { parent: headG });
+    const eye = put(new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 10), carve), side * 0.048, 0.018, 0.116, { parent: headG });
+    eye.scale.set(1.2, 0.5, 0.35);
+    const lid = put(new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0038, 6, 14, Math.PI * 0.85), carve), side * 0.048, 0.026, 0.115, { parent: headG });
     lid.rotation.set(0.1, 0, Math.PI + 0.1);
-    const brow = put(new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0038, 6, 14, Math.PI * 0.75), carve), side * 0.051, 0.062, 0.108, { parent: headG });
+    const brow = put(new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.0032, 6, 14, Math.PI * 0.7), carve), side * 0.05, 0.056, 0.11, { parent: headG });
     brow.rotation.set(0.12, 0, Math.PI + 0.2);
   }
   const lips = put(new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0042, 6, 14, Math.PI * 0.8), carve), 0, -0.062, 0.126, { parent: headG });
@@ -553,12 +559,6 @@ function maryStatue(b, x, z) {
     const wrist = [side * 0.07, y0 + 1.13, 0.235];
     limb(...shoulder, ...elbow, 0.072, 0.92, marble);
     limb(...elbow, ...wrist, 0.058, 0.9, marble);
-    // wide sleeve opening hanging from the elbow
-    const cuff = new THREE.Mesh(new THREE.ConeGeometry(0.098, 0.26, 14, 1, true), marbleSoft);
-    cuff.position.set(side * 0.258, y0 + 0.97, 0.05);
-    cuff.rotation.set(0.16, 0, side * 0.18);
-    cuff.castShadow = true;
-    g.add(cuff);
 
     const palm = put(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), marbleFace), side * 0.031, handY, 0.252);
     palm.scale.set(0.44, 1.2, 0.8);
