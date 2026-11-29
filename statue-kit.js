@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129232536';
-import { repeat } from './textures.js?v=261129232536';
+import THREE from './three-loader.js?v=261129232722';
+import { repeat } from './textures.js?v=261129232722';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -116,7 +116,7 @@ function statueMaterials(T) {
     whiteRobe: carved(T.marbleWhite, 0xe6dcc8, 0.6),
     whiteShade: carved(T.marbleWhite, 0xded6c6, 0.52),
     blueMantle: carved(T.marbleWhite, 0x829dc4, 0.48),
-    brownRobe: carved(T.marbleWhite, 0x9a7040, 0.5),
+    brownRobe: carved(T.marbleWhite, 0x7d5a33, 0.58),
     creamRobe: carved(T.marbleWhite, 0xe9dcc2, 0.55),
     skin: new THREE.MeshStandardMaterial({ color: 0xdcb693, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.45 }),
     skinShade: new THREE.MeshStandardMaterial({ color: 0xc9a17f, roughness: 0.66 }),
@@ -451,10 +451,10 @@ function figureBody({ mats, robeMat, mantleMat, veilMat, mantle = true, veil = t
   // mantle: a cape behind the body, its edges falling beside the arms
   if (mantle) {
     const mGeo = lathe([
-      [0.074, 0.848], [0.096, 0.826], [0.116, 0.798], [0.132, 0.766], [0.145, 0.730],
-      [0.156, 0.690], [0.166, 0.645], [0.176, 0.595], [0.186, 0.540], [0.196, 0.480],
-      [0.206, 0.415], [0.216, 0.345], [0.226, 0.275], [0.236, 0.200], [0.244, 0.130],
-      [0.250, 0.070], [0.253, 0.020],
+      [0.074, 0.848], [0.094, 0.826], [0.112, 0.798], [0.126, 0.766], [0.138, 0.730],
+      [0.148, 0.690], [0.157, 0.645], [0.166, 0.595], [0.175, 0.540], [0.184, 0.480],
+      [0.193, 0.415], [0.202, 0.345], [0.211, 0.275], [0.220, 0.200], [0.227, 0.130],
+      [0.232, 0.070], [0.235, 0.020],
     ], 76, {
       phiStart: 1.5, phiLength: TAU - 3.0,
       drape: { amp: 0.075, freq: 6, seed: seed + 2.6, heightAmp: (t) => 0.45 + 1.05 * t },
@@ -617,7 +617,7 @@ function standingJoseph(mats, { seed = 4.1, scale = 1 } = {}) {
 
   // right hand holds the staff, left hand rests at the chest
   g.add(sleevedArm({
-    sleeveMat: mats.brownRobe,
+    sleeveMat: mats.creamRobe,
     shoulder: [0.132, 0.768, 0.012], elbow: [0.158, 0.668, 0.048], wrist: [0.170, 0.586, 0.078],
   }));
   const grip = handGroup(mats, { scale: 1.0, pose: 'hold' });
