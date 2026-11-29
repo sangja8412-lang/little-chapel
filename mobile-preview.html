@@ -10,6 +10,7 @@
 </style>
 </head>
 <body>
-<iframe id="frame" src="./index.html" title="작은 성당 아이폰 미리보기"></iframe>
+<iframe id="frame" title="작은 성당 아이폰 미리보기"></iframe>
+<script>document.getElementById("frame").src = "./index.html?v=" + (location.hash.slice(1) || Date.now());</script>
 </body>
 </html>
