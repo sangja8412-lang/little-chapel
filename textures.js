@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261129180457';
+import THREE from './three-loader.js?v=261129180734';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
@@ -492,6 +492,118 @@ function roseGlass() {
   return c;
 }
 
+/* ------------------------------ apse glazing ------------------------------ */
+
+function apseWindow() {
+  const W = 512;
+  const H = 864;
+  const c = canvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0c1420';
+  ctx.fillRect(0, 0, W, H);
+  const cx = W / 2;
+  const cy = H * 0.42;
+  const reach = Math.hypot(W, H);
+
+  // radiant wedges of coloured glass
+  const wedges = 24;
+  for (let i = 0; i < wedges; i += 1) {
+    const a0 = (i / wedges) * Math.PI * 2;
+    const a1 = ((i + 1) / wedges) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a0) * 90, cy + Math.sin(a0) * 90);
+    ctx.arc(cx, cy, reach, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = i % 4 === 0 ? '#c8a244' : GLASS[(i * 5 + 1) % GLASS.length];
+    ctx.fill();
+  }
+
+  // concentric jewel band
+  const band = { r0: 150, r1: 196, n: 28 };
+  for (let i = 0; i < band.n; i += 1) {
+    const a0 = (i / band.n) * Math.PI * 2;
+    const a1 = ((i + 1) / band.n) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, band.r1, a0, a1);
+    ctx.arc(cx, cy, band.r0, a1, a0, true);
+    ctx.closePath();
+    ctx.fillStyle = GLASS[(i * 3 + 2) % GLASS.length];
+    ctx.fill();
+  }
+
+  // lead cames
+  ctx.strokeStyle = 'rgba(8,12,18,.9)';
+  ctx.lineWidth = 4;
+  for (let i = 0; i < wedges; i += 1) {
+    const a = (i / wedges) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 90, cy + Math.sin(a) * 90);
+    ctx.lineTo(cx + Math.cos(a) * reach, cy + Math.sin(a) * reach);
+    ctx.stroke();
+  }
+  for (const r of [band.r0, band.r1, 262]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // golden medallion with a cross
+  const med = 96;
+  const g = ctx.createRadialGradient(cx, cy - 18, 6, cx, cy, med);
+  g.addColorStop(0, '#fff0bd');
+  g.addColorStop(0.42, '#f2cd7c');
+  g.addColorStop(0.82, '#c08b2e');
+  g.addColorStop(1, '#5e3d14');
+  ctx.beginPath();
+  ctx.arc(cx, cy, med, 0, Math.PI * 2);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#0b0f15';
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,238,190,.55)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, med - 12, 0, Math.PI * 2);
+  ctx.stroke();
+  // cross silhouette
+  ctx.fillStyle = '#5a2a16';
+  ctx.fillRect(cx - 8, cy - 58, 16, 112);
+  ctx.fillRect(cx - 42, cy - 22, 84, 16);
+  ctx.fillStyle = 'rgba(255,236,182,.85)';
+  ctx.fillRect(cx - 3, cy - 54, 6, 104);
+  ctx.fillRect(cx - 38, cy - 18, 76, 6);
+
+  // outer border with alternating jewels
+  ctx.strokeStyle = '#0b0f15';
+  ctx.lineWidth = 16;
+  ctx.strokeRect(8, 8, W - 16, H - 16);
+  ctx.strokeStyle = '#c8a244';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(20, 20, W - 40, H - 40);
+  for (let i = 0; i < 26; i += 1) {
+    const y = 34 + i * 30;
+    for (const x of [34, W - 34]) {
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 ? '#8e1f2c' : '#1c6a4f';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(8,12,18,.9)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+  // a little sparkle so the glass reads as lit
+  const rand = mulberry32(7);
+  for (let i = 0; i < 90; i += 1) {
+    ctx.beginPath();
+    ctx.arc(rand() * W, rand() * H, 1 + rand() * 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,245,214,${0.15 + rand() * 0.35})`;
+    ctx.fill();
+  }
+  return c;
+}
+
 /* --------------------------------- sprites -------------------------------- */
 
 function radialSprite(inner, mid, outer, size = 64, power = 2) {
@@ -722,6 +834,7 @@ export function createTextures(renderer) {
     fabric: make(fabric()),
     carpet: make(carpet()),
     glassLancet: make(lancetGlass()),
+    glassApse: make(apseWindow()),
     altarpiece: make(altarpiece()),
     glassRose: make(roseGlass()),
     flame: make(flameSprite()),
