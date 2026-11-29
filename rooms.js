@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129204511';
-import { repeat } from './textures.js?v=261129204511';
+import THREE from './three-loader.js?v=261129211138';
+import { repeat } from './textures.js?v=261129211138';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -482,8 +482,8 @@ function maryStatue(b, x, z) {
   const gown = new THREE.Mesh(drapeLathe([
     [0.0, 0.0], [0.302, 0.0], [0.352, 0.012], [0.350, 0.055], [0.336, 0.11],
     [0.324, 0.2], [0.308, 0.32], [0.290, 0.46], [0.270, 0.6], [0.250, 0.73],
-    [0.233, 0.85], [0.217, 0.95], [0.208, 1.02], [0.213, 1.1], [0.211, 1.17],
-    [0.198, 1.25], [0.17, 1.32], [0.116, 1.365], [0.052, 1.385], [0.0, 1.395],
+    [0.233, 0.85], [0.217, 0.95], [0.208, 1.02], [0.213, 1.1], [0.215, 1.17],
+    [0.212, 1.24], [0.2, 1.3], [0.15, 1.35], [0.07, 1.38], [0.0, 1.39],
   ], 52, { foldAmp: 0.026, foldFreq: 14, seed: 0.6 }), marble);
   gown.scale.set(1.05, 1, 0.95);
   put(gown, 0, y0, 0);
@@ -513,12 +513,19 @@ function maryStatue(b, x, z) {
   /* --- waist cord --- */
   put(new THREE.Mesh(new THREE.TorusGeometry(0.213, 0.011, 8, 40), marbleSoft), 0, y0 + 0.985, 0, { rx: Math.PI / 2 });
 
+  /* --- shoulders under the veil, so the figure reads as head, arms and robe --- */
+  const shoulders = new THREE.Mesh(drapeLathe([
+    [0.238, 1.34], [0.246, 1.3], [0.24, 1.24], [0.226, 1.18], [0.216, 1.12],
+  ], 40, { foldAmp: 0.03, foldFreq: 8, seed: 7.1 }), marbleSoft);
+  shoulders.scale.set(1.02, 1, 1.0);
+  put(shoulders, 0, y0, 0);
+
   /* --- veil over the crown, open in front so the face shows --- */
   const veil = new THREE.Mesh(drapeLathe([
     [0.02, 1.664], [0.072, 1.646], [0.122, 1.602], [0.15, 1.535],
     [0.157, 1.465], [0.171, 1.395], [0.199, 1.325], [0.243, 1.245],
     [0.288, 1.155], [0.313, 1.06], [0.323, 0.94], [0.328, 0.82],
-  ], 46, { phiStart: 1.26, phiLength: TAU - 2.52, foldAmp: 0.042, foldFreq: 9, seed: 2.9 }), marble);
+  ], 46, { phiStart: 1.14, phiLength: TAU - 2.28, foldAmp: 0.042, foldFreq: 9, seed: 2.9 }), marble);
   veil.scale.set(1.02, 1, 1.0);
   put(veil, 0, y0, 0);
 
@@ -567,15 +574,15 @@ function maryStatue(b, x, z) {
   /* --- arms folded up from the elbows, hands joined in prayer at the chest --- */
   const handY = y0 + 1.145;
   for (const side of [-1, 1]) {
-    const shoulder = [side * 0.168, y0 + 1.315, 0.005];
-    const elbow = [side * 0.196, y0 + 1.055, 0.088];
-    const wrist = [side * 0.062, y0 + 1.128, 0.238];
-    limb(...shoulder, ...elbow, 0.062, 0.92, marble);
-    limb(...elbow, ...wrist, 0.05, 0.9, marble);
+    const shoulder = [side * 0.192, y0 + 1.315, 0.005];
+    const elbow = [side * 0.243, y0 + 1.045, 0.09];
+    const wrist = [side * 0.07, y0 + 1.13, 0.235];
+    limb(...shoulder, ...elbow, 0.072, 0.92, marble);
+    limb(...elbow, ...wrist, 0.058, 0.9, marble);
     // wide sleeve opening hanging from the elbow
-    const cuff = new THREE.Mesh(new THREE.ConeGeometry(0.082, 0.2, 14, 1, true), marbleSoft);
-    cuff.position.set(side * 0.215, y0 + 1.0, 0.055);
-    cuff.rotation.set(0.16, 0, side * 0.16);
+    const cuff = new THREE.Mesh(new THREE.ConeGeometry(0.098, 0.26, 14, 1, true), marbleSoft);
+    cuff.position.set(side * 0.258, y0 + 0.97, 0.05);
+    cuff.rotation.set(0.16, 0, side * 0.18);
     cuff.castShadow = true;
     g.add(cuff);
 
@@ -1566,10 +1573,10 @@ export function buildGarden(scene, M, T) {
   scene.add(statueSpot);
   scene.add(statueSpot.target);
   // soft warm fill so the white robe and pale mantle stay readable at night
-  const statueFill = new THREE.PointLight(0xffe9c8, 1.4, 6.5, 2);
-  statueFill.position.set(0, 1.9, grottoZ + 2.6);
+  const statueFill = new THREE.PointLight(0xfff0d8, 3.6, 7.0, 2);
+  statueFill.position.set(0, 2.0, grottoZ + 2.2);
   scene.add(statueFill);
-  b.anim.push((t) => { statueFill.intensity = 1.3 + Math.sin(t * 1.4) * 0.12; });
+  b.anim.push((t) => { statueFill.intensity = 3.4 + Math.sin(t * 1.4) * 0.2; });
   const moon = new THREE.Mesh(new THREE.SphereGeometry(1.9, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff4d8 }));
   moon.position.set(18, 26, -38);
   b.group.add(moon);
