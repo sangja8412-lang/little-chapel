@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129172439';
-import { repeat } from './textures.js?v=261129172439';
+import THREE from './three-loader.js?v=261129172553';
+import { repeat } from './textures.js?v=261129172553';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -420,8 +420,8 @@ export function buildCourtyard(scene, M, T) {
   // ground
   b.box(64, 0.4, 64, M.grass(16, 16), 0, -0.2, 3, { cast: false });
   // paved path to the chapel
-  b.box(3.8, 0.06, 25, M.cobble(2, 10), 0, 0.02, 2.5, { cast: false });
-  b.box(15, 0.06, 6.2, M.cobble(6, 3), 0, 0.02, -5.6, { cast: false });
+  b.box(3.8, 0.06, 25, M.cobble(3, 14), 0, 0.02, 2.5, { cast: false });
+  b.box(15, 0.06, 6.2, M.cobble(8, 4), 0, 0.02, -5.6, { cast: false });
   // branch to the garden gate
   for (let i = 0; i < 7; i += 1) {
     const t = i / 6;
@@ -518,7 +518,7 @@ export function buildCourtyard(scene, M, T) {
     b.box(0.6, 1.0, 25.5, M.stone(6, 1, 0xa89c8b), side * 12.6, 0.5, 3.0, { cast: true });
     b.box(25.8, 1.0, 0.6, M.stone(6, 1, 0xa89c8b), 0, 0.5, -8.2, { cast: true });
   }
-  b.box(25.8, 1.0, 0.6, M.stone(6, 1, 0xa89c8b), 0, 0.5, 15.5, { cast: false });
+  b.box(28.8, 1.0, 0.6, M.stone(6, 1, 0xa89c8b), 0, 0.5, 17.2, { cast: false });
   // garden gate on the east
   b.box(0.8, 4.2, 0.8, M.stone(1, 2, 0xb3a794), 11.4, 2.1, 9.2);
   b.box(0.8, 4.2, 0.8, M.stone(1, 2, 0xb3a794), 13.4, 2.1, 9.2);
@@ -626,7 +626,7 @@ export function buildCourtyard(scene, M, T) {
     anim: b.anim,
     markers: b.markers,
     spawn: { x: 0, z: 10.2, facing: 0 },
-    cameraBounds: { minX: -11.6, maxX: 11.6, minZ: -7.9, maxZ: 14.2 },
+    cameraBounds: { minX: -12.4, maxX: 12.4, minZ: -7.9, maxZ: 16.6 },
     sky: T.sky,
     exposure: 1.12,
   };
