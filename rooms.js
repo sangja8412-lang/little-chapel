@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129201225';
-import { repeat } from './textures.js?v=261129201225';
+import THREE from './three-loader.js?v=261129201713';
+import { repeat } from './textures.js?v=261129201713';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -387,115 +387,170 @@ function maryStatue(b, x, z) {
   g.scale.setScalar(0.86);
   b.group.add(g);
 
-  const robe = b.M.marbleWhite(1, 1);
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe8d6ba, roughness: 0.5, metalness: 0.0 });
-  const detail = new THREE.MeshStandardMaterial({ color: 0xa8937a, roughness: 0.6, metalness: 0.0 });
-  const mantle = new THREE.MeshStandardMaterial({
-    map: b.T.marbleWhite, color: 0x8fb3d9, roughness: 0.4, metalness: 0.03, side: THREE.DoubleSide,
+  /* --- one clean white-marble palette for the whole statue --- */
+  const stone = (tint, rough) => new THREE.MeshStandardMaterial({
+    map: repeat(b.T.marbleWhite, 2, 4),
+    color: tint,
+    roughness: rough,
+    metalness: 0.02,
+    envMapIntensity: 0.9,
+    side: THREE.DoubleSide,
   });
-  const veilMat = new THREE.MeshStandardMaterial({
-    map: b.T.marbleWhite, color: 0xa9c7e6, roughness: 0.38, metalness: 0.02, side: THREE.DoubleSide,
-  });
-  const hoodLining = new THREE.MeshStandardMaterial({ color: 0x54779c, roughness: 0.7, metalness: 0.0, side: THREE.DoubleSide });
+  const marble = stone(0xf7f3ea, 0.30);      // robe, veil, pedestal — softly polished
+  const marbleSoft = stone(0xefe8db, 0.42);  // layered folds and shadowed cloth
+  const marbleFace = stone(0xf6f1e6, 0.36);  // face and hands
+  const carve = new THREE.MeshStandardMaterial({ color: 0xd6cfc0, roughness: 0.55, metalness: 0.0 });
 
-  const put = (mesh, px, py, pz) => {
+  const put = (mesh, px, py, pz, { parent = g, rx = 0, ry = 0, rz = 0 } = {}) => {
     mesh.position.set(px, py, pz);
+    mesh.rotation.set(rx, ry, rz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+
+  /* a smooth tapering limb between two points (sleeves, arms) */
+  const limb = (ax, ay, az, bx, by, bz, radius, taper, mat) => {
+    const a = new THREE.Vector3(ax, ay, az);
+    const c = new THREE.Vector3(bx, by, bz);
+    const dir = new THREE.Vector3().subVectors(c, a);
+    const len = dir.length();
+    const body = Math.max(0.001, len - radius * (1 + taper));
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, body, 6, 14), mat);
+    mesh.position.copy(a).add(c).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     g.add(mesh);
     return mesh;
   };
 
-  /* --- stone pedestal --- */
-  put(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.14, 8), b.M.marble(2, 1, 0xcfc6b6)), 0, 0.07, 0);
-  put(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.58, 0.3, 8), b.M.marble(2, 1, 0xc8bfae)), 0, 0.29, 0);
-  put(new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.5, 0.1, 8), b.M.marbleWhite(1, 1)), 0, 0.49, 0);
+  /* --- round white marble pedestal --- */
+  put(new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.74, 0.07, 48), marbleSoft), 0, 0.035, 0);
+  put(new THREE.Mesh(new THREE.CylinderGeometry(0.63, 0.70, 0.10, 48), marble), 0, 0.12, 0);
+  put(new THREE.Mesh(new THREE.TorusGeometry(0.595, 0.036, 10, 46), marble), 0, 0.185, 0, { rx: Math.PI / 2 });
+  put(new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.585, 0.19, 48), marble), 0, 0.30, 0);
+  put(new THREE.Mesh(new THREE.CylinderGeometry(0.555, 0.545, 0.045, 48), marbleSoft), 0, 0.415, 0);
+  put(new THREE.Mesh(new THREE.CylinderGeometry(0.545, 0.552, 0.035, 48), marble), 0, 0.455, 0);
 
-  const y0 = 0.54;
+  const y0 = 0.472;
 
-  /* --- white robe: flared hem, soft waist, sloping shoulders --- */
-  const robeMesh = new THREE.Mesh(drapeLathe([
-    [0.0, 0.0], [0.33, 0.0], [0.345, 0.03], [0.335, 0.1], [0.318, 0.22],
-    [0.30, 0.4], [0.283, 0.58], [0.268, 0.76], [0.252, 0.9], [0.238, 1.0],
-    [0.24, 1.1], [0.244, 1.18], [0.232, 1.27], [0.196, 1.33], [0.135, 1.38],
-    [0.07, 1.4], [0.0, 1.41],
-  ], 40, { foldAmp: 0.035, foldFreq: 11, seed: 0.6 }), robe);
-  robeMesh.scale.set(1.06, 1, 0.94);
-  put(robeMesh, 0, y0, 0);
+  /* --- gown: long flared robe, waist drawn in, shoulders sloping --- */
+  const gown = new THREE.Mesh(drapeLathe([
+    [0.0, 0.0], [0.302, 0.0], [0.352, 0.012], [0.350, 0.055], [0.336, 0.11],
+    [0.324, 0.2], [0.308, 0.32], [0.290, 0.46], [0.270, 0.6], [0.250, 0.73],
+    [0.233, 0.85], [0.217, 0.95], [0.208, 1.02], [0.213, 1.1], [0.211, 1.17],
+    [0.198, 1.25], [0.17, 1.32], [0.116, 1.365], [0.052, 1.385], [0.0, 1.395],
+  ], 52, { foldAmp: 0.026, foldFreq: 14, seed: 0.6 }), marble);
+  gown.scale.set(1.05, 1, 0.95);
+  put(gown, 0, y0, 0);
 
-  /* --- pale blue mantle: from shoulders down to the hem, open at the front --- */
-  const mantleMesh = new THREE.Mesh(drapeLathe([
-    [0.30, 1.31], [0.245, 1.27], [0.252, 1.2], [0.256, 1.12],
-    [0.25, 1.02], [0.258, 0.88], [0.272, 0.72], [0.288, 0.54],
-    [0.302, 0.34], [0.318, 0.16], [0.325, 0.02], [0.30, -0.01],
-  ], 46, { phiStart: 0.46, phiLength: TAU - 0.92, foldAmp: 0.05, foldFreq: 9, seed: 1.7 }), mantle);
-  mantleMesh.scale.set(1.05, 1, 0.95);
-  put(mantleMesh, 0, y0, 0);
-
-  /* --- veil: over the crown, around the face, falling behind the shoulders --- */
-  const veilMesh = new THREE.Mesh(drapeLathe([
-    [0.02, 1.652], [0.075, 1.632], [0.128, 1.582], [0.156, 1.5],
-    [0.156, 1.43], [0.168, 1.37], [0.2, 1.3], [0.26, 1.22], [0.315, 1.13],
-  ], 40, { phiStart: 1.35, phiLength: TAU - 2.7, foldAmp: 0.035, foldFreq: 7, seed: 2.9 }), veilMat);
-  put(veilMesh, 0, y0, 0);
-
-  /* --- head and gentle face --- */
-  const neck = put(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.12, 14), skin), 0, y0 + 1.34, 0.005);
-  neck.castShadow = true;
-  // hood lining so the face has something to stand against
-  const lining = put(new THREE.Mesh(new THREE.SphereGeometry(0.175, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hoodLining), 0, y0 + 1.47, -0.02);
-  lining.scale.set(1.04, 1.1, 1.02);
-  const head = put(new THREE.Mesh(new THREE.SphereGeometry(0.138, 22, 18), skin), 0, y0 + 1.47, 0.012);
-  head.scale.set(0.96, 1.06, 0.98);
-  const jaw = put(new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), skin), 0, y0 + 1.4, 0.035);
-  jaw.scale.set(0.92, 0.82, 0.92);
-
-  const nose = put(new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), skin), 0, y0 + 1.462, 0.134);
-  nose.scale.set(0.85, 1.4, 0.9);
-  for (const side of [-1, 1]) {
-    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.0055, 6, 14, Math.PI * 0.9), detail);
-    lid.position.set(side * 0.052, y0 + 1.507, 0.122);
-    lid.rotation.set(0.12, 0, Math.PI + 0.12);
-    g.add(lid);
-    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.0045, 6, 14, Math.PI * 0.8), detail);
-    brow.position.set(side * 0.054, y0 + 1.548, 0.117);
-    brow.rotation.set(0.12, 0, Math.PI + 0.2);
-    g.add(brow);
+  /* --- a second, fuller drape layered over the front: layered folds, no hard edges --- */
+  for (const [phiStart, phiLength, lift, amp, seed] of [
+    [-1.45, 2.9, 0.0, 0.055, 2.2],
+    [-1.15, 2.3, 0.16, 0.05, 4.7],
+  ]) {
+    const layer = new THREE.Mesh(drapeLathe([
+      [0.345, 0.02], [0.342, 0.1], [0.328, 0.2], [0.312, 0.31],
+      [0.296, 0.43], [0.279, 0.56], [0.262, 0.68], [0.247, 0.79],
+      [0.236, 0.88], [0.228, 0.95],
+    ], 34, { phiStart, phiLength, foldAmp: amp, foldFreq: 6, seed }), marbleSoft);
+    layer.scale.set(1.07, 1, 0.99);
+    put(layer, 0, y0 + lift, 0);
   }
-  const lips = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.005, 6, 14, Math.PI * 0.85), detail);
-  lips.position.set(0, y0 + 1.405, 0.131);
-  lips.rotation.set(0.1, 0, Math.PI + 0.15);
-  g.add(lips);
 
-  /* --- veil framing the face: two soft panels beside the cheeks --- */
+  /* --- soft back drape of the veil, falling past the waist --- */
+  const backDrape = new THREE.Mesh(drapeLathe([
+    [0.30, 1.13], [0.305, 1.02], [0.312, 0.9], [0.318, 0.76],
+    [0.322, 0.62], [0.318, 0.5], [0.308, 0.4],
+  ], 40, { phiStart: 1.15, phiLength: TAU - 2.3, foldAmp: 0.05, foldFreq: 7, seed: 5.3 }), marbleSoft);
+  backDrape.scale.set(1.04, 1, 1.02);
+  put(backDrape, 0, y0, 0);
+
+  /* --- waist cord --- */
+  put(new THREE.Mesh(new THREE.TorusGeometry(0.213, 0.011, 8, 40), marbleSoft), 0, y0 + 0.985, 0, { rx: Math.PI / 2 });
+
+  /* --- veil over the crown, open in front so the face shows --- */
+  const veil = new THREE.Mesh(drapeLathe([
+    [0.02, 1.664], [0.072, 1.646], [0.122, 1.602], [0.15, 1.535],
+    [0.157, 1.465], [0.171, 1.395], [0.199, 1.325], [0.243, 1.245],
+    [0.288, 1.155], [0.313, 1.06], [0.323, 0.94], [0.328, 0.82],
+  ], 46, { phiStart: 1.26, phiLength: TAU - 2.52, foldAmp: 0.042, foldFreq: 9, seed: 2.9 }), marble);
+  veil.scale.set(1.02, 1, 1.0);
+  put(veil, 0, y0, 0);
+
+  /* --- veil panels framing the cheeks and falling over the shoulders --- */
   for (const side of [-1, 1]) {
     const panel = put(new THREE.Mesh(drapeLathe([
-      [0.03, 0.0], [0.075, 0.02], [0.095, 0.12], [0.1, 0.26], [0.115, 0.4], [0.13, 0.52],
-    ], 16, { foldAmp: 0.04, foldFreq: 5, seed: side > 0 ? 1.1 : 3.4 }), veilMat), side * 0.135, y0 + 1.14, 0.02);
-    panel.rotation.set(0.04, side * 0.5, side * 0.06);
-    panel.scale.set(1, 1, 0.55);
+      [0.128, 0.0], [0.132, -0.08], [0.136, -0.18], [0.134, -0.3],
+      [0.128, -0.42], [0.118, -0.54], [0.104, -0.64], [0.088, -0.7],
+    ], 20, { foldAmp: 0.05, foldFreq: 5, seed: side > 0 ? 1.1 : 3.4 }), marbleSoft), side * 0.132, y0 + 1.5, 0.028);
+    panel.rotation.set(0.04, side * 0.5, side * 0.05);
+    panel.scale.set(1, 1, 0.68);
   }
 
-  /* --- hands gathered at the chest --- */
+  /* --- head: gently bowed, peaceful downward gaze --- */
+  const headG = new THREE.Group();
+  headG.position.set(0, y0 + 1.47, 0.012);
+  headG.rotation.x = 0.15;
+  g.add(headG);
+
+  put(new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.072, 0.14, 16), marbleFace), 0, -0.11, 0.004, { parent: headG });
+  const head = put(new THREE.Mesh(new THREE.SphereGeometry(0.137, 24, 20), marbleFace), 0, 0.0, 0.0, { parent: headG });
+  head.scale.set(0.97, 1.06, 1.0);
+  const jaw = put(new THREE.Mesh(new THREE.SphereGeometry(0.089, 18, 14), marbleFace), 0, -0.058, 0.028, { parent: headG });
+  jaw.scale.set(0.93, 0.84, 0.96);
+
+  // hair parting just under the veil, framing the forehead
   for (const side of [-1, 1]) {
-    const sleeve = put(new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.26, 6, 12), mantle), side * 0.155, y0 + 1.19, 0.19);
-    sleeve.rotation.set(-0.55, 0, side * 0.6);
-    const hand = put(new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), skin), side * 0.032, y0 + 1.13, 0.3);
-    hand.scale.set(0.55, 1.55, 0.8);
-    hand.rotation.set(0.2, 0, side * 0.1);
+    const hair = put(new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 12), marbleSoft), side * 0.075, 0.075, 0.088, { parent: headG });
+    hair.scale.set(0.9, 0.8, 0.7);
+    hair.rotation.z = side * 0.5;
   }
 
-  /* --- halo ring and a quiet glow --- */
-  const haloMat = new THREE.MeshStandardMaterial({
-    color: 0xe9c987, metalness: 0.55, roughness: 0.32, emissive: 0x8a6320, emissiveIntensity: 1.1,
-  });
-  const halo = put(new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.017, 10, 44), haloMat), 0, y0 + 1.75, -0.135);
-  halo.rotation.x = -0.1;
+  const nose = put(new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 10), marbleFace), 0, -0.012, 0.134, { parent: headG });
+  nose.scale.set(0.8, 1.5, 0.95);
+  for (const side of [-1, 1]) {
+    const eye = put(new THREE.Mesh(new THREE.SphereGeometry(0.0155, 12, 10), carve), side * 0.049, 0.022, 0.114, { parent: headG });
+    eye.scale.set(1.25, 0.7, 0.6);
+    const lid = put(new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0045, 6, 14, Math.PI * 0.85), carve), side * 0.049, 0.03, 0.113, { parent: headG });
+    lid.rotation.set(0.1, 0, Math.PI + 0.1);
+    const brow = put(new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0038, 6, 14, Math.PI * 0.75), carve), side * 0.051, 0.062, 0.108, { parent: headG });
+    brow.rotation.set(0.12, 0, Math.PI + 0.2);
+  }
+  const lips = put(new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0042, 6, 14, Math.PI * 0.8), carve), 0, -0.062, 0.126, { parent: headG });
+  lips.rotation.set(0.12, 0, Math.PI + 0.14);
+
+  /* --- arms folded up from the elbows, hands joined in prayer at the chest --- */
+  const handY = y0 + 1.145;
+  for (const side of [-1, 1]) {
+    const shoulder = [side * 0.168, y0 + 1.315, 0.005];
+    const elbow = [side * 0.196, y0 + 1.055, 0.088];
+    const wrist = [side * 0.062, y0 + 1.128, 0.238];
+    limb(...shoulder, ...elbow, 0.062, 0.92, marble);
+    limb(...elbow, ...wrist, 0.05, 0.9, marble);
+    // wide sleeve opening hanging from the elbow
+    const cuff = new THREE.Mesh(new THREE.ConeGeometry(0.082, 0.2, 14, 1, true), marbleSoft);
+    cuff.position.set(side * 0.215, y0 + 1.0, 0.055);
+    cuff.rotation.set(0.16, 0, side * 0.16);
+    cuff.castShadow = true;
+    g.add(cuff);
+
+    const palm = put(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), marbleFace), side * 0.031, handY, 0.252);
+    palm.scale.set(0.44, 1.2, 0.8);
+    palm.rotation.set(-0.1, side * 0.12, side * 0.2);
+  }
+  const fingers = put(new THREE.Mesh(new THREE.SphereGeometry(0.04, 14, 12), marbleFace), 0, handY + 0.085, 0.256);
+  fingers.scale.set(0.42, 1.5, 0.62);
+  fingers.rotation.x = -0.06;
+
+  /* --- a very faint cool halo of light behind the head (no gold ring) --- */
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: b.T.halo, color: 0xffe6b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5,
+    map: b.T.halo, color: 0xdfe8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.16,
   }));
-  glow.position.set(0, y0 + 1.72, -0.03);
-  glow.scale.set(1.7, 1.7, 1);
+  glow.position.set(0, y0 + 1.66, -0.08);
+  glow.scale.set(1.45, 1.45, 1);
   g.add(glow);
 
   return g;
