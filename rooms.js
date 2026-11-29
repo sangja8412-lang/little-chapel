@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129232125';
-import { repeat } from './textures.js?v=261129232125';
-import { buildNicheStatue, buildGardenStatue, buildCorpus, statueMaterials } from './statue-kit.js?v=261129232125';
+import THREE from './three-loader.js?v=261129232341';
+import { repeat } from './textures.js?v=261129232341';
+import { buildNicheStatue, buildGardenStatue, buildCorpus, statueMaterials } from './statue-kit.js?v=261129232341';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -790,7 +790,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   b.box(0.16, 2.75, 0.14, bronze, 0, 5.05, rerZ + 0.13);
   b.box(1.55, 0.16, 0.14, bronze, 0, 5.75, rerZ + 0.13);
   const corpus = buildCorpus(statueMaterials(T), { height: 1.02 });
-  corpus.position.set(0, 5.07, rerZ + 0.3);
+  corpus.position.set(0, 5.245, rerZ + 0.3);
   b.group.add(corpus);
   // the plaque above the cross
   b.box(0.62, 0.16, 0.05, M.brass(0xd9b877), 0, 5.98, rerZ + 0.16);
