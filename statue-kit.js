@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130000416';
-import { repeat } from './textures.js?v=261130000416';
+import THREE from './three-loader.js?v=261130000818';
+import { repeat } from './textures.js?v=261130000818';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -921,13 +921,25 @@ export function buildCrucifix(T, {
   const corpusW = corpusHeight * aspect;
   const corpusGeo = new THREE.PlaneGeometry(corpusW, corpusHeight, 150, 200);
   const corpusMat = new THREE.MeshStandardMaterial({
-    color: 0xfff7ec, roughness: 0.56, metalness: 0.03, alphaTest: 0.45, envMapIntensity: 0.32, side: THREE.FrontSide,
+    color: 0xf0e5d4, roughness: 0.62, metalness: 0.02, alphaTest: 0.45, envMapIntensity: 0.25, side: THREE.FrontSide,
   });
   const corpus = mesh(corpusGeo, corpusMat);
   corpus.position.set(0, corpusTop - corpusHeight / 2, 0.105);
   corpus.castShadow = true;
   corpus.receiveShadow = true;
   group.add(corpus);
+
+  // the soft shadow the corpus throws onto the wood behind it
+  const shadowPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(corpusW * 1.08, corpusHeight * 1.05),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false }),
+  );
+  shadowPlane.position.set(0, corpus.position.y, 0.092);
+  group.add(shadowPlane);
+  new THREE.TextureLoader().load('./assets/corpus-jesus-shadow.png', (tex) => {
+    shadowPlane.material.alphaMap = tex;
+    shadowPlane.material.needsUpdate = true;
+  }, undefined, () => {});
 
   // keep the old bronze figure underneath until the photo corpus is ready
   const fallback = buildCorpus(statueMaterials(T), { height: corpusHeight * 0.9 });
