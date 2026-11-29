@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129225958';
-import { repeat } from './textures.js?v=261129225958';
+import THREE from './three-loader.js?v=261129230209';
+import { repeat } from './textures.js?v=261129230209';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -654,12 +654,12 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.add(key);
 
   // the statue on its turned stone plinth
-  const base = plinth(mats, { r: 0.29, h: 0.19 });
+  const base = plinth(mats, { r: 0.3, h: 0.24 });
   base.position.y = 0.16;
   group.add(base);
 
   const figure = kind === 'joseph' ? standingJoseph(mats) : standingMadonna(mats, { withChild: kind !== 'madonna-open' });
-  figure.position.y = 0.16 + 0.19;
+  figure.position.y = 0.16 + 0.24;
   figure.rotation.y = 0.18;
   group.add(figure);
 
