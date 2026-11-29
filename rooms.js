@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129235852';
-import { repeat } from './textures.js?v=261129235852';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261129235852';
+import THREE from './three-loader.js?v=261130000122';
+import { repeat } from './textures.js?v=261130000122';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130000122';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -802,6 +802,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   scene.add(corpusLight.target);
   b.anim.push((t) => { corpusLight.intensity = 20.6 + Math.sin(t * 1.7) * 0.35; });
   crucifix.ready.then(() => { window.__CHAPEL_CORPUS_READY__ = true; });
+  window.__CHAPEL_CRUCIFIX__ = crucifix;
 
   /* --- triangular stained glass in the pediment above the reredos --- */
   const winBase = 7.0;
