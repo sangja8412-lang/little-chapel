@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130002108';
-import { repeat } from './textures.js?v=261130002108';
+import THREE from './three-loader.js?v=261130002542';
+import { repeat } from './textures.js?v=261130002542';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -878,10 +878,10 @@ function displaceRelief(geo, image, { base = 0.012, depth = 0.15, samples = 512 
  */
 export function buildCrucifix(T, {
   z = 0,
-  baseY = 0.62,
-  armY = 3.25,
-  armLength = 1.52,
-  corpusHeight = 1.58,
+  baseY = 0.78,
+  armY = 3.42,
+  armLength = 1.49,
+  corpusHeight = 1.55,
   corpusUrl = './assets/corpus-jesus.png',
   heightUrl = './assets/corpus-jesus-height.png',
 } = {}) {
@@ -921,7 +921,7 @@ export function buildCrucifix(T, {
   const corpusW = corpusHeight * aspect;
   const corpusGeo = new THREE.PlaneGeometry(corpusW, corpusHeight, 150, 200);
   const corpusMat = new THREE.MeshStandardMaterial({
-    color: 0xe9ddca, roughness: 0.64, metalness: 0.02, alphaTest: 0.45, envMapIntensity: 0.25, side: THREE.FrontSide,
+    color: 0xe8e0d2, roughness: 0.64, metalness: 0.02, alphaTest: 0.45, envMapIntensity: 0.25, side: THREE.FrontSide,
   });
   const corpus = mesh(corpusGeo, corpusMat);
   corpus.position.set(0, corpusTop - corpusHeight / 2, 0.105);
