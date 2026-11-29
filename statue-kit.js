@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129231339';
-import { repeat } from './textures.js?v=261129231339';
+import THREE from './three-loader.js?v=261129231506';
+import { repeat } from './textures.js?v=261129231506';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -120,7 +120,7 @@ function statueMaterials(T) {
     creamRobe: carved(T.marbleWhite, 0xf1e7d2, 0.42),
     skin: new THREE.MeshStandardMaterial({ color: 0xdcb693, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.45 }),
     skinShade: new THREE.MeshStandardMaterial({ color: 0xc9a17f, roughness: 0.66 }),
-    hair: new THREE.MeshStandardMaterial({ color: 0x4a3527, roughness: 0.85 }),
+    hair: new THREE.MeshStandardMaterial({ color: 0x5b4736, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.35 }),
     eye: new THREE.MeshStandardMaterial({ color: 0x2a1f19, roughness: 0.35 }),
     eyeWhite: new THREE.MeshStandardMaterial({ color: 0xf2ebdf, roughness: 0.4 }),
     gold: new THREE.MeshStandardMaterial({ color: 0xd6ad5f, metalness: 0.92, roughness: 0.3, emissive: 0x3a2606, emissiveIntensity: 0.4, envMapIntensity: 1.3 }),
@@ -292,9 +292,9 @@ function headGroup(mats, { painted = true, tilt = 0.14, beard = false } = {}) {
   g.add(lowerLip);
 
   if (beard) {
-    const beardMesh = mesh(new THREE.SphereGeometry(0.034, 22, 16), mats.hair);
-    beardMesh.position.set(0, -0.058, 0.030);
-    beardMesh.scale.set(0.98, 0.78, 0.72);
+    const beardMesh = mesh(new THREE.SphereGeometry(0.031, 22, 16), mats.hair);
+    beardMesh.position.set(0, -0.064, 0.028);
+    beardMesh.scale.set(0.98, 0.72, 0.66);
     g.add(beardMesh);
     const mouth = mesh(new THREE.SphereGeometry(0.01, 12, 10), mats.hair);
     mouth.position.set(0, -0.034, 0.054);
@@ -456,7 +456,7 @@ function figureBody({ mats, robeMat, mantleMat, veilMat, mantle = true, veil = t
       [0.206, 0.415], [0.216, 0.345], [0.226, 0.275], [0.236, 0.200], [0.244, 0.130],
       [0.250, 0.070], [0.253, 0.020],
     ], 76, {
-      phiStart: 1.2, phiLength: TAU - 2.4,
+      phiStart: 1.5, phiLength: TAU - 3.0,
       drape: { amp: 0.075, freq: 6, seed: seed + 2.6, heightAmp: (t) => 0.45 + 1.05 * t },
       hem: { amp: 0.024, freq: 5, seed: seed + 4.1, below: 0.05 },
     });
@@ -611,7 +611,7 @@ function standingJoseph(mats, { seed = 4.1, scale = 1 } = {}) {
   head.position.set(0, 0.898, 0.008);
   head.rotation.y = 0.1;
   g.add(head);
-  const hair = hairCap(mats, { r: 0.068, y: 0.008, z: -0.002 });
+  const hair = hairCap(mats, { r: 0.063, y: 0.004, z: -0.004 });
   hair.position.set(0, 0.902, 0.004);
   g.add(hair);
 
@@ -682,21 +682,10 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   shape.absarc(0, nicheH - archR, archR, 0, Math.PI, false);
   shape.lineTo(-nicheW / 2, 0);
   const back = mesh(new THREE.ShapeGeometry(shape, 32), backMat, { cast: false });
-  back.scale.set(0.9, 0.965, 1);
+  back.scale.set(0.82, 0.965, 1);
   back.position.set(0, 0.16, -0.1);
   back.receiveShadow = true;
   group.add(back);
-
-  // curved apse shell behind the statue so the niche has depth
-  const shell = mesh(
-    new THREE.CylinderGeometry(0.62, 0.62, nicheH + 0.3, 32, 1, true, Math.PI * 0.17, TAU - Math.PI * 0.34),
-    backMat,
-    { cast: false },
-  );
-  shell.material = backMat;
-  shell.position.set(0, 0.16 + (nicheH + 0.3) / 2, -0.1);
-  shell.scale.set(1.0, 1.0, 0.5);
-  group.add(shell);
 
   // arched moulding framing the niche
   const frameMat = new THREE.MeshStandardMaterial({ map: repeat(T.marble, 1, 1), color: 0xefe6d6, roughness: 0.5 });
