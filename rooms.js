@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129182938';
-import { repeat } from './textures.js?v=261129182938';
+import THREE from './three-loader.js?v=261129183123';
+import { repeat } from './textures.js?v=261129183123';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction

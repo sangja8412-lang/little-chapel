@@ -20,6 +20,10 @@ export class ChapelAudio {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx || this.ctx) return false;
     try { this.ctx = new Ctx(); } catch (error) { return false; }
+    // Stay silent (and let the phone keep its own music) until the user asks for sound.
+    if (this.ctx.state === 'running') {
+      try { this.ctx.suspend().catch(() => {}); } catch (error) { /* ignore */ }
+    }
     return true;
   }
 
