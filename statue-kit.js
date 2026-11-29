@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129235329';
-import { repeat } from './textures.js?v=261129235329';
+import THREE from './three-loader.js?v=261129235852';
+import { repeat } from './textures.js?v=261129235852';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -878,22 +878,22 @@ function displaceRelief(geo, image, { base = 0.012, depth = 0.15, samples = 512 
  */
 export function buildCrucifix(T, {
   z = 0,
-  baseY = 2.72,
-  armY = 6.3,
-  armLength = 2.06,
-  corpusHeight = 2.05,
+  baseY = 1.15,
+  armY = 5.15,
+  armLength = 2.0,
+  corpusHeight = 2.1,
   corpusUrl = './assets/corpus-jesus.png',
   heightUrl = './assets/corpus-jesus-height.png',
 } = {}) {
   const group = new THREE.Group();
   group.position.z = z;
 
-  const topY = armY + 0.31;
+  const topY = armY + 0.37;
   const ebony = new THREE.MeshStandardMaterial({
-    map: repeat(T.woodDark, 1.6, 5.5), color: 0x241a14, roughness: 0.4, metalness: 0.04, envMapIntensity: 0.55,
+    map: repeat(T.woodDark, 1.6, 5.5), color: 0x2b2019, roughness: 0.68, metalness: 0.03, envMapIntensity: 0.28,
   });
   const ebonyGrain = new THREE.MeshStandardMaterial({
-    map: repeat(T.woodDark, 4, 1.2), color: 0x2a1f18, roughness: 0.36, metalness: 0.04, envMapIntensity: 0.6,
+    map: repeat(T.woodDark, 4, 1.2), color: 0x30241b, roughness: 0.66, metalness: 0.03, envMapIntensity: 0.28,
   });
 
   const upright = mesh(timberGeometry(0.2, 0.17, topY - baseY), ebony);

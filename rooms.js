@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129235329';
-import { repeat } from './textures.js?v=261129235329';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261129235329';
+import THREE from './three-loader.js?v=261129235852';
+import { repeat } from './textures.js?v=261129235852';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261129235852';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -789,9 +789,9 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   const crucifix = buildCrucifix(T, { z: rerZ + 0.055 });
   b.group.add(crucifix.group);
   // warm sanctuary spot raking across the corpus so the relief reads as sculpture
-  const corpusLight = new THREE.SpotLight(0xfff1d8, 58, 12, 0.44, 0.85, 1.7);
-  corpusLight.position.set(-1.35, 7.55, -10.85);
-  corpusLight.target.position.set(0, 5.3, -13.32);
+  const corpusLight = new THREE.SpotLight(0xfff1d8, 21, 12, 0.5, 0.9, 1.7);
+  corpusLight.position.set(-1.5, 7.4, -11.05);
+  corpusLight.target.position.set(0, 4.6, -13.32);
   corpusLight.castShadow = true;
   corpusLight.shadow.mapSize.set(1024, 1024);
   corpusLight.shadow.camera.near = 0.6;
@@ -800,7 +800,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   corpusLight.shadow.radius = 2.5;
   scene.add(corpusLight);
   scene.add(corpusLight.target);
-  b.anim.push((t) => { corpusLight.intensity = 57 + Math.sin(t * 1.7) * 0.7; });
+  b.anim.push((t) => { corpusLight.intensity = 20.6 + Math.sin(t * 1.7) * 0.35; });
   crucifix.ready.then(() => { window.__CHAPEL_CORPUS_READY__ = true; });
 
   /* --- triangular stained glass in the pediment above the reredos --- */
