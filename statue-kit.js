@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129232341';
-import { repeat } from './textures.js?v=261129232341';
+import THREE from './three-loader.js?v=261129232536';
+import { repeat } from './textures.js?v=261129232536';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -113,11 +113,11 @@ function statueMaterials(T) {
     side: THREE.DoubleSide,
   });
   return {
-    whiteRobe: carved(T.marbleWhite, 0xeee7d8, 0.54),
+    whiteRobe: carved(T.marbleWhite, 0xe6dcc8, 0.6),
     whiteShade: carved(T.marbleWhite, 0xded6c6, 0.52),
     blueMantle: carved(T.marbleWhite, 0x829dc4, 0.48),
     brownRobe: carved(T.marbleWhite, 0x9a7040, 0.5),
-    creamRobe: carved(T.marbleWhite, 0xf1e7d2, 0.42),
+    creamRobe: carved(T.marbleWhite, 0xe9dcc2, 0.55),
     skin: new THREE.MeshStandardMaterial({ color: 0xdcb693, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.45 }),
     skinShade: new THREE.MeshStandardMaterial({ color: 0xc9a17f, roughness: 0.66 }),
     hair: new THREE.MeshStandardMaterial({ color: 0x5b4736, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.35 }),
@@ -570,7 +570,7 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
     const swaddle = mesh(lathe([
       [0.0, -0.105], [0.046, -0.10], [0.056, -0.07], [0.058, -0.03], [0.055, 0.01],
       [0.048, 0.045], [0.036, 0.068], [0.0, 0.074],
-    ], 40, { drape: { amp: 0.032, freq: 6, seed: 8.2 } }), mats.creamRobe);
+    ], 40, { drape: { amp: 0.032, freq: 6, seed: 8.2 } }), painted ? mats.blueMantle : mats.whiteShade);
     child.add(swaddle);
     const childHead = mesh(new THREE.SphereGeometry(0.036, 22, 18), painted ? mats.skin : mats.whiteRobe);
     childHead.position.set(0, 0.098, 0.01);
@@ -725,7 +725,7 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   group.add(shadow);
 
   // warm downlight in the niche
-  const spot = new THREE.SpotLight(0xffdcae, 10, 11, 0.38, 0.7, 1.4);
+  const spot = new THREE.SpotLight(0xffdcae, 8, 11, 0.4, 0.72, 1.35);
   spot.position.set(0.45, 3.7, 1.5);
   spot.target.position.set(0, 1.15, -0.05);
   group.add(spot.target);
