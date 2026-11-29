@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129211138';
-import { repeat } from './textures.js?v=261129211138';
+import THREE from './three-loader.js?v=261129211429';
+import { repeat } from './textures.js?v=261129211429';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -502,42 +502,16 @@ function maryStatue(b, x, z) {
     put(layer, 0, y0 + lift, 0);
   }
 
-  /* --- soft back drape of the veil, falling past the waist --- */
-  const backDrape = new THREE.Mesh(drapeLathe([
-    [0.30, 1.13], [0.305, 1.02], [0.312, 0.9], [0.318, 0.76],
-    [0.322, 0.62], [0.318, 0.5], [0.308, 0.4],
-  ], 40, { phiStart: 1.15, phiLength: TAU - 2.3, foldAmp: 0.05, foldFreq: 7, seed: 5.3 }), marbleSoft);
-  backDrape.scale.set(1.04, 1, 1.02);
-  put(backDrape, 0, y0, 0);
-
-  /* --- waist cord --- */
-  put(new THREE.Mesh(new THREE.TorusGeometry(0.213, 0.011, 8, 40), marbleSoft), 0, y0 + 0.985, 0, { rx: Math.PI / 2 });
-
-  /* --- shoulders under the veil, so the figure reads as head, arms and robe --- */
-  const shoulders = new THREE.Mesh(drapeLathe([
-    [0.238, 1.34], [0.246, 1.3], [0.24, 1.24], [0.226, 1.18], [0.216, 1.12],
-  ], 40, { foldAmp: 0.03, foldFreq: 8, seed: 7.1 }), marbleSoft);
-  shoulders.scale.set(1.02, 1, 1.0);
-  put(shoulders, 0, y0, 0);
-
-  /* --- veil over the crown, open in front so the face shows --- */
-  const veil = new THREE.Mesh(drapeLathe([
-    [0.02, 1.664], [0.072, 1.646], [0.122, 1.602], [0.15, 1.535],
-    [0.157, 1.465], [0.171, 1.395], [0.199, 1.325], [0.243, 1.245],
-    [0.288, 1.155], [0.313, 1.06], [0.323, 0.94], [0.328, 0.82],
-  ], 46, { phiStart: 1.14, phiLength: TAU - 2.28, foldAmp: 0.042, foldFreq: 9, seed: 2.9 }), marble);
-  veil.scale.set(1.02, 1, 1.0);
-  put(veil, 0, y0, 0);
-
-  /* --- veil panels framing the cheeks and falling over the shoulders --- */
-  for (const side of [-1, 1]) {
-    const panel = put(new THREE.Mesh(drapeLathe([
-      [0.128, 0.0], [0.132, -0.08], [0.136, -0.18], [0.134, -0.3],
-      [0.128, -0.42], [0.118, -0.54], [0.104, -0.64], [0.088, -0.7],
-    ], 20, { foldAmp: 0.05, foldFreq: 5, seed: side > 0 ? 1.1 : 3.4 }), marbleSoft), side * 0.132, y0 + 1.5, 0.028);
-    panel.rotation.set(0.04, side * 0.5, side * 0.05);
-    panel.scale.set(1, 1, 0.68);
-  }
+  /* --- one continuous mantle: over the crown, down the shoulders, to the hem --- */
+  const mantle = new THREE.Mesh(drapeLathe([
+    [0.0, 1.70], [0.045, 1.685], [0.092, 1.655], [0.126, 1.60],
+    [0.148, 1.535], [0.16, 1.465], [0.17, 1.395], [0.185, 1.325],
+    [0.205, 1.245], [0.226, 1.16], [0.245, 1.07], [0.262, 0.97],
+    [0.278, 0.86], [0.293, 0.74], [0.308, 0.61], [0.322, 0.47],
+    [0.338, 0.32], [0.352, 0.17], [0.362, 0.06], [0.362, 0.0],
+  ], 54, { phiStart: 1.02, phiLength: TAU - 2.04, foldAmp: 0.045, foldFreq: 11, seed: 2.9 }), marble);
+  mantle.scale.set(1.02, 1, 1.0);
+  put(mantle, 0, y0, 0);
 
   /* --- head: gently bowed, peaceful downward gaze --- */
   const headG = new THREE.Group();
