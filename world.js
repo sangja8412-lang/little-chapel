@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129171646';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129171646';
-import { createTextures } from './textures.js?v=261129171646';
+import THREE from './three-loader.js?v=261129172101';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129172101';
+import { createTextures } from './textures.js?v=261129172101';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -65,10 +65,7 @@ function buildCharacter(T) {
   scarf.position.y = 0.56;
   scarf.castShadow = true;
   spine.add(scarf);
-  const scarfEnd = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.035), mats.scarf);
-  scarfEnd.position.set(0.06, 0.4, -0.17);
-  scarfEnd.rotation.set(-0.08, 0, 0.12);
-  spine.add(scarfEnd);
+
 
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.09, 10), mats.skin);
   neck.position.y = 0.58;
@@ -78,32 +75,32 @@ function buildCharacter(T) {
   headPivot.position.y = 0.63;
   spine.add(headPivot);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 14), mats.skin);
-  head.scale.set(0.94, 1.05, 0.95);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.132, 18, 14), mats.skin);
+  head.scale.set(0.95, 1.04, 0.95);
   head.position.y = 0.125;
   head.castShadow = true;
   headPivot.add(head);
 
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.128, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), mats.hair);
-  hair.position.y = 0.14;
-  hair.scale.set(0.96, 1.04, 0.98);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.132, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.44), mats.hair);
+  hair.position.y = 0.145;
+  hair.scale.set(0.98, 1.06, 1.0);
   hair.castShadow = true;
   headPivot.add(hair);
-  const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.126, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.3), mats.hair);
-  fringe.position.set(0, 0.12, -0.035);
-  fringe.rotation.x = -0.32;
+  const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.2), mats.hair);
+  fringe.position.set(0, 0.145, -0.02);
+  fringe.rotation.x = -0.5;
   headPivot.add(fringe);
 
   for (const side of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), mats.skin);
-    ear.position.set(side * 0.118, 0.12, 0);
+    ear.position.set(side * 0.125, 0.12, 0);
     headPivot.add(ear);
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), mats.eye);
-    eye.position.set(side * 0.045, 0.135, -0.108);
+    eye.position.set(side * 0.047, 0.135, -0.116);
     eye.scale.set(1, 1.15, 0.6);
     headPivot.add(eye);
     const brow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.01), mats.hair);
-    brow.position.set(side * 0.045, 0.163, -0.108);
+    brow.position.set(side * 0.047, 0.163, -0.116);
     headPivot.add(brow);
   }
 

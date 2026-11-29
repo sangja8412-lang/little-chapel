@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129171646';
-import { repeat } from './textures.js?v=261129171646';
+import THREE from './three-loader.js?v=261129172101';
+import { repeat } from './textures.js?v=261129172101';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -762,7 +762,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   b.ring(0, -10.2, 1.05, 0xffe0a8, 0.4);
 
   // reredos
-  b.box(11, 5.6, 0.45, M.woodDark(6, 3), 0, 2.8 + 0.45, Z0 + 0.28);
+  b.box(11, 5.6, 0.45, M.wood(6, 3, 0xc79a6a), 0, 2.8 + 0.45, Z0 + 0.28);
   b.box(6.4, 3.9, 0.3, M.gold(), 0, 3.1, Z0 + 0.52);
   b.box(6.0, 3.5, 0.22, M.dark(0x201811), 0, 3.1, Z0 + 0.56);
   const icon = b.add(new THREE.PlaneGeometry(5.6, 3.1), new THREE.MeshStandardMaterial({
@@ -966,6 +966,11 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   const fill = new THREE.DirectionalLight(0x93b5e8, 0.85);
   fill.position.set(-10, 10, 8);
   scene.add(fill);
+  const altarSpot = new THREE.SpotLight(0xffd8a4, 34, 20, 0.55, 0.65, 1.5);
+  altarSpot.position.set(0, 9.0, -14.4);
+  altarSpot.target.position.set(0, 1.1, -12.0);
+  scene.add(altarSpot);
+  scene.add(altarSpot.target);
 
   // wall sconces
   for (const side of [-1, 1]) {

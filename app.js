@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261129171646';
-import { ChapelAudio } from './audio.js?v=261129171646';
+import { ChapelWorld } from './world.js?v=261129172101';
+import { ChapelAudio } from './audio.js?v=261129172101';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -323,6 +323,7 @@ function sitAt(seat) {
   S.sitTarget = 1;
   S.sitOn = true;
   S.facing = seat.facing;
+  S.camYaw = seat.facing;
   audio.chime();
   updateActionBar();
 }
