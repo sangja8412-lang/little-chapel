@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261129174845';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129174845';
-import { createTextures } from './textures.js?v=261129174845';
+import THREE from './three-loader.js?v=261129180157';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261129180157';
+import { createTextures } from './textures.js?v=261129180157';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -42,33 +42,47 @@ function buildCharacter(T) {
   const spine = new THREE.Group();
   hips.add(spine);
 
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.168, 0.46, 14), mats.coat);
-  torso.position.y = 0.25;
+  // One smooth coat body: flared hem, soft waist, chest, gently sloping shoulders.
+  const coatProfile = [
+    [0.0, -0.04], [0.156, -0.04], [0.172, -0.005], [0.174, 0.05],
+    [0.166, 0.11], [0.157, 0.16], [0.155, 0.21], [0.160, 0.27],
+    [0.169, 0.33], [0.174, 0.38], [0.170, 0.425], [0.154, 0.462],
+    [0.116, 0.487], [0.066, 0.499], [0.0, 0.502],
+  ];
+  const torso = new THREE.Mesh(
+    new THREE.LatheGeometry(coatProfile.map(([r, y]) => new THREE.Vector2(r, y)), 28),
+    mats.coat,
+  );
+  torso.scale.set(1.15, 1, 0.88);
   torso.castShadow = true;
+  torso.receiveShadow = true;
   spine.add(torso);
 
-  const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.18, 0.09, 14), mats.coatDark);
-  hem.position.y = 0.02;
+  // soft ribbed hem (no hard ring edge)
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.166, 0.013, 8, 30), mats.coatDark);
+  hem.rotation.x = Math.PI / 2;
+  hem.position.y = -0.028;
+  hem.scale.set(1.15, 0.88, 1);
   spine.add(hem);
 
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.171, 0.173, 0.045, 14), mats.coatDark);
-  belt.position.y = 0.13;
-  spine.add(belt);
+  // crew neckline: a thin edging so the neck reads as skin, not as a collar
+  const neckline = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.011, 8, 26), mats.coatDark);
+  neckline.rotation.x = Math.PI / 2;
+  neckline.position.y = 0.498;
+  spine.add(neckline);
 
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.148, 14, 10), mats.coat);
-  chest.scale.set(1, 0.66, 0.88);
-  chest.position.y = 0.44;
-  chest.castShadow = true;
-  spine.add(chest);
+  // rounded shoulder yoke blending torso into the arms
+  for (const side of [-1, 1]) {
+    const yoke = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 12), mats.coat);
+    yoke.scale.set(1.32, 0.72, 0.95);
+    yoke.position.set(side * 0.108, 0.432, 0);
+    yoke.castShadow = true;
+    spine.add(yoke);
+  }
 
-  const scarf = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.085, 12), mats.scarf);
-  scarf.position.y = 0.545;
-  scarf.castShadow = true;
-  spine.add(scarf);
-
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.09, 10), mats.skin);
-  neck.position.y = 0.58;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.062, 0.12, 14), mats.skin);
+  neck.position.y = 0.556;
+  neck.castShadow = true;
   spine.add(neck);
 
   const headPivot = new THREE.Group();
@@ -117,21 +131,31 @@ function buildCharacter(T) {
   for (const side of [-1, 1]) {
     const key = side < 0 ? 'L' : 'R';
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.198, 0.42, 0);
+    shoulder.position.set(side * 0.196, 0.418, 0);
     spine.add(shoulder);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.21, 4, 10), mats.sleeve);
-    upper.position.y = -0.135;
+    const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 10), mats.sleeve);
+    deltoid.scale.set(1, 0.96, 1);
+    deltoid.position.y = -0.012;
+    deltoid.castShadow = true;
+    shoulder.add(deltoid);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.2, 6, 12), mats.sleeve);
+    upper.position.y = -0.132;
     upper.castShadow = true;
     shoulder.add(upper);
     const elbow = new THREE.Group();
-    elbow.position.y = -0.275;
+    elbow.position.y = -0.272;
     shoulder.add(elbow);
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.185, 4, 10), mats.sleeve);
-    fore.position.y = -0.125;
+    const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.051, 12, 10), mats.sleeve);
+    elbowJoint.position.y = 0.004;
+    elbowJoint.castShadow = true;
+    elbow.add(elbowJoint);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.18, 6, 12), mats.sleeve);
+    fore.position.y = -0.118;
     fore.castShadow = true;
     elbow.add(fore);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.04, 10), mats.coatDark);
-    cuff.position.y = -0.24;
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.011, 8, 20), mats.coatDark);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.y = -0.238;
     elbow.add(cuff);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mats.skin);
     hand.position.y = -0.275;
@@ -141,26 +165,30 @@ function buildCharacter(T) {
     arms[key] = { shoulder, elbow, hand };
 
     const hip = new THREE.Group();
-    hip.position.set(side * 0.088, 0, 0);
+    hip.position.set(side * 0.085, 0, 0);
     hips.add(hip);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.25, 4, 10), mats.trouser);
-    thigh.position.y = -0.195;
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.28, 6, 12), mats.trouser);
+    thigh.position.y = -0.21;
     thigh.castShadow = true;
     hip.add(thigh);
     const knee = new THREE.Group();
-    knee.position.y = -0.4;
+    knee.position.y = -0.44;
     hip.add(knee);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.25, 4, 10), mats.trouser);
-    shin.position.y = -0.185;
+    const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(0.063, 12, 10), mats.trouser);
+    kneeJoint.position.y = 0.0;
+    kneeJoint.castShadow = true;
+    knee.add(kneeJoint);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.3, 6, 12), mats.trouser);
+    shin.position.y = -0.19;
     shin.castShadow = true;
     knee.add(shin);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.085, 0.24), mats.shoe);
-    shoe.position.set(0, -0.355, -0.045);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.082, 0.235), mats.shoe);
+    shoe.position.set(0, -0.401, -0.045);
     shoe.castShadow = true;
     knee.add(shoe);
-    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mats.shoe);
-    toe.scale.set(1, 0.75, 1.2);
-    toe.position.set(0, -0.362, -0.16);
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.053, 10, 8), mats.shoe);
+    toe.scale.set(1, 0.72, 1.2);
+    toe.position.set(0, -0.406, -0.158);
     knee.add(toe);
     legs[key] = { hip, knee, shoe };
   }

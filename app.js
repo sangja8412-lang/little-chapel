@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261129174845';
-import { ChapelAudio } from './audio.js?v=261129174845';
+import { ChapelWorld } from './world.js?v=261129180157';
+import { ChapelAudio } from './audio.js?v=261129180157';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -366,7 +366,7 @@ function startPrayer(label) {
   $('#prayerText').textContent = PRAYER_TEXT;
   card.hidden = false;
   requestAnimationFrame(() => card.classList.add('on'));
-  audio.bell(1, 0.09);
+  audio.bell(1, 0.15);
   updateActionBar();
 }
 
@@ -381,7 +381,7 @@ function stopPrayer(save = true) {
     savePrayer(S.prayLabel);
     updateBadge();
     toast('기도를 마음에 담았어요.');
-    audio.bell(1.5, 0.05);
+    audio.bell(1.5, 0.09);
   }
   updateActionBar();
 }
@@ -436,7 +436,7 @@ function lightCandle() {
   setTimeout(() => {
     world.addCandle();
     audio.candle();
-    audio.bell(2.0, 0.05);
+    audio.bell(2.0, 0.09);
     savePrayer('기도 초 봉헌');
     updateBadge();
     toast('초를 밝혔어요. 그 마음이 머물러 있기를.');
@@ -477,7 +477,7 @@ function openRosary(step) {
         else {
           savePrayer('묵주기도 한 단');
           updateBadge();
-          audio.bell(1.2, 0.09);
+          audio.bell(1.2, 0.15);
           toast('한 단을 마쳤어요. 마음이 조용해지기를.');
         }
       },
@@ -582,7 +582,7 @@ function enterRoom(index, point, done) {
     S.nearStation = null;
     world.snapCamera(S.x, S.z, S.facing);
     updateSpaceLabel();
-    audio.bell(index === 1 ? 1 : 0.82, 0.07);
+    audio.bell(index === 1 ? 1 : 0.82, 0.12);
     setTimeout(() => {
       $('#fade').classList.remove('on');
       S.transitioning = false;
@@ -674,6 +674,13 @@ function updateBadge() {
 }
 
 /* ------------------------------- action bar ------------------------------- */
+
+function applySoundButton(on) {
+  const button = $('#soundBtn');
+  button.setAttribute('aria-pressed', on ? 'true' : 'false');
+  button.textContent = on ? '🔈' : '🔇';
+  button.setAttribute('aria-label', on ? '소리 끄기' : '소리 켜기');
+}
 
 function updateActionBar() {
   const bar = $('#actionBar');
@@ -894,10 +901,18 @@ function tryMove(dx, dz) {
 }
 
 let lastHud = '';
+let lastOverlay = '';
 function updateHud() {
   const chip = $('#chip');
   const station = S.nearStation;
   const showChip = Boolean(station) && !S.sheetOpen && !S.transitioning && !S.praying && S.sit < 0.6;
+  const overlay = `${S.praying}|${S.sheetOpen}`;
+  if (overlay !== lastOverlay) {
+    lastOverlay = overlay;
+    const app = $('#app');
+    app.classList.toggle('is-praying', S.praying);
+    app.classList.toggle('is-sheet', S.sheetOpen);
+  }
   const signature = `${showChip}|${station ? station.id : ''}`;
   if (signature !== lastHud) {
     lastHud = signature;
@@ -931,16 +946,29 @@ function boot() {
   setupJoystick();
   setupCanvas();
   setupKeyboard();
+  // Unlock the audio context on the first real touch so a later enable is instant.
+  const unlockOnce = () => { audio.unlock(); };
+  window.addEventListener('pointerdown', unlockOnce, { capture: true, once: true, passive: true });
+  window.addEventListener('touchstart', unlockOnce, { capture: true, once: true, passive: true });
 
   $('#spaceBtn').addEventListener('click', openSpaceMenu);
   $('#recordBtn').addEventListener('click', openRecords);
-  $('#soundBtn').addEventListener('click', async () => {
-    const on = await audio.setEnabled(!audio.enabled);
-    const button = $('#soundBtn');
-    button.setAttribute('aria-pressed', on ? 'true' : 'false');
-    button.textContent = on ? '🔈' : '🔇';
-    button.setAttribute('aria-label', on ? '소리 끄기' : '소리 켜기');
-    toast(on ? '성당의 울림과 종소리를 켰어요.' : '소리를 껐어요.');
+  $('#soundBtn').addEventListener('click', () => {
+    const on = !audio.enabled;
+    if (on) {
+      // iOS Safari: the context must be created/resumed inside this gesture,
+      // so unlock() is the very first thing the handler does, before any await.
+      audio.unlock();
+      audio.setEnabled(true);
+    } else {
+      audio.setEnabled(false);
+    }
+    applySoundButton(on);
+    if (on) {
+      toast('성당의 울림과 종소리를 켰어요. 아이폰 무음 모드가 꺼져 있는지 확인해 주세요.', 4200);
+    } else {
+      toast('소리를 껐어요.');
+    }
   });
   $('#chip').addEventListener('click', () => triggerStation(S.nearStation));
   $('#sheetBackdrop').addEventListener('click', (event) => {

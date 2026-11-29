@@ -12,14 +12,39 @@ export class ChapelAudio {
     this.lastStep = 0;
   }
 
-  async start() {
+  /**
+   * Must be called synchronously from a real click/touch handler.
+   * iOS Safari only lets an AudioContext start inside the gesture itself,
+   * so this creates it and resumes it before anything is awaited.
+   */
+  unlock() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return false;
+    if (!this.ctx) this.ctx = new Ctx();
+    const ctx = this.ctx;
+    // iOS sometimes leaves it 'suspended' after creation or a background trip.
+    if (ctx.state !== 'running') {
+      try { ctx.resume(); } catch (error) { /* the gesture may already be gone */ }
+    }
+    // A silent buffer played inside the gesture also wakes the output on iOS.
+    try {
+      const buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch (error) { /* not fatal */ }
+    return true;
+  }
+
+  /** Builds the graph. Synchronous on purpose: called inside the same gesture. */
+  start() {
     if (this.started) {
-      if (this.ctx && this.ctx.state === 'suspended') await this.ctx.resume();
+      if (this.ctx && this.ctx.state !== 'running') { try { this.ctx.resume(); } catch (error) { /* ignore */ } }
       return;
     }
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    this.ctx = new Ctx();
+    this.unlock();
+    if (!this.ctx) return;
     this.started = true;
     const ctx = this.ctx;
 
@@ -31,7 +56,7 @@ export class ChapelAudio {
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = this.impulse(3.2, 2.4);
     this.reverbGain = ctx.createGain();
-    this.reverbGain.gain.value = 0.85;
+    this.reverbGain.gain.value = 0.95;
     this.reverb.connect(this.reverbGain);
     this.reverbGain.connect(this.master);
 
@@ -77,7 +102,7 @@ export class ChapelAudio {
     noiseFilter.frequency.value = 520;
     noiseFilter.Q.value = 0.5;
     const noiseGain = ctx.createGain();
-    noiseGain.gain.value = 0.012;
+    noiseGain.gain.value = 0.022;
     noise.connect(noiseFilter);
     noiseFilter.connect(noiseGain);
     noiseGain.connect(this.reverb);
@@ -119,27 +144,36 @@ export class ChapelAudio {
     const now = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(now);
     this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
-    this.master.gain.linearRampToValueAtTime(value, now + 1.4);
+    this.master.gain.linearRampToValueAtTime(value, now + 1.2);
     if (this.padGain) {
       this.padGain.gain.cancelScheduledValues(now);
       this.padGain.gain.setValueAtTime(this.padGain.gain.value, now);
-      this.padGain.gain.linearRampToValueAtTime(value > 0 ? 0.055 : 0, now + 2.0);
+      this.padGain.gain.linearRampToValueAtTime(value > 0 ? 0.13 : 0, now + 2.0);
     }
+    if (value > 0 && this.ctx.state !== 'running') { try { this.ctx.resume(); } catch (error) { /* ignore */ } }
   }
 
-  async setEnabled(on) {
+  /** Synchronous so iOS keeps the gesture that turned the sound on. */
+  setEnabled(on) {
     this.enabled = on;
     if (on) {
-      await this.start();
-      this.ramp(0.9);
-    } else {
+      this.unlock();
+      this.start();
+      this.ramp(0.95);
+    } else if (this.master) {
       this.ramp(0);
     }
     return this.enabled;
   }
 
-  bell(pitch = 1, gain = 0.16) {
+  /** Kept for older callers. */
+  async enable(on) {
+    return this.setEnabled(on);
+  }
+
+  bell(pitch = 1, gain = 0.28) {
     if (!this.ctx || !this.enabled) return;
+    if (this.ctx.state !== 'running') { try { this.ctx.resume(); } catch (error) { /* ignore */ } }
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const partials = [1, 2.01, 2.98, 4.03, 5.42];
@@ -174,7 +208,7 @@ export class ChapelAudio {
     filter.Q.value = 0.9;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, now);
-    g.gain.linearRampToValueAtTime(0.09, now + 0.06);
+    g.gain.linearRampToValueAtTime(0.17, now + 0.06);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
     src.connect(filter);
     filter.connect(g);
@@ -193,10 +227,10 @@ export class ChapelAudio {
     src.buffer = this.noiseBuffer(0.2);
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 420;
+    filter.frequency.value = 520;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.05, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
     src.connect(filter);
     filter.connect(g);
     g.connect(this.reverb);
@@ -207,6 +241,6 @@ export class ChapelAudio {
 
   chime() {
     if (!this.ctx || !this.enabled) return;
-    this.bell(2.4, 0.035);
+    this.bell(2.4, 0.06);
   }
 }
