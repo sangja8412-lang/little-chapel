@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129174610';
-import { repeat } from './textures.js?v=261129174610';
+import THREE from './three-loader.js?v=261129174616';
+import { repeat } from './textures.js?v=261129174616';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -260,7 +260,7 @@ function tree(b, x, z, scale = 1, seed = 0) {
   const rand = mulberryLocal(seed + 3);
   const trunkH = 2.4 * scale;
   b.cyl(0.12 * scale, 0.2 * scale, trunkH, 7, b.M.woodDark(1, 1), x, trunkH / 2, z);
-  const tones = [0x406b48, 0x4c7a52, 0x35594040 & 0xffffff, 0x57885c, 0x3a6145];
+  const tones = [0x406b48, 0x4c7a52, 0x355940, 0x57885c, 0x3a6145];
   const blobs = 5;
   for (let i = 0; i < blobs; i += 1) {
     const r = (1.35 - i * 0.13) * scale;
@@ -273,7 +273,7 @@ function tree(b, x, z, scale = 1, seed = 0) {
       pos.setXYZ(v, pos.getX(v) * n, pos.getY(v) * (0.78 + rand() * 0.22), pos.getZ(v) * n);
     }
     geo.computeVertexNormals();
-    b.add(geo, b.M.leaf(tones[i % tones.length]), {
+    b.add(geo, b.M.leaf(tones[i % tones.length], false), {
       x: x + Math.cos(angle) * spread,
       y: trunkH + (i === 0 ? 0.55 : 0.25 + (i % 3) * 0.55) * scale,
       z: z + Math.sin(angle) * spread,
