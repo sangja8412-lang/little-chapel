@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129230548';
-import { repeat } from './textures.js?v=261129230548';
+import THREE from './three-loader.js?v=261129230647';
+import { repeat } from './textures.js?v=261129230647';
 
 /* ------------------------------------------------------------------ *
  *  작은 기도실 — sculpture kit
@@ -529,7 +529,7 @@ function standingMadonna(mats, { withChild = true, painted = true, seed = 3, sca
   hair.position.set(0.004, 0.902, 0.006);
   g.add(hair);
 
-  const h = halo(mats, { r: 0.104, y: 0.958, z: -0.055, tilt: -0.32 });
+  const h = halo(mats, { r: 0.096, y: 0.936, z: -0.06, tilt: -0.34 });
   h.position.x = 0.004;
   g.add(h);
 
@@ -653,7 +653,7 @@ function standingJoseph(mats, { seed = 4.1, scale = 1 } = {}) {
  * An arched wall niche with a plinth, a lit statue and a soft contact shadow.
  * kind: 'madonna' | 'joseph'
  */
-export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 1.02 } = {}) {
+export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 1.6 } = {}) {
   const T = b.T;
   const mats = statueMaterials(T);
   const group = new THREE.Group();
@@ -710,7 +710,9 @@ export function buildNicheStatue(b, kind, { x, z, y = 0.45, facing = 0, scale = 
   base.position.y = 0.16;
   group.add(base);
 
-  const figure = kind === 'joseph' ? standingJoseph(mats) : standingMadonna(mats, { withChild: kind !== 'madonna-open' });
+  const figure = kind === 'joseph'
+    ? standingJoseph(mats, { scale: scale / 1.02 })
+    : standingMadonna(mats, { withChild: kind !== 'madonna-open', scale: scale / 1.02 });
   figure.position.y = 0.16 + 0.26;
   figure.rotation.y = 0.18;
   group.add(figure);
