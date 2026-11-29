@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261129172859';
-import { ChapelAudio } from './audio.js?v=261129172859';
+import { ChapelWorld } from './world.js?v=261129173028';
+import { ChapelAudio } from './audio.js?v=261129173028';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -565,11 +565,11 @@ function enterRoom(index, point, done) {
   S.sit = 0;
   S.sitTarget = 0;
   S.seat = null;
+  const spawn = point || entryPoint(index);
   $('#fade').classList.add('on');
   setTimeout(() => {
     S.room = index;
     world.setRoom(index);
-    const spawn = point || entryPoint(index);
     S.x = spawn.x;
     S.z = spawn.z;
     S.facing = spawn.facing;
