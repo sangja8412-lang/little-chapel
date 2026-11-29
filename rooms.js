@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261129173331';
-import { repeat } from './textures.js?v=261129173331';
+import THREE from './three-loader.js?v=261129173508';
+import { repeat } from './textures.js?v=261129173508';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1124,7 +1124,7 @@ export function buildGarden(scene, M, T) {
   // path lamps
   lampPost(b, -2.6, 8.5, 2.6);
   lampPost(b, 2.8, 3.0, 2.6);
-  lampPost(b, -2.4, -1.2, 2.6);
+  lampPost(b, -4.8, -2.4, 2.6);
   // benches looking at the statue
   bench(b, -4.4, -4.2, 0.45, '의자에 앉기');
   bench(b, 4.6, -4.4, -0.5, '의자에 앉기');
