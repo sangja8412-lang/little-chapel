@@ -1513,36 +1513,36 @@ export function buildCourtyard(scene, M, T) {
   facadeMesh.castShadow = true;
   facadeMesh.receiveShadow = true;
   b.group.add(facadeMesh);
-  // 문 뒤 작은 현관 — 문이 열리면 검은 허공이 아니라 따뜻한 성전 입구가 보인다.
+  // 문 뒤로 길게 이어지는 현관 — 문이 열리면 검은 허공이 아니라 빛이 새는 성전 안이 보인다.
   const vestZ0 = frontZ - 0.95;
-  const vestZ1 = frontZ - 4.8;
+  const vestZ1 = frontZ - 7.8;
   const vestD = vestZ0 - vestZ1;
-  b.box(3.9, 0.2, vestD, M.stoneFloor(3, 6, 0xd6cdbd), 0, -0.1, (vestZ0 + vestZ1) / 2, { cast: false });
+  b.box(3.9, 0.2, vestD, M.stoneFloor(3, 9, 0xbfb6a6), 0, -0.1, (vestZ0 + vestZ1) / 2, { cast: false });
   for (const side of [-1, 1]) {
-    b.box(0.24, 5.95, vestD, M.stone(3, 2, 0xcdc2b0), side * 1.86, 2.97, (vestZ0 + vestZ1) / 2);
+    b.box(0.24, 5.95, vestD, M.stone(3, 4, 0x8f8677), side * 1.86, 2.97, (vestZ0 + vestZ1) / 2);
   }
-  b.box(3.98, 0.24, vestD, M.stone(3, 2, 0xb9ad9b), 0, 5.95, (vestZ0 + vestZ1) / 2, { cast: false });
+  b.box(3.98, 0.24, vestD, M.stone(3, 4, 0x7d7468), 0, 5.95, (vestZ0 + vestZ1) / 2, { cast: false });
   // 안쪽 들머리: 성전 안의 빛이 새어 나오는 벽과 그 앞에 놓인 장의자 실루엣
-  b.box(3.9, 5.95, 0.24, M.stone(3, 2, 0xd9cfbe), 0, 2.97, vestZ1 - 0.12);
+  b.box(3.9, 5.95, 0.24, M.stone(3, 3, 0xb9af9d), 0, 2.97, vestZ1 - 0.12);
   const glowMat = new THREE.MeshBasicMaterial({
-    map: T.poolWarm, color: 0xffcf92, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false,
+    map: T.poolWarm, color: 0xffd8a2, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false,
   });
-  const inner = b.add(new THREE.PlaneGeometry(3.9, 4.8), glowMat, { x: 0, y: 2.6, z: vestZ1 + 0.04, cast: false, receive: false });
+  const inner = b.add(new THREE.PlaneGeometry(3.9, 4.6), glowMat, { x: 0, y: 2.5, z: vestZ1 + 0.04, cast: false, receive: false });
   inner.renderOrder = 1;
   // 문 너머로 보이는 장의자 한 줄 — 열린 문이 '빈 허공'으로 보이지 않게 한다.
-  const pewSil = M.wood(2, 1, 0x6b4526);
-  b.box(3.5, 0.14, 0.62, pewSil, 0, 0.52, vestZ1 + 1.5, { cast: false });
-  b.box(3.5, 0.86, 0.12, pewSil, 0, 0.99, vestZ1 + 1.82, { cast: false });
+  const pewSil = M.wood(2, 1, 0x4d3220);
+  b.box(3.4, 0.14, 0.62, pewSil, 0, 0.52, vestZ1 + 2.2, { cast: false });
+  b.box(3.4, 0.86, 0.12, pewSil, 0, 0.99, vestZ1 + 2.52, { cast: false });
   for (const side of [-1, 1]) {
-    b.box(0.12, 1.15, 0.7, pewSil, side * 1.72, 0.58, vestZ1 + 1.5, { cast: false });
+    b.box(0.12, 1.15, 0.7, pewSil, side * 1.67, 0.58, vestZ1 + 2.2, { cast: false });
   }
   // 성전 안의 촛불 두 자루 — 문 너머로 깜박이는 온기
   for (const x of [-1.15, 0.1]) {
-    b.cyl(0.032, 0.04, 0.52, 8, M.brass(0xd8b878), x, 0.26, vestZ1 + 2.3);
-    b.candle(x, vestZ1 + 2.3, 0.52, 1.15, false);
+    b.cyl(0.032, 0.04, 0.52, 8, M.brass(0xd8b878), x, 0.26, vestZ1 + 3.1);
+    b.candle(x, vestZ1 + 3.1, 0.52, 1.15, false);
   }
-  const vestLight = new THREE.PointLight(0xffd7a3, 10, 12, 2);
-  vestLight.position.set(0, 3.1, vestZ1 + 1.2);
+  const vestLight = new THREE.PointLight(0xffd7a3, 6, 11, 2);
+  vestLight.position.set(0, 3.1, vestZ1 + 1.8);
   scene.add(vestLight);
 
   /* --- 양여닫이 성당 문 — 경첩을 축으로 성전 안쪽으로 열린다 --- */
