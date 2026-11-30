@@ -20,6 +20,44 @@ function bowCurve(t) {
   return 1 - smooth((u - 0.62) / 0.38);
 }
 
+/**
+ * '캐릭터 눈 → 카메라' 선분이 이 상자에 처음 들어오는 지점(0~1).
+ * 시작점이 이미 상자 안이면 null — 캐릭터가 올라앉은 장의자처럼 피할 수 없는 것이고,
+ * 선분이 상자 위를 지나가도 null(가구 위로 넘겨 본다).
+ */
+function segmentEnter(ax, ay, az, bx, by, bz, b) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const dz = bz - az;
+  let t0 = 0;
+  let t1 = 1;
+  if (Math.abs(dx) < 1e-6) {
+    if (ax < b.minX || ax > b.maxX) return null;
+  } else {
+    let a = (b.minX - ax) / dx;
+    let c = (b.maxX - ax) / dx;
+    if (a > c) { const t = a; a = c; c = t; }
+    if (a > t0) t0 = a;
+    if (c < t1) t1 = c;
+    if (t0 > t1) return null;
+  }
+  if (Math.abs(dz) < 1e-6) {
+    if (az < b.minZ || az > b.maxZ) return null;
+  } else {
+    let a = (b.minZ - az) / dz;
+    let c = (b.maxZ - az) / dz;
+    if (a > c) { const t = a; a = c; c = t; }
+    if (a > t0) t0 = a;
+    if (c < t1) t1 = c;
+    if (t0 > t1) return null;
+  }
+  if (t0 <= 0.0001) return null;
+  const y0 = ay + dy * t0;
+  const y1 = ay + dy * t1;
+  if (Math.min(y0, y1) > b.top + 0.06) return null;
+  return t0;
+}
+
 /* ------------------------------- character ------------------------------- */
 
 /**
@@ -168,11 +206,18 @@ export class ChapelWorld {
         if (best) station.ring = best;
       }
     }
+    for (const room of this.rooms) this.collectBlockers(room);
+
     this.roomIndex = 0;
     this.scene = null;
     this.room = null;
     this.candleCount = Math.min(12, options.candles || 0);
     this.time = 0;
+    // 카메라가 장애물을 만나면 굽히는 거리·각도. 부드럽게 되돌아오도록 따로 둔다.
+    this.camDist = 3.7;
+    this.camSwing = 0;
+    this.camAhead = 0;
+    this.camAngle = 1;   // 지금 카메라가 향한 방향(문 열 때 문 너머를 바라보는 데도 쓴다)
 
     // Other people praying alongside me. Their rigs live in their own group so a
     // room change can clear them without touching the chapel itself.
@@ -193,6 +238,70 @@ export class ChapelWorld {
 
     this.resize();
     this.setRoom(0, true);
+  }
+
+  /**
+   * 방마다 카메라가 파고들면 안 되는 상자를 모은다. 걸음을 막는 장애물(obstacles)의
+   * 실제 높이를 장면의 메시에서 재 두면, 계단·장의자·제대·기둥·감실 뒤로 카메라가
+   * 들어가 캐릭터만 떠 보이는 일을 프레임마다 싼 값에 막을 수 있다.
+   */
+  collectBlockers(room) {
+    const boxes = [];
+    const box = new THREE.Box3();
+    const size = new THREE.Vector3();
+    room.scene.updateMatrixWorld(true);
+    room.scene.traverse((node) => {
+      if (!node.isMesh || node.isInstancedMesh || node.isSprite || node.isPoints) return;
+      const mat = node.material;
+      if (!mat || Array.isArray(mat) || mat.transparent) return;
+      if (!node.geometry) return;
+      if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+      box.copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld);
+      box.getSize(size);
+      // 바닥·하늘·벽처럼 방을 통째로 덮는 것은 카메라 경계가 맡는다.
+      if (size.x > 24 || size.z > 24) return;
+      boxes.push({ minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z, top: box.max.y });
+    });
+    const blockers = [];
+    const addRect = (minX, maxX, minZ, maxZ) => {
+      let top = 0;
+      for (let i = 0; i < boxes.length; i += 1) {
+        const bx = boxes[i];
+        if (bx.maxX < minX || bx.minX > maxX) continue;
+        if (bx.maxZ < minZ || bx.minZ > maxZ) continue;
+        if (bx.top > top) top = bx.top;
+      }
+      blockers.push({ minX, maxX, minZ, maxZ, top: top > 0.2 ? top : 1.4 });
+    };
+    for (const o of room.obstacles) {
+      if (o.type === 'rect') addRect(o.x - o.w / 2, o.x + o.w / 2, o.z - o.d / 2, o.z + o.d / 2);
+      else addRect(o.x - o.r, o.x + o.r, o.z - o.r, o.z + o.r);
+    }
+    room.blockers = blockers;
+  }
+
+  /** 성당 문(마당 정문·성당 안 출입문)을 연다/닫는다. */
+  setDoor(name, open) {
+    const door = name === 'entry' ? this.rooms[1].doors : this.rooms[0].doors;
+    if (!door) return;
+    door.target = open ? 1 : 0;
+  }
+
+  /** 무거운 문짝은 천천히 열리고, 조금 빠르게 닫힌다. */
+  updateDoors(dt) {
+    for (const door of [this.rooms[0].doors, this.rooms[1].doors]) {
+      if (!door || door.open === door.target) continue;
+      const speed = door.target > door.open ? 0.82 : 1.15;
+      const step = speed * dt;
+      door.open = door.target > door.open
+        ? Math.min(door.target, door.open + step)
+        : Math.max(door.target, door.open - step);
+      const eased = smooth(clamp(door.open, 0, 1));
+      const angle = eased * door.maxAngle;
+      for (const leaf of door.leaves) leaf.pivot.rotation.y = -leaf.side * angle;
+      if (door.light) door.light.intensity = eased * door.lightPower;
+      if (door.spill) door.spill.opacity = eased * 0.45;
+    }
   }
 
   setRoom(index, instant = false) {
@@ -605,7 +714,8 @@ export class ChapelWorld {
   updateCharacter(dt, state) {
     const c = this.character;
     const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
-    c.root.position.set(state.x, floorY, state.z);
+    // 문턱 돌계단을 오를 때는 발이 단에 묻히지 않도록 조금씩 높여 준다.
+    c.root.position.set(state.x, floorY + (state.lift || 0), state.z);
     // facing
     let target = state.facing;
     let delta = target - c.root.rotation.y;
@@ -697,10 +807,12 @@ export class ChapelWorld {
     this.lookTarget.set(x, floor + AVATAR_METRICS.eyeY, z);
     this.camera.position.copy(this.cameraPos);
     this.camera.lookAt(this.lookTarget);
+    this.camDist = dist;
+    this.camSwing = 0;
+    this.camAhead = 0;
   }
 
   updateCamera(dt, state) {
-    const yaw = state.camYaw;
     const prayCam = state.prayCam || 0;
     const rosaryCam = state.rosaryCam || 0;
     const tilt = state.camTilt || 0;
@@ -709,28 +821,82 @@ export class ChapelWorld {
     let dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(3.7, 2.2, prayCam), 3.6, rosaryCam);
     let pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.22, 0.1, prayCam), 0.38, rosaryCam);
     let eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.96, 0.98, prayCam), 1.02, rosaryCam);
-    // 앉으면 무릎과 발끝을 담도록 시선을 내리고, 앞 통로 쪽에서 사선으로 본다.
+    // 앉으면 무릎과 모은 손이 함께 담기도록 시선을 조금 내리고 카메라를 당긴다.
     const seated = clamp(state.sit || 0, 0, 1);
     if (seated > 0.01) {
       const k = seated * 0.9;
-      dist = THREE.MathUtils.lerp(dist, 2.9, k);
-      pitch = THREE.MathUtils.lerp(pitch, 0.32, k);
-      eyeY = THREE.MathUtils.lerp(eyeY, 0.64, k);
+      dist = THREE.MathUtils.lerp(dist, 2.86, k);
+      pitch = THREE.MathUtils.lerp(pitch, 0.35, k);
+      eyeY = THREE.MathUtils.lerp(eyeY, 0.7, k);
     }
     const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
+    // 문을 열고 들어가는 동안에는 문 전체가 프레임에 담기게 조금 물러난다.
+    const doorCam = clamp(state.doorCam || 0, 0, 1);
+    if (doorCam > 0.01) {
+      dist = THREE.MathUtils.lerp(dist, 6.4, doorCam * 0.9);
+      pitch = THREE.MathUtils.lerp(pitch, 0.19, doorCam);
+    }
     // Tilting raises the gaze without lifting the camera, so the ceiling and the
     // pediment window come into view while walking through the nave.
     const lookY = eyeY + tilt * 1.9 - rosaryCam * 0.18;
-    const target = new THREE.Vector3(state.x, floorY + lookY, state.z);
-    let camYaw = state.camYaw + prayCam * 2.15 + rosaryCam * 2.15;
-    // 앉으면 등받이·팔걸이가 시야를 막는다. 앞쪽 통로로 비켜 서서 무릎이 보이게 본다.
-    if (seated > 0.01) camYaw += ((state.x || 0) >= 0 ? -1 : 1) * 2.4 * seated;
-    const desired = new THREE.Vector3(
-      target.x + Math.sin(camYaw) * dist * Math.cos(pitch),
-      floorY + eyeY + Math.sin(pitch) * dist + 0.15,
-      target.z + Math.cos(camYaw) * dist * Math.cos(pitch),
+    // 걷는 동안에는 조금 앞을 본다 — 캐릭터가 화면 아래쪽에 서고 앞길이 열린다.
+    const wantAhead = state.walking && !seated && prayCam < 0.05 ? 0.95 : 0;
+    this.camAhead += (wantAhead - this.camAhead) * Math.min(1, dt * 2.0);
+    const ahead = this.camAhead;
+    const target = new THREE.Vector3(
+      state.x - Math.sin(state.facing) * ahead,
+      floorY + lookY,
+      state.z - Math.cos(state.facing) * ahead,
     );
+    let baseYaw = state.camYaw + prayCam * 2.15 + rosaryCam * 2.15;
+    // 앉으면 등받이·팔걸이가 시야를 막는다. 통로 쪽으로 비켜 서서 얼굴과 모은 손을 본다.
+    if (seated > 0.01) baseYaw += ((state.x || 0) >= 0 ? -1 : 1) * 2.45 * seated;
+
     const b = this.room.cameraBounds;
+    const blockers = this.room.blockers || [];
+    // 장애물에 막히면 각도를 조금씩 비켜 가며 가장 잘 보이는 자리를 고른다.
+    const swing = 1 - Math.max(prayCam, rosaryCam) * 0.6;
+    const offsets = [0, 0.32, -0.32, 0.66, -0.66, 1.05, -1.05, 1.55, -1.55];
+    const cos = Math.cos(pitch);
+    const sin = Math.sin(pitch);
+    let bestYaw = baseYaw;
+    let bestScore = -Infinity;
+    let bestDist = dist;
+    for (let i = 0; i < offsets.length; i += 1) {
+      const yaw = baseYaw + offsets[i] * swing;
+      let cx = target.x + Math.sin(yaw) * dist * cos;
+      let cz = target.z + Math.cos(yaw) * dist * cos;
+      const cy = floorY + eyeY + sin * dist + 0.15;
+      if (b) {
+        cx = clamp(cx, b.minX, b.maxX);
+        cz = clamp(cz, b.minZ, b.maxZ);
+      }
+      // 카메라가 방 밖으로 밀려나면 그만큼 실제 거리도 짧아진다.
+      const reach = Math.hypot(cx - target.x, cy - target.y, cz - target.z);
+      let limit = 1;
+      for (let j = 0; j < blockers.length; j += 1) {
+        const t = segmentEnter(target.x, target.y, target.z, cx, cy, cz, blockers[j]);
+        if (t !== null && t < limit) limit = t;
+      }
+      const d = reach * limit;
+      const score = Math.min(d, dist) - Math.abs(offsets[i]) * 0.42;
+      if (score > bestScore) { bestScore = score; bestYaw = yaw; bestDist = Math.max(0.95, d * 0.97); }
+    }
+    // 비켜 서는 각도는 천천히 따라가고, 거리는 당길 때 빠르게·풀 때 느리게 움직인다.
+    let swingDelta = bestYaw - baseYaw;
+    while (swingDelta > Math.PI) swingDelta -= Math.PI * 2;
+    while (swingDelta < -Math.PI) swingDelta += Math.PI * 2;
+    this.camSwing += (swingDelta - this.camSwing) * Math.min(1, dt * 3.4);
+    const wantDist = bestDist;
+    const rate = wantDist < this.camDist ? 13 : 3.2;
+    this.camDist += (wantDist - this.camDist) * Math.min(1, dt * rate);
+    const useDist = this.camDist;
+    const useYaw = baseYaw + this.camSwing;
+    const desired = new THREE.Vector3(
+      target.x + Math.sin(useYaw) * useDist * cos,
+      floorY + eyeY + sin * useDist + 0.15,
+      target.z + Math.cos(useYaw) * useDist * cos,
+    );
     if (b) {
       desired.x = clamp(desired.x, b.minX, b.maxX);
       desired.z = clamp(desired.z, b.minZ, b.maxZ);
@@ -746,6 +912,7 @@ export class ChapelWorld {
 
   update(dt, state) {
     this.time += dt;
+    this.updateDoors(dt);
     this.updateCharacter(dt, state);
     this.updateCamera(dt, state);
     this.updateLocalLabel(dt, state);

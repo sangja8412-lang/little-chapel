@@ -360,9 +360,92 @@ export class ChapelAudio {
     src.stop(now + 0.42);
   }
 
-  /** One quiet footfall: a soft heel tone plus a tiny cloth tick. */
-  step() {
+  /**
+   * 무거운 나무 문이 열리는 소리 — 빗장이 풀리는 작은 쇳소리, 문틀을 타고 도는
+   * 낮은 삐걱임, 그리고 바닥을 누르는 묵직한 저음. 성당 안으로 들어갈 때 문턱에서
+   * 공기가 바뀌는 느낌을 소리로 먼저 들려준다.
+   */
+  door(open = true) {
     if (!this.ctx || !this.enabled) return;
+    const ctx = this.ctx;
+    if (ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (open) {
+      // 문틀을 타고 도는 삐걱임: 밴드패스 노이즈의 진폭을 울퉁불퉁하게 흔든다.
+      const dur = 1.55;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer(dur + 0.2);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(430, now);
+      bp.frequency.linearRampToValueAtTime(255, now + dur);
+      bp.Q.value = 7.5;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      const steps = 10;
+      for (let i = 0; i <= steps; i += 1) {
+        const t = now + (i / steps) * dur;
+        const amp = 0.018 + 0.05 * Math.abs(Math.sin(i * 1.9)) * (1 - i / (steps + 3));
+        g.gain.linearRampToValueAtTime(amp, t);
+      }
+      g.gain.linearRampToValueAtTime(0.0001, now + dur + 0.12);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      g.connect(this.send);
+      src.start(now);
+      src.stop(now + dur + 0.15);
+      // 묵직한 무게: 낮은 사인이 바닥을 한 번 누른다.
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(74, now);
+      sub.frequency.exponentialRampToValueAtTime(47, now + 0.6);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.0001, now);
+      sg.gain.linearRampToValueAtTime(0.075, now + 0.07);
+      sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+      sub.connect(sg);
+      sg.connect(this.master);
+      sub.start(now);
+      sub.stop(now + 0.8);
+      // 빗장이 풀리는 작은 쇳소리
+      this.strike([1, 2.4, 3.7], 760, 0.018, 0.8, [1, 0.3, 0.1]);
+      return;
+    }
+    // 닫힐 때: 문짝이 문틀에 닿는 낮은 나무 울림
+    const thump = ctx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(120, now);
+    thump.frequency.exponentialRampToValueAtTime(58, now + 0.16);
+    const tg = ctx.createGain();
+    tg.gain.setValueAtTime(0.0001, now);
+    tg.gain.linearRampToValueAtTime(0.1, now + 0.01);
+    tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    thump.connect(tg);
+    tg.connect(this.master);
+    tg.connect(this.send);
+    thump.start(now);
+    thump.stop(now + 0.45);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(0.3);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(900, now);
+    lp.frequency.exponentialRampToValueAtTime(240, now + 0.25);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.06, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(this.master);
+    g.connect(this.send);
+    src.start(now);
+    src.stop(now + 0.32);
+  }
+
+  /** One quiet footfall: a soft heel tone plus a tiny cloth tick. */
+  step() {    if (!this.ctx || !this.enabled) return;
     const ctx = this.ctx;
     if (ctx.state !== 'running') return;
     const now = ctx.currentTime;

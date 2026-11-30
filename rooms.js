@@ -1513,12 +1513,109 @@ export function buildCourtyard(scene, M, T) {
   facadeMesh.castShadow = true;
   facadeMesh.receiveShadow = true;
   b.group.add(facadeMesh);
-  // recess behind the doors
-  b.box(3.6, 5.9, 0.3, M.dark(0x120f0c), 0, 2.95, frontZ - 0.74, { cast: false });
+  // 문 뒤 작은 현관 — 문이 열리면 검은 허공이 아니라 따뜻한 성전 입구가 보인다.
+  const vestZ0 = frontZ - 0.95;
+  const vestZ1 = frontZ - 4.8;
+  const vestD = vestZ0 - vestZ1;
+  b.box(3.9, 0.2, vestD, M.stoneFloor(3, 6, 0xd6cdbd), 0, -0.1, (vestZ0 + vestZ1) / 2, { cast: false });
   for (const side of [-1, 1]) {
-    b.box(1.66, 5.0, 0.14, M.woodDark(2, 3), side * 0.85, 2.5, frontZ - 0.16, { cast: false });
-    b.cyl(0.05, 0.05, 0.22, 8, M.brass(0xd8b878), side * 0.14, 2.4, frontZ - 0.06, { rx: Math.PI / 2 });
+    b.box(0.24, 5.95, vestD, M.stone(3, 2, 0xcdc2b0), side * 1.86, 2.97, (vestZ0 + vestZ1) / 2);
   }
+  b.box(3.98, 0.24, vestD, M.stone(3, 2, 0xb9ad9b), 0, 5.95, (vestZ0 + vestZ1) / 2, { cast: false });
+  // 안쪽 들머리: 성전 안의 빛이 새어 나오는 벽
+  b.box(3.9, 5.95, 0.24, M.stone(3, 2, 0xd9cfbe), 0, 2.97, vestZ1 - 0.12);
+  const glowMat = new THREE.MeshBasicMaterial({
+    map: T.poolWarm, color: 0xffe8c2, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const inner = b.add(new THREE.PlaneGeometry(4.6, 5.6), glowMat, { x: 0, y: 2.7, z: vestZ1 + 0.04, cast: false, receive: false });
+  inner.renderOrder = 1;
+  const vestLight = new THREE.PointLight(0xffd7a3, 10, 12, 2);
+  vestLight.position.set(0, 3.1, vestZ1 + 1.2);
+  scene.add(vestLight);
+
+  /* --- 양여닫이 성당 문 — 경첩을 축으로 성전 안쪽으로 열린다 --- */
+  const leafW = 1.70;
+  const leafH = 3.98;
+  const leafT = 0.12;
+  const doorLeaves = [];
+  const doorWood = M.woodDark(1, 2);
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * (leafW + 0.03), 0, frontZ - 0.18);
+    b.group.add(pivot);
+    const leaf = new THREE.Group();
+    leaf.position.set((-side * leafW) / 2, 0, 0);
+    pivot.add(leaf);
+    // 세로 판자 세 장과 위아래 가로대
+    for (let i = 0; i < 3; i += 1) {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(leafW / 3 - 0.014, leafH, leafT), doorWood);
+      board.position.set(-leafW / 2 + (leafW / 3) * (i + 0.5), leafH / 2, 0);
+      board.castShadow = true;
+      board.receiveShadow = true;
+      leaf.add(board);
+    }
+    for (const y of [0.22, leafH - 0.2]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.42, leafT + 0.03), doorWood);
+      rail.position.set(0, y, 0);
+      rail.castShadow = true;
+      leaf.add(rail);
+    }
+    // 경첩 띠와 못 — 무쇠로 두른 오래된 문
+    for (const y of [0.94, leafH - 0.98]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.06, 0.1, leafT + 0.045), M.iron());
+      strap.position.set(0, y, 0);
+      strap.castShadow = true;
+      leaf.add(strap);
+      for (let i = 0; i < 5; i += 1) {
+        const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.027, 8, 6), M.brass(0xa3854f));
+        rivet.position.set(-leafW / 2 + 0.14 + (i * (leafW - 0.28)) / 4, y, leafT / 2 + 0.015);
+        leaf.add(rivet);
+      }
+    }
+    // 가운데 맞닿는 쪽 문고리와 손잡이 못
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.026, 8, 20), M.brass(0xd8b878));
+    ring.position.set(-leafW / 2 + 0.26, 2.28, leafT / 2 + 0.1);
+    ring.castShadow = true;
+    leaf.add(ring);
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), M.brass(0xd8b878));
+    boss.position.set(-leafW / 2 + 0.26, 2.44, leafT / 2 + 0.05);
+    leaf.add(boss);
+    doorLeaves.push({ pivot, side });
+  }
+
+  // 문 위 부채꼴 창 — 문이 열리면 성전 안 빛이 이 창으로 비친다.
+  const fan = b.add(
+    new THREE.CircleGeometry(1.78, 30, 0, Math.PI),
+    M.glass(repeat(T.glassRose, 1, 1), 0.92),
+    { x: 0, y: 4.06, z: frontZ - 0.3, cast: false },
+  );
+  fan.receiveShadow = false;
+  for (let i = 1; i < 4; i += 1) {
+    const a = (i / 4) * Math.PI;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.045, 0.05), M.iron());
+    bar.position.set(Math.cos(a) * 0.85, 4.06 + Math.sin(a) * 0.85, frontZ - 0.25);
+    bar.rotation.z = a;
+    b.group.add(bar);
+  }
+  const fanSill = new THREE.Mesh(new THREE.BoxGeometry(3.64, 0.14, 0.28), M.wood(2, 1, 0x8a6242));
+  fanSill.position.set(0, 4.02, frontZ - 0.2);
+  fanSill.castShadow = true;
+  b.group.add(fanSill);
+
+  // 문이 열릴수록 성전 안의 따뜻한 빛이 문턱 밖으로 흘러나온다.
+  const spillMat = new THREE.MeshBasicMaterial({
+    map: T.poolWarm, color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const spill = b.add(new THREE.PlaneGeometry(5.2, 6.6), spillMat, {
+    x: 0, y: 0.055, z: frontZ + 2.0, rx: -Math.PI / 2, cast: false, receive: false,
+  });
+  spill.renderOrder = 3;
+  const spillLight = new THREE.PointLight(0xffcf92, 0, 10, 2);
+  spillLight.position.set(0, 3.0, frontZ - 2.1);
+  scene.add(spillLight);
+  const doors = {
+    leaves: doorLeaves, open: 0, target: 0, maxAngle: 1.95, light: spillLight, lightPower: 22, spill: spillMat,
+  };
   b.add(new THREE.TorusGeometry(1.85, 0.2, 8, 30, Math.PI), M.stone(2, 1, 0xc2b6a4), { x: 0, y: 4.05, z: frontZ + 0.02, cast: true });
   // door steps
   for (let i = 0; i < 3; i += 1) {
@@ -1582,8 +1679,8 @@ export function buildCourtyard(scene, M, T) {
   b.rect(-7.6, frontZ - 5, 3.4, 6);
   b.rect(7.6, frontZ - 5, 3.4, 6);
 
-  // door station
-  b.station('enter', '성당 안으로 들어가기', 'door', 0, frontZ + 1.4, 2.6, { to: 1, auto: true, icon: '⛪' });
+  // door station — 다가가면 '성당 문 열기'가 뜨고, 누르면 문이 열린다
+  b.station('enter', '성당 문 열기', 'doorway', 0, frontZ + 1.65, 3.1, { to: 1, icon: '🚪' });
   b.ring(0, frontZ + 1.6, 0.9, 0xffd79a, 0.32);
 
   // low stone boundary wall + hedge
@@ -1784,6 +1881,7 @@ export function buildCourtyard(scene, M, T) {
     flames: b.flames,
     anim: b.anim,
     markers: b.markers,
+    doors,
     spawn: { x: 0, z: 10.2, facing: 0 },
     cameraBounds: { minX: -12.4, maxX: 12.4, minZ: -7.9, maxZ: 16.6 },
     sky: T.sky,
@@ -1830,12 +1928,41 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   entryWall.receiveShadow = true;
   b.group.add(entryWall);
   b.add(new THREE.TorusGeometry(1.7, 0.2, 8, 28, Math.PI), M.plaster(2, 2, 0xf6f1e6), { x: 0, y: 3.9, z: Z1 + 0.02 });
-  // doors
+  // doors — 성당 안쪽으로 열리는 양여닫이
   b.box(3.1, 5.4, 0.4, M.dark(0x141110), 0, 2.7, Z1 + 0.55, { cast: false });
+  const inLeafW = 1.66;
+  const inLeafH = 3.86;
+  const inLeaves = [];
+  const inDoorWood = M.wood(2, 3, 0xc79a6a);
   for (const side of [-1, 1]) {
-    b.box(1.4, 5.1, 0.16, M.wood(2, 3, 0xc79a6a), side * 0.73, 2.55, Z1 + 0.32, { cast: false });
-    b.sphere(0.06, M.brass(), side * 0.12, 2.6, Z1 + 0.22);
+    const pivot = new THREE.Group();
+    pivot.position.set(side * (inLeafW + 0.02), 0, Z1 + 0.34);
+    b.group.add(pivot);
+    const leaf = new THREE.Group();
+    leaf.position.set((-side * inLeafW) / 2, 0, 0);
+    pivot.add(leaf);
+    for (let i = 0; i < 3; i += 1) {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(inLeafW / 3 - 0.014, inLeafH, 0.1), inDoorWood);
+      board.position.set(-inLeafW / 2 + (inLeafW / 3) * (i + 0.5), inLeafH / 2, 0);
+      board.castShadow = true;
+      leaf.add(board);
+    }
+    for (const y of [0.2, inLeafH - 0.18]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(inLeafW, 0.34, 0.13), inDoorWood);
+      rail.position.set(0, y, 0);
+      leaf.add(rail);
+    }
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), M.brass());
+    boss.position.set(-inLeafW / 2 + 0.22, 2.5, -0.09);
+    leaf.add(boss);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.024, 8, 18), M.brass());
+    ring.position.set(-inLeafW / 2 + 0.22, 2.36, -0.12);
+    leaf.add(ring);
+    inLeaves.push({ pivot, side });
   }
+  const doors = {
+    leaves: inLeaves, open: 0, target: 0, maxAngle: 1.85, light: null, lightPower: 0, spill: null,
+  };
   // rose window over the door
   b.add(new THREE.CircleGeometry(1.12, 36), M.glass(repeat(T.glassRose, 1, 1), 1.1), { x: 0, y: 8.3, z: Z1 - 0.02, cast: false });
   b.add(new THREE.TorusGeometry(1.22, 0.12, 8, 30), M.plaster(2, 1, 0xf1ebdd), { x: 0, y: 8.3, z: Z1 - 0.03 });
@@ -2435,6 +2562,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     flames: b.flames,
     anim: b.anim,
     markers: b.markers,
+    doors,
     spawn: { x: 0, z: 12.6, facing: 0 },
     cameraBounds: { minX: -8.3, maxX: 8.3, minZ: -14.4, maxZ: 13.2 },
     sky: T.skyInterior,
