@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130143635';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130143635';
-import { createTextures } from './textures.js?v=261130143635';
+import THREE from './three-loader.js?v=261130154709';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130154709';
+import { createTextures } from './textures.js?v=261130154709';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -200,6 +200,31 @@ function buildCharacter(T) {
   return { root, rig, hips, spine, torso, headPivot, arms, legs, shadow, mats };
 }
 
+/* ------------------------------- rosary fx ------------------------------- */
+
+/** A soft golden ring painted into a canvas — the rosary light ripple. */
+function makeRingTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const c = size / 2;
+  const grad = ctx.createRadialGradient(c, c, size * 0.3, c, c, size * 0.5);
+  grad.addColorStop(0.0, 'rgba(255,224,170,0)');
+  grad.addColorStop(0.52, 'rgba(255,224,170,0)');
+  grad.addColorStop(0.68, 'rgba(255,240,204,0.9)');
+  grad.addColorStop(0.79, 'rgba(255,206,128,0.45)');
+  grad.addColorStop(0.9, 'rgba(255,186,96,0.14)');
+  grad.addColorStop(1.0, 'rgba(255,180,90,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /* ------------------------------------------------------------------ world */
 
 export class ChapelWorld {
@@ -240,17 +265,197 @@ export class ChapelWorld {
     this.room = null;
     this.candleCount = Math.min(12, options.candles || 0);
     this.time = 0;
+
+    // Rosary light FX live in their own group so rooms can be swapped cleanly.
+    this.ringTex = makeRingTexture();
+    this.fx = new THREE.Group();
+    this.fx.name = 'rosary-fx';
+    this.ripples = [];
+    this.puffs = [];
+    // One reusable warm light that each bead briefly lifts around the feet.
+    this.glow = new THREE.PointLight(0xffcf92, 0, 6.0, 2);
+    this.glow.position.set(0, 0.55, 0);
+    this.fx.add(this.glow);
+
     this.resize();
     this.setRoom(0, true);
   }
 
   setRoom(index, instant = false) {
     if (this.room) this.room.scene.remove(this.character.root);
+    if (this.room) this.room.scene.remove(this.fx);
     this.roomIndex = index;
     this.room = this.rooms[index];
     this.scene = this.room.scene;
+    this.clearFx();
     this.scene.add(this.character.root);
+    this.scene.add(this.fx);
     this.renderer.toneMappingExposure = this.room.exposure;
+  }
+
+  /* ----------------------------- rosary light ---------------------------- */
+
+  fxFloor(x, z) {
+    return this.room && this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
+  }
+
+  clearFx() {
+    for (const ring of this.ripples) {
+      this.fx.remove(ring.mesh);
+      ring.mat.dispose();
+    }
+    this.ripples.length = 0;
+    for (const puff of this.puffs) {
+      this.fx.remove(puff.obj);
+      if (puff.obj.geometry) puff.obj.geometry.dispose();
+      if (puff.obj.material) puff.obj.material.dispose();
+    }
+    this.puffs.length = 0;
+    if (this.glow) this.glow.intensity = 0;
+  }
+
+  /** A short-lived object animated by a per-frame callback, then removed. */
+  puff(obj, life, tick) {
+    obj.frustumCulled = false;
+    this.fx.add(obj);
+    this.puffs.push({ obj, age: 0, life, tick });
+  }
+
+  /** One soft golden ring spreading out over the stone from the character's feet. */
+  ripple(x, z, { size = 2.4, strength = 0.9, delay = 0, life = 1.9 } = {}) {
+    const geo = this.rippleGeo || (this.rippleGeo = new THREE.PlaneGeometry(1, 1));
+    const mat = new THREE.MeshBasicMaterial({
+      map: this.ringTex,
+      color: 0xffd9a2,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, this.fxFloor(x, z) + 0.024, z);
+    mesh.scale.setScalar(0.42);
+    this.fx.add(mesh);
+    this.ripples.push({ mesh, mat, age: -delay, life, size, strength });
+  }
+
+  /** A brief warm glow around the feet, as if each bead lit the stone. */
+  beadGlow(x, z, strength = 1) {
+    this.glow.position.set(x, this.fxFloor(x, z) + 0.55, z);
+    this.glow.intensity = Math.max(this.glow.intensity, 2.4 * strength);
+  }
+
+  /** The tenth bead: three widening rings, a rising halo and gold sparks. */
+  bloom(x, z) {
+    const floor = this.fxFloor(x, z);
+    this.ripple(x, z, { size: 3.8, strength: 1.0, life: 2.2 });
+    this.ripple(x, z, { size: 5.4, strength: 0.7, delay: 0.16, life: 2.5 });
+    this.ripple(x, z, { size: 6.8, strength: 0.45, delay: 0.34, life: 2.8 });
+    this.glow.position.set(x, floor + 0.95, z);
+    this.glow.intensity = Math.max(this.glow.intensity, 8.5);
+
+    // a warm halo rising from the feet, then widening and fading
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this.T.halo,
+      color: 0xffe9c2,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }));
+    halo.position.set(x, floor + 1.0, z);
+    halo.scale.set(1.1, 1.1, 1);
+    this.puff(halo, 3.1, (t) => {
+      const e = 1 - Math.pow(1 - t, 2.2);
+      const s = 1.1 + 4.6 * e;
+      halo.scale.set(s, s, 1);
+      halo.position.y = floor + 1.0 + e * 1.15;
+      halo.material.opacity = Math.sin(Math.PI * Math.min(1, t * 1.04)) * 0.72;
+    });
+
+    // gold sparks drifting upward like the light of a decade gathered together
+    const count = 90;
+    const positions = new Float32Array(count * 3);
+    const seeds = [];
+    for (let i = 0; i < count; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.pow(Math.random(), 0.6) * 1.45;
+      positions[i * 3] = Math.cos(a) * r;
+      positions[i * 3 + 1] = Math.random() * 0.4;
+      positions[i * 3 + 2] = Math.sin(a) * r;
+      seeds.push({
+        a,
+        side: Math.random() < 0.5 ? -1 : 1,
+        vy: 0.35 + Math.random() * 0.85,
+        sway: 0.25 + Math.random() * 0.7,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.2,
+      map: this.T.glow,
+      color: 0xffe3b4,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+      toneMapped: false,
+    });
+    const points = new THREE.Points(geo, mat);
+    points.position.set(x, floor + 0.05, z);
+    this.puff(points, 3.6, (t, dt) => {
+      const arr = geo.attributes.position.array;
+      for (let i = 0; i < count; i += 1) {
+        const s = seeds[i];
+        arr[i * 3] += Math.cos(s.a) * s.sway * dt * 0.16;
+        arr[i * 3 + 1] += s.vy * dt * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.5)));
+        arr[i * 3 + 2] += Math.sin(s.a + s.phase) * s.sway * dt * 0.12;
+      }
+      geo.attributes.position.needsUpdate = true;
+      mat.opacity = t < 0.12 ? (t / 0.12) * 0.95 : Math.max(0, 1 - (t - 0.12) / 0.88) * 0.95;
+      mat.size = 0.2 * (1 - t * 0.35);
+    });
+  }
+
+  updateFx(dt) {
+    for (let i = this.ripples.length - 1; i >= 0; i -= 1) {
+      const ring = this.ripples[i];
+      ring.age += dt;
+      if (ring.age < 0) continue;
+      const t = ring.age / ring.life;
+      if (t >= 1) {
+        this.fx.remove(ring.mesh);
+        ring.mat.dispose();
+        this.ripples.splice(i, 1);
+        continue;
+      }
+      const e = 1 - Math.pow(1 - t, 2.4);
+      ring.mesh.scale.setScalar(0.42 + (ring.size - 0.42) * e);
+      ring.mat.opacity = ring.strength * (1 - t) * (0.75 + 0.25 * Math.sin(t * 9.0));
+    }
+    for (let i = this.puffs.length - 1; i >= 0; i -= 1) {
+      const puff = this.puffs[i];
+      puff.age += dt;
+      const t = clamp(puff.age / puff.life, 0, 1);
+      puff.tick(t, dt);
+      if (puff.age >= puff.life) {
+        this.fx.remove(puff.obj);
+        if (puff.obj.geometry) puff.obj.geometry.dispose();
+        if (puff.obj.material) puff.obj.material.dispose();
+        this.puffs.splice(i, 1);
+      }
+    }
+    if (this.glow) {
+      this.glow.intensity = Math.max(0, this.glow.intensity - dt * (2.6 + this.glow.intensity * 1.1));
+      if (this.glow.intensity < 0.02) this.glow.intensity = 0;
+    }
   }
 
   resize() {
@@ -318,17 +523,21 @@ export class ChapelWorld {
     const phase = this.walkPhase;
     const sit = state.sit || 0;
     const pray = state.pray || 0;
+    const rosary = state.rosary || 0;
+    const bow = state.bow || 0;
     const reach = state.reach || 0;
+    const devot = Math.min(1, pray + rosary);
     const breath = Math.sin(this.time * 1.6) * 0.5 + 0.5;
 
     const swing = Math.sin(phase) * 0.62 * walk * (1 - sit);
     const swing2 = Math.sin(phase + Math.PI) * 0.62 * walk * (1 - sit);
 
     c.hips.position.y = THREE.MathUtils.lerp(0.9, 0.5, sit) + Math.sin(phase * 2) * 0.018 * walk * (1 - sit);
-    c.spine.rotation.x = -0.03 + sit * 0.03 - pray * 0.03;
-    c.spine.rotation.y = Math.sin(phase) * 0.06 * walk * (1 - sit);
-    c.headPivot.rotation.x = pray * 0.3 + Math.sin(this.time * 1.1) * 0.012;
-    c.headPivot.rotation.y = Math.sin(this.time * 0.4) * 0.05 * (1 - pray);
+    c.spine.rotation.x = -0.03 + sit * 0.03 - pray * 0.03 - rosary * 0.02 - bow * 0.13;
+    c.spine.rotation.y = Math.sin(phase) * 0.06 * walk * (1 - sit) + rosary * Math.sin(this.time * 0.9) * 0.022;
+    // Each rosary bead: a small bow of the head, then the head lifts again.
+    c.headPivot.rotation.x = pray * 0.3 - rosary * 0.05 - bow * 0.44 + Math.sin(this.time * 1.1) * 0.012;
+    c.headPivot.rotation.y = Math.sin(this.time * 0.4) * 0.05 * (1 - devot);
 
     for (const [key, sign] of [['L', 1], ['R', -1]]) {
       const leg = c.legs[key];
@@ -342,13 +551,17 @@ export class ChapelWorld {
 
       const arm = c.arms[key];
       const armSwing = (sign > 0 ? swing2 : swing) * 0.75 * (1 - sit);
-      arm.shoulder.rotation.x = armSwing + pray * 0.85 + reach * (key === 'R' ? 0.95 : 0.05);
-      arm.shoulder.rotation.z = sign * (0.04 + pray * 0.55 + sit * 0.04);
-      arm.elbow.rotation.x = 0.08 - Math.max(0, armSwing) * 0.25 + pray * 1.8 - reach * (key === 'R' ? -0.15 : 0);
-      arm.elbow.rotation.y = sign * pray * -0.15;
-      arm.hand.rotation.x = pray * 0.25;
+      // rosary keeps the hands gently folded in front of the chest
+      const lift = pray * 0.85 + rosary * 0.66;
+      const clasp = pray * 0.55 + rosary * 0.46;
+      arm.shoulder.rotation.x = armSwing + lift + reach * (key === 'R' ? 0.95 : 0.05);
+      arm.shoulder.rotation.z = sign * (0.04 + clasp + sit * 0.04);
+      arm.elbow.rotation.x = 0.08 - Math.max(0, armSwing) * 0.25 + pray * 1.8 + rosary * 1.55 + bow * 0.14
+        - reach * (key === 'R' ? -0.15 : 0);
+      arm.elbow.rotation.y = sign * clasp * -0.26;
+      arm.hand.rotation.x = devot * 0.25 + bow * 0.2;
     }
-    c.torso.scale.y = 1 + breath * 0.012 + pray * 0.01;
+    c.torso.scale.y = 1 + breath * 0.012 + devot * 0.01;
     c.shadow.material.opacity = 0.55 - sit * 0.05;
     c.shadow.position.y = 0.02;
   }
@@ -369,7 +582,8 @@ export class ChapelWorld {
 
   updateCamera(dt, state) {
     const yaw = state.camYaw;
-    const pray = state.prayCam || 0;
+    const prayCam = state.prayCam || 0;
+    const pray = Math.max(prayCam, state.rosaryCam || 0);
     const tilt = state.camTilt || 0;
     const dist = THREE.MathUtils.lerp(4.9, 2.9, pray);
     const pitch = THREE.MathUtils.lerp(0.3, 0.1, pray);
@@ -385,7 +599,7 @@ export class ChapelWorld {
       floorY + eyeY + Math.sin(pitch) * dist + 0.15,
       target.z + Math.cos(camYaw) * dist * Math.cos(pitch),
     );
-    if ((state.sit || 0) > 0.4 && pray > 0.01) {
+    if ((state.sit || 0) > 0.4 && prayCam > 0.01) {
       // seated prayer: look from just behind the pew so the pose and the altar beyond both read
       const aisle = new THREE.Vector3((state.x || 0) * 0.6, target.y + 0.85, state.z + 2.15);
       desired.lerp(aisle, pray);
@@ -409,6 +623,7 @@ export class ChapelWorld {
     this.time += dt;
     this.updateCharacter(dt, state);
     this.updateCamera(dt, state);
+    this.updateFx(dt);
     const room = this.room;
     for (let i = 0; i < room.anim.length; i += 1) room.anim[i](this.time, dt);
     const t = this.time;

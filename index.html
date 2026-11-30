@@ -16,7 +16,7 @@
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary">
 <title>작은 성당 · 걸어서 만나는 기도의 공간</title>
-<link rel="stylesheet" href="style.css?v=261130143635">
+<link rel="stylesheet" href="style.css?v=261130154709">
 </head>
 <body>
 <div id="app">
@@ -50,6 +50,18 @@
       <span id="chipLabel">제대 앞에서 기도</span>
       <span class="chip-go">탭</span>
     </button>
+
+    <div id="rosaryPanel" class="glass rosary-panel" hidden role="group" aria-label="묵주기도">
+      <div class="rosary-top">
+        <span class="rosary-title"><span aria-hidden="true">📿</span> 묵주기도 · 한 단</span>
+        <span id="rosaryCount" class="rosary-count">0 / 10</span>
+        <button id="rosaryClose" class="rosary-close" aria-label="묵주기도 그만하기">닫기</button>
+      </div>
+      <p id="rosaryGuide" class="rosary-guide" role="status">성호경을 바치고, 첫 알을 마음에 올려 보세요.</p>
+      <div id="rosaryBeads" class="rosary-beads" aria-hidden="true"></div>
+      <button id="rosaryNext" class="rosary-next">첫 알 바치기</button>
+      <span id="rosaryHint" class="rosary-hint">🔈 소리를 켜면 알마다 잔잔한 종소리가 울려요</span>
+    </div>
 
     <div id="joystick" class="joystick" role="application" aria-label="이동 조이스틱">
       <span class="joy-dot up" aria-hidden="true"></span>
@@ -87,6 +99,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="app.js?v=261130143635"></script>
+<script type="module" src="app.js?v=261130154709"></script>
 </body>
 </html>

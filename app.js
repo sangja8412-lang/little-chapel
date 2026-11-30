@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261130143635';
-import { ChapelAudio } from './audio.js?v=261130143635';
+import { ChapelWorld } from './world.js?v=261130154709';
+import { ChapelAudio } from './audio.js?v=261130154709';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -12,6 +12,9 @@ window.addEventListener('unhandledrejection', (event) => window.__CHAPEL_ERRORS_
 
 const PRAYER_TEXT = '주님, 이 고요한 시간에 제 마음을 열어 주시고, 오늘 만나는 이들을 사랑으로 대하게 해 주소서. 아멘.';
 const RECORD_KEY = 'chapel-prayers';
+const ROSARY_BEADS = 10;
+const BOW_LEN = 1.45;        // seconds a single bead's bow takes to rise and settle
+const ROSARY_CAM = 0.72;     // how far the camera eases around while the rosary is open
 
 /* --------------------------------- records -------------------------------- */
 
@@ -58,6 +61,12 @@ const S = {
   prayTarget: 0,
   prayLabel: '',
   camPray: 0,
+  rosaryOpen: false,
+  rosaryBeads: 0,
+  rosaryDone: false,
+  rosaryHold: 0,
+  rosaryCam: 0,
+  bowTime: 9,
   reach: 0,
   reachTarget: 0,
   pending: null,
@@ -79,6 +88,15 @@ let world = null;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (t) => t * t * (3 - 2 * t);
 const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+
+/** A bead's bow: ease down, hold a moment, lift back to the resting pose. */
+function bowCurve(t) {
+  if (t >= BOW_LEN) return 0;
+  const u = t / BOW_LEN;
+  if (u < 0.3) return ease(u / 0.3);
+  if (u < 0.62) return 1;
+  return 1 - ease((u - 0.62) / 0.38);
+}
 
 function toast(message, ms = 2200) {
   const el = $('#toast');
@@ -372,6 +390,7 @@ function standUp() {
 
 function requestSit() {
   if (S.praying) stopPrayer(false);
+  closeRosary(true);
   if (S.sitOn || S.sit > 0.35) { standUp(); return; }
   const seat = nearestSeat();
   if (!seat) { toast('가까이에 앉을 자리가 없어요.'); return; }
@@ -386,6 +405,7 @@ function requestSit() {
 
 function startPrayer(label) {
   if (S.praying) return;
+  closeRosary(true);
   S.praying = true;
   S.prayLabel = label || '조용한 기도';
   S.prayTarget = 1;
@@ -432,6 +452,7 @@ function requestPray() {
 }
 
 function requestCandle() {
+  closeRosary(true);
   if (S.room !== 1) {
     toast('성당 안의 촛대에서 초를 밝힐 수 있어요.');
     if (S.room !== 1) enterRoom(1, null, () => requestCandle());
@@ -474,6 +495,7 @@ function lightCandle() {
 }
 
 function requestRosary() {
+  if (S.rosaryOpen) { closeRosary(); return; }
   if (S.room !== 2) {
     toast('성모동산으로 이동합니다.');
     enterRoom(2, null, () => requestRosary());
@@ -482,36 +504,114 @@ function requestRosary() {
   if (S.praying) stopPrayer(false);
   const station = stationById('rosary');
   if (dist(S.x, S.z, station.x, station.z) < 3.0) {
-    openRosary(0);
+    openRosary();
   } else {
     S.pending = { type: 'rosary', station };
     if (!walkTo(station)) S.pending = null;
   }
 }
 
-function openRosary(step) {
-  const intro = [
-    '성호경을 바치고, 묵상할 신비와 기도 지향을 마음에 떠올리세요.',
-    '선택한 신비의 첫 번째 단을 묵상하며 주님의 기도를 바치세요.',
-  ];
-  const body = step < 2 ? intro[step] : step < 12 ? `성모송을 바치세요. ${step - 1} / 10` : '영광송을 바치고 잠시 묵상하세요.';
-  openSheet({
-    title: '묵주기도 한 단',
-    body,
-    actions: [{
-      label: step < 12 ? '다음 기도' : '한 단 마치기',
-      primary: true,
-      onClick: () => {
-        if (step < 12) openRosary(step + 1);
-        else {
-          savePrayer('묵주기도 한 단');
-          updateBadge();
-          audio.bell(1.2, 0.15);
-          toast('한 단을 마쳤어요. 마음이 조용해지기를.');
-        }
-      },
-    }],
+/* ------------------------------- rosary -------------------------------- */
+
+const ROSARY_GUIDE = {
+  idle: '성호경을 바치고, 첫 알을 마음에 올려 보세요.',
+  bead: '성모송을 바치며 한 알씩 넘겨 보세요.',
+  done: '영광송을 바치며 잠시 머물러 보세요.',
+};
+
+function openRosary() {
+  if (S.rosaryOpen) return;
+  if (S.sheetOpen) closeSheet(true);
+  if (S.praying) stopPrayer(false);
+  // stand facing the Madonna in the grotto
+  const statue = { x: 0, z: -9.65 };
+  S.facing = Math.atan2(-(statue.x - S.x), -(statue.z - S.z));
+  S.path = [];
+  S.pending = null;
+  S.rosaryOpen = true;
+  S.rosaryBeads = 0;
+  S.rosaryDone = false;
+  S.bowTime = BOW_LEN;
+  S.camTilt = 0;
+  $('#app').classList.add('is-rosary');
+  renderRosary();
+  const panel = $('#rosaryPanel');
+  panel.hidden = false;
+  requestAnimationFrame(() => panel.classList.add('on'));
+  audio.chime();
+  updateActionBar();
+}
+
+function closeRosary(silent = false) {
+  if (!S.rosaryOpen) return;
+  S.rosaryOpen = false;
+  const panel = $('#rosaryPanel');
+  panel.classList.remove('on');
+  $('#app').classList.remove('is-rosary');
+  setTimeout(() => { if (!S.rosaryOpen) panel.hidden = true; }, 320);
+  if (!silent && S.rosaryBeads > 0 && !S.rosaryDone) toast('묵주기도를 잠시 접어두었어요. 언제든 다시 이어서 바칠 수 있어요.');
+  updateActionBar();
+}
+
+/** One bead: the character bows, a golden ring spreads, a soft bead sounds. */
+function advanceRosary() {
+  if (!S.rosaryOpen) return;
+  if (S.rosaryDone) {
+    // start another decade
+    S.rosaryBeads = 0;
+    S.rosaryDone = false;
+    renderRosary();
+    audio.chime();
+    return;
+  }
+  S.rosaryBeads = Math.min(ROSARY_BEADS, S.rosaryBeads + 1);
+  const n = S.rosaryBeads;
+  S.bowTime = 0;
+  const size = 1.7 + n * 0.09;
+  if (world) {
+    world.ripple(S.x, S.z, { size, strength: 0.9, life: 1.7 });
+    world.beadGlow(S.x, S.z, 1);
+  }
+  audio.bead(n);
+  if (n >= ROSARY_BEADS) completeRosary();
+  renderRosary();
+}
+
+function completeRosary() {
+  S.rosaryDone = true;
+  if (world) world.bloom(S.x, S.z);
+  audio.rosaryChord();
+  savePrayer('묵주기도 한 단');
+  updateBadge();
+  toast('한 단을 마쳤어요. 그 빛이 마음에 머물기를.', 3200);
+}
+
+function buildRosaryBeads() {
+  const host = $('#rosaryBeads');
+  host.innerHTML = '';
+  for (let i = 0; i < ROSARY_BEADS; i += 1) {
+    const bead = document.createElement('span');
+    bead.className = 'bead';
+    host.appendChild(bead);
+  }
+  renderRosary();
+}
+
+function renderRosary() {
+  const beads = document.querySelectorAll('#rosaryBeads .bead');
+  beads.forEach((bead, i) => {
+    bead.classList.toggle('lit', i < S.rosaryBeads);
+    bead.classList.toggle('now', !S.rosaryDone && i === S.rosaryBeads);
   });
+  $('#rosaryCount').textContent = `${S.rosaryBeads} / ${ROSARY_BEADS}`;
+  $('#rosaryGuide').textContent = S.rosaryDone
+    ? ROSARY_GUIDE.done
+    : S.rosaryBeads === 0 ? ROSARY_GUIDE.idle : ROSARY_GUIDE.bead;
+  $('#rosaryNext').textContent = S.rosaryDone
+    ? '한 단 더 바치기'
+    : S.rosaryBeads === 0 ? '첫 알 바치기' : '한 알 바치기';
+  $('#rosaryPanel').classList.toggle('done', S.rosaryDone);
+  $('#rosaryHint').hidden = audio.enabled;
 }
 
 function openConfession() {
@@ -568,7 +668,7 @@ function finishPending() {
     return;
   }
   if (pending.type === 'candle') openCandleSheet();
-  if (pending.type === 'rosary') openRosary(0);
+  if (pending.type === 'rosary') openRosary();
 }
 
 /* ---------------------------------- rooms --------------------------------- */
@@ -589,6 +689,7 @@ function enterRoom(index, point, done) {
   if (index === S.room) { if (done) done(); return; }
   S.transitioning = true;
   closeSheet(true);
+  closeRosary(true);
   if (S.praying) stopPrayer(false);
   S.sitOn = false;
   S.sit = 0;
@@ -727,7 +828,8 @@ function updateActionBar() {
   candle.disabled = S.transitioning;
   rosary.disabled = S.transitioning;
   candle.classList.toggle('active', S.room === 1);
-  rosary.classList.toggle('active', S.room === 2);
+  rosary.classList.toggle('active', S.rosaryOpen || S.room === 2);
+  rosary.querySelector('.lbl').textContent = S.rosaryOpen ? '묵주 마치기' : '묵주기도';
 }
 
 /* -------------------------------- joystick -------------------------------- */
@@ -793,7 +895,7 @@ function setupCanvas() {
     const wasDrag = gesture.dragged;
     gesture = null;
     if (wasDrag) return;
-    if (S.transitioning || S.praying || S.sheetOpen) return;
+    if (S.transitioning || S.praying || S.sheetOpen || S.rosaryOpen) return;
     if (S.sitOn) standUp();
     const point = world.screenToGround(event.clientX, event.clientY);
     if (!point) return;
@@ -810,7 +912,12 @@ function setupKeyboard() {
   const keys = new Set();
   const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { closeSheet(); return; }
+    if (event.key === 'Escape') { closeSheet(); closeRosary(); return; }
+    if (S.rosaryOpen && (event.code === 'Space' || event.code === 'Enter' || event.code === 'NumpadEnter')) {
+      event.preventDefault();
+      advanceRosary();
+      return;
+    }
     const dir = map[event.code];
     if (!dir) return;
     event.preventDefault();
@@ -841,7 +948,7 @@ function update(dt) {
   const beforeZ = S.z;
   let moved = false;
 
-  const canMove = !S.praying && !S.sheetOpen && !S.transitioning && S.sit < 0.15;
+  const canMove = !S.praying && !S.sheetOpen && !S.rosaryOpen && !S.transitioning && S.sit < 0.15;
 
   // Safety net: never let the character stay wedged inside a bench or pew box.
   if (S.sitOn === false && S.sit < 0.05 && !S.transitioning && !walkable(S.x, S.z)) {
@@ -907,6 +1014,11 @@ function update(dt) {
   S.pray += (S.prayTarget - S.pray) * Math.min(1, dt * 3.2);
   S.reach += (S.reachTarget - S.reach) * Math.min(1, dt * 3.6);
   S.camPray += ((S.praying ? 1 : 0) - S.camPray) * Math.min(1, dt * 1.9);
+  // rosary: hands fold and stay folded, the head bows once per bead
+  S.rosaryHold += ((S.rosaryOpen ? 1 : 0) - S.rosaryHold) * Math.min(1, dt * 3.4);
+  S.bowTime = Math.min(BOW_LEN + 1, S.bowTime + dt);
+  S.rosaryCam += ((S.rosaryOpen ? ROSARY_CAM : 0) - S.rosaryCam) * Math.min(1, dt * 2.2);
+  const bow = bowCurve(S.bowTime);
 
   // camera gently settles behind the walking direction
   if (moved && performance.now() - S.lastDrag > 2400) {
@@ -944,8 +1056,8 @@ let lastOverlay = '';
 function updateHud() {
   const chip = $('#chip');
   const station = S.nearStation;
-  const showChip = Boolean(station) && !S.sheetOpen && !S.transitioning && !S.praying && S.sit < 0.6;
-  const overlay = `${S.praying}|${S.sheetOpen}`;
+  const showChip = Boolean(station) && !S.sheetOpen && !S.transitioning && !S.praying && !S.rosaryOpen && S.sit < 0.6;
+  const overlay = `${S.praying}|${S.sheetOpen}|${S.rosaryOpen}`;
   if (overlay !== lastOverlay) {
     lastOverlay = overlay;
     const app = $('#app');
@@ -1011,6 +1123,9 @@ function boot() {
     }
   });
   $('#chip').addEventListener('click', () => triggerStation(S.nearStation));
+  buildRosaryBeads();
+  $('#rosaryNext').addEventListener('click', advanceRosary);
+  $('#rosaryClose').addEventListener('click', closeRosary);
   $('#sheetBackdrop').addEventListener('click', (event) => {
     if (event.target === $('#sheetBackdrop')) closeSheet();
   });
@@ -1044,10 +1159,13 @@ function boot() {
       walking: S.walking,
       sit: clamp(S.sit, 0, 1),
       pray: clamp(S.pray, 0, 1),
+      rosary: clamp(S.rosaryHold, 0, 1),
+      bow,
       reach: clamp(S.reach, 0, 1),
       camYaw: S.camYaw,
       camTilt: S.camTilt,
       prayCam: S.camPray,
+      rosaryCam: S.rosaryCam,
     });
     requestAnimationFrame(frame);
   });
@@ -1066,6 +1184,9 @@ function boot() {
     requestPray,
     requestCandle,
     openRosary,
+    advanceRosary,
+    closeRosary,
+    renderRosary,
     sitAt,
     nearestStation,
     prayers: () => prayers,

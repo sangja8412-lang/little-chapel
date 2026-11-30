@@ -200,6 +200,89 @@ button {
   word-break: keep-all;
 }
 
+/* ------------------------------- rosary -------------------------------- */
+.rosary-panel {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+  padding: 13px 16px 15px;
+  border-radius: 22px;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+.rosary-panel.on { opacity: 1; transform: translateY(0); }
+.rosary-panel.done {
+  border-color: rgba(233, 192, 122, 0.55);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.4), 0 0 26px rgba(233, 192, 122, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.rosary-top { display: flex; align-items: center; gap: 8px; }
+.rosary-title {
+  font-family: ui-serif, Georgia, "Nanum Myeongjo", serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #ffe9c2;
+  white-space: nowrap;
+}
+.rosary-count { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rosary-close {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e6d7bd;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.rosary-close:active { transform: scale(0.96); }
+.rosary-guide {
+  margin: 8px 0 11px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #ecdfc8;
+  word-break: keep-all;
+}
+.rosary-beads { display: flex; align-items: center; justify-content: space-between; gap: 3px; padding: 0 2px; }
+.rosary-beads .bead {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: background 0.3s, box-shadow 0.3s, border-color 0.3s;
+}
+.rosary-beads .bead.now { border-color: rgba(233, 192, 122, 0.8); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(233, 192, 122, 0.12); }
+.rosary-beads .bead.lit {
+  background: radial-gradient(circle at 34% 30%, #fff7e4, #f2c67f 55%, #c08a3e);
+  border-color: rgba(255, 232, 190, 0.85);
+  box-shadow: 0 0 10px rgba(255, 205, 126, 0.75), inset 0 -1px 2px rgba(120, 80, 30, 0.45);
+  transform: scale(1.12);
+  animation: beadPop 0.42s ease-out;
+}
+@keyframes beadPop {
+  0% { transform: scale(0.72); box-shadow: 0 0 0 rgba(255, 205, 126, 0); }
+  55% { transform: scale(1.3); box-shadow: 0 0 16px rgba(255, 215, 150, 0.9); }
+  100% { transform: scale(1.12); }
+}
+.rosary-next {
+  margin-top: 13px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #2a1d0c;
+  background: linear-gradient(180deg, #f4d49a, #dcae66);
+  box-shadow: 0 8px 20px rgba(196, 146, 72, 0.28);
+  transition: transform 0.12s, filter 0.18s;
+}
+.rosary-next:active { transform: scale(0.985); filter: brightness(0.97); }
+.rosary-hint { display: block; margin-top: 8px; font-size: 10.5px; color: #a89b86; text-align: center; letter-spacing: -0.01em; }
+#app.is-rosary .joystick { opacity: 0; pointer-events: none; visibility: hidden; }
+
 .joystick {
   position: absolute;
   left: 18px;
@@ -458,4 +541,8 @@ button {
   .chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 142px); }
   .prayer-card { bottom: calc(env(safe-area-inset-bottom, 0px) + 146px); }
   #app.is-praying .prayer-card { bottom: calc(env(safe-area-inset-bottom, 0px) + 150px); }
+  .rosary-panel { bottom: calc(env(safe-area-inset-bottom, 0px) + 82px); padding: 11px 14px 12px; }
+  .rosary-beads .bead { width: 13px; height: 13px; }
+  .rosary-guide { margin: 6px 0 9px; font-size: 12px; }
+  .rosary-next { margin-top: 10px; padding: 10px; }
 }

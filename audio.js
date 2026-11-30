@@ -278,6 +278,56 @@ export class ChapelAudio {
     this.strike([1, 2.01, 2.98, 4.06], 392 * pitch, gain, 4.6, [1, 0.4, 0.2, 0.08]);
   }
 
+  /**
+   * One rosary bead: a soft wooden tick with a warm, bell-like body above it.
+   * The pitch walks up a pentatonic scale so ten beads sound like one calm phrase.
+   */
+  bead(index = 1) {
+    if (!this.ctx || !this.enabled) return;
+    const ctx = this.ctx;
+    if (ctx.state !== 'running') return;
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0];
+    const note = scale[(Math.max(1, index) - 1) % scale.length];
+    // wooden body: a short plucked tone, quiet
+    this.pluck(note, 0, 0.048, 1.15);
+    // the bead itself touching the string — a very short, soft wooden tick
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(0.05);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1750, now);
+    filter.frequency.exponentialRampToValueAtTime(950, now + 0.05);
+    filter.Q.value = 2.6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(0.05, now + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(this.master);
+    g.connect(this.send);
+    src.start(now);
+    src.stop(now + 0.07);
+    // a whisper of small bell an octave up
+    this.strike([1, 2.0], note * 2, 0.016, 1.8, [1, 0.22]);
+  }
+
+  /** A decade complete: one warm, wide chord that opens and slowly settles. */
+  rosaryChord() {
+    if (!this.ctx || !this.enabled) return;
+    if (this.ctx.state !== 'running') return;
+    // C major add9, spread low to high like a small choir answering
+    const choir = [261.63, 392.0, 523.25, 659.25, 783.99];
+    choir.forEach((freq, i) => {
+      this.strike([1, 2.01, 3.0], freq, 0.05 - i * 0.004, 5.4, [1, 0.3, 0.1], i * 0.11);
+    });
+    // a low warm bell underneath, and two soft sparkles on top
+    this.strike([1, 2.0, 2.98, 4.02], 130.81, 0.055, 6.4, [1, 0.45, 0.2, 0.07]);
+    this.pluck(1046.5, 0.36, 0.026, 2.6);
+    this.pluck(1318.51, 0.62, 0.02, 2.4);
+  }
+
   /** Clear two-note chime for a candle being lit or a prayer beginning. */
   chime() {
     if (!this.ctx || !this.enabled) return;
