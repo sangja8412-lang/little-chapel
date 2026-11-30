@@ -110,26 +110,26 @@ function addFigure(seed, x, z, yaw, state, options = {}) {
 
 if (CASE === 'lineup') {
   // front row: three different seeds; second row: a back view and a 3/4 view
-  addFigure(1, -0.55, 0, 0, {});
-  addFigure(2, 0, 0, 0, {});
-  addFigure(3, 0.55, 0, 0, {});
-  addFigure(4, -0.3, -1.1, Math.PI, {});
-  addFigure(5, 0.35, -1.1, Math.PI * 0.75, {});
-  camera.position.set(0, 0.72, 2.55);
-  camera.lookAt(0, 0.52, -0.5);
+  addFigure(1, -0.62, 0, Math.PI, {});
+  addFigure(2, 0, 0, Math.PI, {});
+  addFigure(3, 0.62, 0, Math.PI, {});
+  addFigure(4, -0.34, -1.05, 0, {});
+  addFigure(5, 0.34, -1.05, Math.PI * 0.72, {});
+  camera.position.set(0, 0.86, 3.55);
+  camera.lookAt(0, 0.5, -0.45);
 } else if (CASE === 'poses') {
-  addFigure(2, -0.62, 0, 0.25, {});
-  addFigure(6, 0, 0, 0, { pray: 1 });
-  addFigure(9, 0.62, 0, 0.1, { rosary: 1 });
-  addFigure(11, -0.5, -1.35, 0.2, { sit: 1 }, { seat: true });
-  addFigure(14, 0, -1.35, 0.2, { sit: 1, pray: 1 }, { seat: true });
-  addFigure(17, 0.55, -1.35, 0.2, { walking: true });
-  camera.position.set(0, 0.95, 3.1);
-  camera.lookAt(0, 0.45, -0.6);
+  addFigure(2, -0.66, 0, Math.PI - 0.2, {});
+  addFigure(6, 0, 0, Math.PI, { pray: 1 });
+  addFigure(9, 0.66, 0, Math.PI + 0.1, { rosary: 1 });
+  addFigure(11, -0.52, -1.4, Math.PI - 0.15, { sit: 1 }, { seat: true });
+  addFigure(14, 0, -1.4, Math.PI, { sit: 1, pray: 1 }, { seat: true });
+  addFigure(17, 0.56, -1.4, Math.PI + 0.2, { walking: true });
+  camera.position.set(0, 1.0, 3.9);
+  camera.lookAt(0, 0.42, -0.7);
 } else if (CASE === 'close') {
-  addFigure(Number(new URLSearchParams(location.search).get('seed') || 2), 0, 0, Number(new URLSearchParams(location.search).get('yaw') || 0), {});
-  camera.position.set(0, 0.76, 1.05);
-  camera.lookAt(0, 0.62, 0);
+  addFigure(Number(new URLSearchParams(location.search).get('seed') || 2), 0, 0, Number(new URLSearchParams(location.search).get('yaw') || Math.PI), {});
+  camera.position.set(0, 0.7, 1.85);
+  camera.lookAt(0, 0.56, 0);
 }
 
 let last = 0;
