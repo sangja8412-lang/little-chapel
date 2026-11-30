@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201062958';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201062958';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201062958';
-import { createTextures } from './textures.js?v=261201062958';
+import THREE from './three-loader.js?v=261201063319';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201063319';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201063319';
+import { createTextures } from './textures.js?v=261201063319';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -180,9 +180,10 @@ function makeGuideTexture() {
   const ctx = canvas.getContext('2d');
   const c = size / 2;
   const grad = ctx.createRadialGradient(c, c, 0, c, c, c);
-  grad.addColorStop(0.0, 'rgba(255,248,226,0.95)');
-  grad.addColorStop(0.26, 'rgba(255,231,186,0.72)');
-  grad.addColorStop(0.55, 'rgba(255,214,150,0.26)');
+  grad.addColorStop(0.0, 'rgba(255,252,238,1)');
+  grad.addColorStop(0.18, 'rgba(255,240,204,0.9)');
+  grad.addColorStop(0.42, 'rgba(255,222,164,0.38)');
+  grad.addColorStop(0.7, 'rgba(255,205,132,0.12)');
   grad.addColorStop(1.0, 'rgba(255,196,120,0)');
   ctx.fillStyle = grad;
   ctx.beginPath();
@@ -319,14 +320,14 @@ export class ChapelWorld {
     this.glow.position.set(0, 0.36, 0);
     this.fx.add(this.glow);
 
-    // 걸어갈 길을 바닥에 은은한 빛 점으로 짚어 주는 안내등.
+    // 걸어갈 길을 바닥에 은은한 빛 점으로 짚어 주는 안내등. 카메라가 어느 쪽을
+    // 보든 동그란 빛으로 보이도록 작은 스프라이트로 띄운다.
     this.guide = new THREE.Group();
     this.guide.name = 'guide-lights';
     this.guideDots = [];
     const guideTex = makeGuideTexture();
-    const guideGeo = new THREE.PlaneGeometry(1, 1);
     for (let i = 0; i < 9; i += 1) {
-      const mat = new THREE.MeshBasicMaterial({
+      const mat = new THREE.SpriteMaterial({
         map: guideTex,
         color: 0xfff2d6,
         transparent: true,
@@ -335,8 +336,7 @@ export class ChapelWorld {
         depthWrite: false,
         toneMapped: false,
       });
-      const dot = new THREE.Mesh(guideGeo, mat);
-      dot.rotation.x = -Math.PI / 2;
+      const dot = new THREE.Sprite(mat);
       dot.renderOrder = 3;
       dot.visible = false;
       this.guide.add(dot);
@@ -488,10 +488,10 @@ export class ChapelWorld {
       const near = clamp((s - 0.35) / 0.9, 0, 1);
       const far = clamp((total - s) / 1.6, 0, 1);
       const pulse = 0.72 + 0.28 * Math.sin(this.time * 2.2 - i * 0.65);
-      dot.position.set(x, floor + 0.036, z);
-      const size = 0.34 * (0.84 + 0.16 * pulse);
+      dot.position.set(x, floor + 0.13, z);
+      const size = 0.34 * (0.86 + 0.14 * pulse);
       dot.scale.set(size, size, 1);
-      dot.material.opacity = 0.62 * this.guideFade * near * far * pulse;
+      dot.material.opacity = 0.92 * this.guideFade * near * far * pulse;
       dot.visible = dot.material.opacity > 0.01;
     }
   }
