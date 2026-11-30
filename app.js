@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261130154709';
-import { ChapelAudio } from './audio.js?v=261130154709';
+import { ChapelWorld } from './world.js?v=261130154752';
+import { ChapelAudio } from './audio.js?v=261130154752';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -67,6 +67,7 @@ const S = {
   rosaryHold: 0,
   rosaryCam: 0,
   bowTime: 9,
+  bow: 0,
   reach: 0,
   reachTarget: 0,
   pending: null,
@@ -1019,6 +1020,7 @@ function update(dt) {
   S.bowTime = Math.min(BOW_LEN + 1, S.bowTime + dt);
   S.rosaryCam += ((S.rosaryOpen ? ROSARY_CAM : 0) - S.rosaryCam) * Math.min(1, dt * 2.2);
   const bow = bowCurve(S.bowTime);
+  S.bow = bow;
 
   // camera gently settles behind the walking direction
   if (moved && performance.now() - S.lastDrag > 2400) {
@@ -1160,7 +1162,7 @@ function boot() {
       sit: clamp(S.sit, 0, 1),
       pray: clamp(S.pray, 0, 1),
       rosary: clamp(S.rosaryHold, 0, 1),
-      bow,
+      bow: S.bow,
       reach: clamp(S.reach, 0, 1),
       camYaw: S.camYaw,
       camTilt: S.camTilt,
