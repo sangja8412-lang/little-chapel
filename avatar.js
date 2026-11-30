@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130220453';
+import THREE from './three-loader.js?v=261130220641';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -249,8 +249,8 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   cord.position.set(0, 0.196, -0.108);
   spine.add(cord);
   const cross = new THREE.Group();
-  const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.0125, 0.058, 0.008), mats.gold);
-  const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.0125, 0.008), mats.gold);
+  const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.066, 0.009), mats.gold);
+  const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.014, 0.009), mats.gold);
   crossH.position.y = 0.012;
   cross.add(crossV, crossH);
   cross.position.set(0, 0.116, -0.166);
@@ -295,10 +295,13 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     headPivot.add(tuft);
   }
 
-  const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.168, 18, 14), mats.hair);
+  const backHair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.203, 22, 16, Math.PI * 0.5 - 1.75, 3.5, Math.PI * 0.40, Math.PI * 0.42),
+    mats.hair,
+  );
   backHair.castShadow = false;
-  backHair.position.set(0, HEAD_Y - 0.052, 0.045);
-  backHair.scale.set(1.06, 1.02, 0.92);
+  backHair.position.set(0, HEAD_Y + 0.004, 0.006);
+  backHair.scale.set(1.01, 1.0, 1.03);
   headPivot.add(backHair);
 
   if (look.bun && !look.veil) {

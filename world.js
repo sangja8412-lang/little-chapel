@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261130220453';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130220453';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130220453';
-import { createTextures } from './textures.js?v=261130220453';
+import THREE from './three-loader.js?v=261130220641';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130220641';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130220641';
+import { createTextures } from './textures.js?v=261130220641';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -644,8 +644,8 @@ export class ChapelWorld {
 
   snapCamera(x, z, facing) {
     const floor = this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
-    const dist = 3.45;
-    const pitch = 0.28;
+    const dist = 2.95;
+    const pitch = 0.27;
     this.cameraPos.set(
       x + Math.sin(facing) * dist * Math.cos(pitch),
       floor + AVATAR_METRICS.eyeY + Math.sin(pitch) * dist + 0.12,
@@ -663,9 +663,9 @@ export class ChapelWorld {
     const tilt = state.camTilt || 0;
     // The rosary keeps a wider, slightly higher view so the hands and the gold
     // ring on the stone around the feet stay in frame above the panel.
-    const dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(3.45, 2.05, prayCam), 3.55, rosaryCam);
+    const dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(2.95, 1.8, prayCam), 3.05, rosaryCam);
     const pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.28, 0.1, prayCam), 0.48, rosaryCam);
-    const eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.72, 0.78, prayCam), 0.86, rosaryCam);
+    const eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.68, 0.74, prayCam), 0.8, rosaryCam);
     const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
     // Tilting raises the gaze without lifting the camera, so the ceiling and the
     // pediment window come into view while walking through the nave.
