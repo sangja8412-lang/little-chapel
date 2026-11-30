@@ -208,7 +208,7 @@ export class ChapelLive {
     if (this.writing) return;
     const pose = this.pose;
     this.writing = true;
-    this.dbMod.set(this.dbMod.ref(this.db, `${this.path()}`), {
+    this.dbMod.set(this.dbMod.ref(this.db, `${this.path()}/${this.id}`), {
       n: this.name,
       c: this.seed,
       x: round2(pose.x),
