@@ -3,6 +3,8 @@
 Three.js r170 WebGL로 지은 3D 기도 산책 웹앱입니다. 캐릭터가 걸어서 작은 성당 마당, 성당 안, 성모동산을 오가며 앉고, 기도하고, 초를 밝힙니다. 제대 좌우 아치 니치의 성모상·요셉상은 `statue-kit.js`의 절차적 조각이고, 제대보의 십자가 예수상은 목각 예수상 사진을 알파로 오려 높이맵으로 부조(relief)로 세운 조형입니다. **성모동산의 성모상은 미켈란젤로의 「브뤼헤의 성모」(KAS225)를 덴마크 국립미술관(SMK)이 공개한 CC0 3D 스캔**으로, 34,000면으로 경량화한 `assets/madonna-bruges.glb`를 런타임에 불러 세웁니다(로딩 전에는 절차적 조형이 임시로 서 있습니다).
 
 - 라이브: https://sangja8412-lang.github.io/little-chapel/
+- **공유 카드**: `og-image.png`(1200×630) — 성당 내부 화면 위에 제목을 얹은 미리보기 카드. 카카오톡·스레드·인스타그램 링크에 뜬다.
+- **홈 화면 아이콘**: `icon-1024/512/192.png`·`apple-touch-icon.png`·`favicon.ico` + `manifest.webmanifest`(PWA). 고딕 아치 스테인드글라스 창을 그린 아이콘이다.
 - 아이폰 390×844 미리보기: https://sangja8412-lang.github.io/little-chapel/mobile-preview.html
 
 ## 로컬 실행
