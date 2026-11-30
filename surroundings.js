@@ -96,7 +96,9 @@ function skyDomeTexture() {
   const rand = mulberry(4131);
   for (let y = 0; y < H; y += 1) {
     const t = y / (H - 1);
-    const base = sample(t);
+    // the sphere's v runs opposite to the canvas rows, so sample inverted:
+    // the pale band must end up on the horizon, not at the zenith
+    const base = sample(1 - t);
     // a little vertical cloud banding so the gradient never looks like a ramp
     const band = Math.sin(t * 42) * 1.4 + Math.sin(t * 17 + 1.2) * 2.1;
     for (let x = 0; x < W; x += 1) {
@@ -392,7 +394,7 @@ function buildSky(b, T, opts) {
     blending: THREE.NormalBlending, depthWrite: false, fog: false, toneMapped: false,
   }));
   disc.position.copy(moonPos);
-  disc.scale.setScalar(moonDist * 0.095);
+  disc.scale.setScalar(moonDist * 0.055);
   disc.renderOrder = -7;
   group.add(disc);
 
