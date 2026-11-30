@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261201025613';
-import { ChapelAudio } from './audio.js?v=261201025613';
+import { ChapelWorld } from './world.js?v=261201062958';
+import { ChapelAudio } from './audio.js?v=261201062958';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -116,6 +116,7 @@ const S = {
   reach: 0,
   reachTarget: 0,
   pending: null,
+  journey: null,      // 다른 공간까지 걸어가는 긴 동선 (문·아치를 거쳐 이어진다)
   nearStation: null,
   transitioning: false,
   sheetOpen: false,
@@ -154,12 +155,32 @@ let peersReady = false;
 let lastArrivalToast = 0;
 let liveBadgeSig = '';
 let candleGreeted = false;
+let mood = 'dusk';
 
 /* --------------------------------- helpers -------------------------------- */
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (t) => t * t * (3 - 2 * t);
 const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+
+/* ------------------------------ 빛 분위기 ------------------------------ */
+// 방문할 때마다 조금씩 다른 빛이 성당을 채운다. 시간대에 맞추되 이따금
+// 다른 빛을 만나도록 섞어, 같은 공간이라도 매번 다르게 보이게 한다.
+const MOOD_TEXT = {
+  clear: '오늘은 맑은 달빛 — 창빛이 장의자까지 길게 비쳐요.',
+  dusk: '오늘은 황혼의 빛 — 스테인드글라스가 금빛으로 물들었어요.',
+  deep: '오늘은 고요한 밤 — 촛불만이 성전을 밝혀요.',
+};
+
+function pickMood() {
+  const hour = new Date().getHours();
+  const base = hour >= 5 && hour < 10 ? 'clear' : hour >= 16 && hour < 20 ? 'dusk' : 'deep';
+  if (Math.random() < 0.45) {
+    const others = ['clear', 'dusk', 'deep'].filter((name) => name !== base);
+    return others[Math.floor(Math.random() * others.length)];
+  }
+  return base;
+}
 
 /** A bead's bow: ease down, hold a moment, lift back to the resting pose. */
 function bowCurve(t) {
@@ -377,17 +398,86 @@ function walkTo(point) {
   return true;
 }
 
+/* ------------------------ 여러 공간을 잇는 걸음 ------------------------ */
+// 마당에서 초를 밝히거나 앉으려면 성당 문까지 걸어가 문을 열고 들어가야
+// 하고, 성모동산과 성당 안도 마당을 거쳐 이어진다. 화면이 바뀌는 순간에도
+// 가던 목적을 기억해 마당 → 문 → 촛대/장의자까지 한 번에 걸어간다.
+
+const GARDEN_ARCH = { x: 11.3, z: 9.4 };        // 마당에서 성모동산으로 넘어가는 아치
+const GARDEN_BACK = { x: 0, z: 13.1 };          // 성모동산에서 마당으로 돌아가는 길
+const CHAPEL_OUT = { x: 0, z: 12.1 };           // 성당 안에서 마당으로 나가는 길
+
+/** 지금 공간에서 목적 공간으로 가는 첫 구간. 같은 공간이면 빈 배열. */
+function journeyStep(from, to) {
+  if (from === to) return null;
+  if (from === 0 && to === 1) return { walk: { x: 0, z: -7.35 }, act: 'chapel-door' };
+  if (from === 1 && to === 0) return { walk: CHAPEL_OUT, act: 'leave-chapel' };
+  if (from === 0 && to === 2) return { walk: GARDEN_ARCH, act: 'arch' };
+  if (from === 2 && to === 0) return { walk: GARDEN_BACK, act: 'leave-garden' };
+  if (from === 1 && to === 2) return journeyStep(1, 0);   // 성당 → 마당 → 성모동산
+  if (from === 2 && to === 1) return journeyStep(2, 0);   // 성모동산 → 마당 → 성당 문
+  return null;
+}
+
+/** 목적 공간까지 걸어간 뒤 거기서 할 일(then)을 이어서 한다. */
+function beginJourney(target, then, label) {
+  S.journey = { target, then, label };
+  S.pending = null;
+  S.path = [];
+  return stepJourney();
+}
+
+function stepJourney() {
+  const journey = S.journey;
+  if (!journey) return false;
+  if (S.room === journey.target) {
+    const then = journey.then;
+    S.journey = null;
+    if (then) then();
+    return true;
+  }
+  const step = journeyStep(S.room, journey.target);
+  if (!step) { S.journey = null; return false; }
+  S.pending = { type: journey.label || 'journey', journey: true, step };
+  if (!walkTo(step.walk)) {
+    // 길이 없으면(이름표 바깥 등 예외) 예전처럼 곱게 넘어간다.
+    S.pending = null;
+    enterRoom(journey.target, null, journey.then);
+    S.journey = null;
+  }
+  return true;
+}
+
+/** 걸어 도착한 구간의 문을 열거나 다음 공간으로 넘어간다. */
+function runJourneyStep(step) {
+  if (!step) return;
+  if (step.act === 'chapel-door') { beginDoorSequence(); return; }
+  if (step.act === 'arch') { enterRoom(2); return; }
+  if (step.act === 'leave-garden') { enterRoom(0); return; }
+  if (step.act === 'leave-chapel') {
+    // 등 뒤의 문이 먼저 열리고, 문턱을 넘어 마당으로 나간다.
+    S.exitOpening = true;
+    world.setDoor('entry', 1);
+    audio.door(true);
+    setTimeout(() => { S.exitOpening = false; enterRoom(0); }, 620);
+  }
+}
+
 /* ---------------------------- 자동 이동 멈추기 ---------------------------- */
 
 /** 지금 자동으로 걸어가고 있는 행동의 종류 (앉기·기도·초·묵주·성수·묵상). */
 function autoWalkType() {
-  return S.pending && S.path.length ? S.pending.type : '';
+  if (S.pending && S.path.length) return S.pending.type;
+  // 공간을 넘어가는 중에는 길이 비어 있어도 가던 목적을 알려 준다.
+  if (S.journey) return S.journey.label || 'journey';
+  return '';
 }
 
 /** 같은 버튼을 한 번 더 누르면 걸음을 멈추고 그 자리에 선다. */
 function stopAutoWalk(message) {
-  if (!S.pending && !S.path.length) return false;
+  if (!S.pending && !S.path.length && !S.journey) return false;
   S.pending = null;
+  S.journey = null;
   S.path = [];
   S.walking = false;
   S.stepTimer = 0.4;
@@ -492,6 +582,13 @@ function requestSit() {
   if (S.praying) stopPrayer(false);
   closeRosary(true);
   if (S.sitOn || S.sit > 0.35) { standUp(); return; }
+  // 마당이나 성모동산에서 '앉기'를 누르면 성당 정문까지 걸어가 문을 열고
+  // 들어가 장의자에 앉는다(그 공간 가까이의 벤치는 칩으로 앉을 수 있다).
+  if (S.room !== 1) {
+    toast('성당 안 장의자까지 걸어갑니다.', 2600);
+    beginJourney(1, () => requestSit(), 'seat');
+    return;
+  }
   const seat = nearestSeat();
   if (!seat) { toast('가까이에 앉을 자리가 없어요.'); return; }
   const approach = seatApproach(seat);
@@ -556,8 +653,9 @@ function requestCandle() {
   if (S.pending && S.pending.type === 'candle') { stopAutoWalk('초 봉헌하러 가던 길을 멈췄어요.'); return; }
   closeRosary(true);
   if (S.room !== 1) {
-    toast('성당 안의 촛대에서 초를 밝힐 수 있어요.');
-    if (S.room !== 1) enterRoom(1, null, () => requestCandle());
+    // 다른 공간에 있어도 촛대까지 걸어서 간다 — 마당에서는 문을 열고 들어간다.
+    toast('촛대까지 걸어갑니다.', 2600);
+    beginJourney(1, () => requestCandle(), 'candle');
     return;
   }
   const station = stationById('candle');
@@ -627,8 +725,9 @@ function requestRosary() {
   if (S.rosaryOpen) { closeRosary(); return; }
   if (S.pending && S.pending.type === 'rosary') { stopAutoWalk('묵주기도하러 가던 길을 멈췄어요.'); return; }
   if (S.room !== 2) {
-    toast('성모동산으로 이동합니다.');
-    enterRoom(2, null, () => requestRosary());
+    // 성당 안에서도 마당을 거쳐 성모동산까지 걸어간다.
+    toast('성모동산까지 걸어갑니다.', 2600);
+    beginJourney(2, () => requestRosary(), 'rosary');
     return;
   }
   if (S.praying) stopPrayer(false);
@@ -1061,6 +1160,7 @@ function finishPending() {
   const pending = S.pending;
   if (!pending) return;
   S.pending = null;
+  if (pending.journey) { runJourneyStep(pending.step); return; }
   if (pending.type === 'door') { beginDoorSequence(); return; }
   if (pending.type === 'seat') { sitAt(pending.seat); return; }
   if (pending.type === 'pray') {
@@ -1142,6 +1242,8 @@ function arriveInside() {
     world.setDoor('entry', 0);
     audio.door(false);
   }, 2400);
+  // 촛대·장의자까지 이어서 걸어가던 길이 있으면 그대로 잇는다.
+  if (S.journey) setTimeout(() => stepJourney(), 320);
 }
 
 function seedFrontPew() {
@@ -1214,6 +1316,8 @@ function enterRoom(index, point, done) {
     S.nearStation = null;
     world.snapCamera(S.x, S.z, S.facing);
     updateSpaceLabel();
+    // 공기가 바뀐다 — 문밖의 빗소·바람이 성전 안에서는 잦아들고, 발걸이 소리도 달라진다.
+    audio.setSpace(index);
     audio.bell(index === 1 ? 1 : 0.82, 0.12);
     // 지난 방문에 켜 둔 초가 그대로 타오르고 있으면 조용히 알려 준다.
     if (index === 1 && !candleGreeted && myCandles.length) {
@@ -1227,6 +1331,8 @@ function enterRoom(index, point, done) {
       S.transitioning = false;
       updateActionBar();
       if (done) done();
+      // 공간을 넘어가던 중이면, 여기서부터 다시 목적지까지 걸어간다.
+      if (S.journey && !S.insideWalk) setTimeout(() => stepJourney(), 420);
     }, 240);
   }, 330);
 }
@@ -1292,6 +1398,10 @@ function openSpaceMenu() {
     button.addEventListener('click', () => {
       const index = Number(button.dataset.room);
       closeSheet();
+      // 공간 메뉴로 곧바로 옮겨갈 때는 가던 걸음과 목적을 함께 접는다.
+      S.journey = null;
+      S.pending = null;
+      S.path = [];
       setTimeout(() => enterRoom(index), 80);
     });
   });
@@ -1423,6 +1533,7 @@ function setupCanvas() {
     const point = world.screenToGround(event.clientX, event.clientY);
     if (!point) return;
     S.pending = null;
+    S.journey = null;
     if (!walkTo(point)) return;
     if (S.firstMove) { S.firstMove = false; }
   });
@@ -1487,6 +1598,7 @@ function update(dt) {
   if (canMove && stick.mag > 0.12) {
     S.path = [];
     S.pending = null;
+    S.journey = null;
     const forward = -stick.y;
     const side = stick.x;
     const fx = -Math.sin(S.camYaw);
@@ -1536,7 +1648,7 @@ function update(dt) {
         S.doorLift = clamp((-S.z - 7.25) * 0.34, 0, 0.46);
         moved = true;
         S.stepTimer += dt;
-        if (S.stepTimer > 0.52) { S.stepTimer = 0; audio.step(); }
+        if (S.stepTimer > 0.52) { S.stepTimer = 0; audio.step(S.room); }
       } else {
         S.doorLift = 0;
         enterThroughDoor();
@@ -1550,7 +1662,7 @@ function update(dt) {
       S.facing = 0;
       moved = true;
       S.stepTimer += dt;
-      if (S.stepTimer > 0.52) { S.stepTimer = 0; audio.step(); }
+      if (S.stepTimer > 0.52) { S.stepTimer = 0; audio.step(S.room); }
     } else {
       arriveInside();
     }
@@ -1558,7 +1670,7 @@ function update(dt) {
 
   if (moved) {
     S.stepTimer += dt;
-    if (S.stepTimer > 0.52) { S.stepTimer = 0; audio.step(); }
+    if (S.stepTimer > 0.52) { S.stepTimer = 0; audio.step(S.room); }
   } else {
     S.stepTimer = 0.4;
   }
@@ -1656,6 +1768,10 @@ function boot() {
   canvas.height = Math.floor(window.innerHeight * Math.min(window.devicePixelRatio || 1, 2));
 
   world = new ChapelWorld(canvas, { candles: myCandles.map((entry) => ({ slot: entry.slot, mine: true })) });
+  // 오늘의 빛 — 방문할 때마다 맑은 달빛·황혼·고요한 밤 중 하나로 성전이 물든다.
+  mood = pickMood();
+  world.setMood(mood);
+  audio.setSpace(0);
   const spawn = world.rooms[0].spawn;
   S.x = spawn.x;
   S.z = spawn.z;
@@ -1763,6 +1879,7 @@ function boot() {
       blessCam: S.blessCam,
       lift: S.doorLift,
       doorCam: S.doorPhase ? 1 : 0,
+      guide: S.path,
       peers: live ? live.peers : null,
     });
     requestAnimationFrame(frame);
@@ -1771,6 +1888,7 @@ function boot() {
   setTimeout(() => {
     $('#loading').classList.add('off');
     setTimeout(() => toast('바닥을 탭하면 걸어가고, 좌우로 끌면 둘러보고 위아래로 끌면 올려다볼 수 있어요.', 4200), 900);
+    setTimeout(() => toast(MOOD_TEXT[mood] || '', 3400), 5600);
   }, 650);
 
   window.__chapel = {
@@ -1778,6 +1896,10 @@ function boot() {
     world,
     walkTo,
     enterRoom,
+    beginJourney,
+    stepJourney,
+    mood: () => mood,
+    setMood: (name) => world.setMood(name),
     requestSit,
     requestPray,
     requestCandle,
@@ -1801,7 +1923,7 @@ function boot() {
   };
 
   // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
-  import('./multiplayer.js?v=261201025613').then(({ startLive, localIdentity }) => {
+  import('./multiplayer.js?v=261201062958').then(({ startLive, localIdentity }) => {
     // 내 이름표: 이 탭의 별명을 머리 위에 띄운다.
     try { world.setLocalName(localIdentity().name); } catch (error) { /* 이름표는 있어도 좋고 없어도 좋다 */ }
     live = startLive({

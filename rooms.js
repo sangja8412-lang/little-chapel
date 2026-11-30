@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201025613';
-import { repeat } from './textures.js?v=261201025613';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201025613';
-import { buildSurroundings } from './surroundings.js?v=261201025613';
+import THREE from './three-loader.js?v=261201062958';
+import { repeat } from './textures.js?v=261201062958';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201062958';
+import { buildSurroundings } from './surroundings.js?v=261201062958';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -2074,7 +2074,8 @@ export function buildCourtyard(scene, M, T) {
   scene.environment = T.env;
   scene.environmentIntensity = 0.35;
 
-  scene.add(new THREE.HemisphereLight(0x93aede, 0x3c3527, 1.25));
+  const hemiLight = new THREE.HemisphereLight(0x93aede, 0x3c3527, 1.25);
+  scene.add(hemiLight);
   const moonLight = new THREE.DirectionalLight(0xc8d5f5, 2.3);
   moonLight.position.set(7, 24, 42);
   moonLight.castShadow = true;
@@ -2105,8 +2106,16 @@ export function buildCourtyard(scene, M, T) {
     scene.add(up.target);
   }
   b.anim.push((t) => {
-    doorLight.intensity = 13 + Math.sin(t * 2.1) * 0.8;
+    doorLight.intensity = doorBase * (1 + Math.sin(t * 2.1) * 0.06);
   });
+
+  // 마당의 빛 분위기 — 방문할 때마다 맑은 저녁·황혼·고요한 밤 중 하나로 바뀐다.
+  let doorBase = 13;
+  const COURT_MOODS = {
+    clear: { exposure: 1.2, fog: 0x1c2a45, density: 0.0068, hemi: 1.45, moon: 0xdae6ff, moonI: 2.95, path: 7.4, door: 13, firefly: 0.75 },
+    dusk: { exposure: 1.13, fog: 0x2c2437, density: 0.0094, hemi: 1.2, moon: 0xffd6ae, moonI: 2.0, path: 8.0, door: 14.5, firefly: 1.0 },
+    deep: { exposure: 1.0, fog: 0x0e1524, density: 0.0125, hemi: 0.95, moon: 0xa9bce4, moonI: 1.55, path: 5.6, door: 16.5, firefly: 1.15 },
+  };
 
   return {
     id: 0,
@@ -2126,6 +2135,19 @@ export function buildCourtyard(scene, M, T) {
     cameraBounds: { minX: -12.4, maxX: 12.4, minZ: -7.9, maxZ: 16.6 },
     sky: T.sky,
     exposure: 1.12,
+    applyMood(name) {
+      const m = COURT_MOODS[name] || COURT_MOODS.dusk;
+      scene.fog.color.setHex(m.fog);
+      scene.fog.density = m.density;
+      hemiLight.intensity = m.hemi;
+      moonLight.color.setHex(m.moon);
+      moonLight.intensity = m.moonI;
+      pathLight.intensity = m.path;
+      doorBase = m.door;
+      doorLight.intensity = m.door;
+      fireflies.material.opacity = 0.9 * m.firefly;
+      return m.exposure;
+    },
   };
 }
 
@@ -2211,6 +2233,10 @@ export function buildInterior(scene, M, T, savedCandles = []) {
   const windowZ = [-6.6, -1.6, 3.4, 8.4];
   const shaftColors = [0x8fb7ff, 0xffd79a, 0x9fd6c4, 0xffc2c2];
   const windowStone = M.plaster(1, 1, 0xcfba95);
+  // 창 빛의 세기를 분위기에 따라 조절하려고 재질·면을 모아 둔다.
+  const pools = [];
+  const shaftMats = [];
+  const beams = [];
   windowZ.forEach((z, idx) => {
     for (const side of [-1, 1]) {
       buildLancetWindow(b, {
@@ -2221,10 +2247,12 @@ export function buildInterior(scene, M, T, savedCandles = []) {
         map: T.poolWarm, color: shaftColors[idx], transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false,
       }), { x: side * 4.2, y: 0.035, z, rx: -Math.PI / 2, cast: false, receive: false });
       pool.rotation.z = side * 0.25;
+      pools.push({ mesh: pool, baseX: side * 4.2, side, baseRot: side * 0.25 });
       // volumetric shaft planes
       const mat = new THREE.MeshBasicMaterial({
         map: T.shaft, color: shaftColors[idx], transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
       });
+      shaftMats.push(mat);
       for (const spread of [-0.3, 0.3]) {
         const plane = b.add(new THREE.PlaneGeometry(2.1, 8.4), mat, {
           x: side * 5.1, y: 3.7, z: z + Math.sin(spread) * 1.0, rz: -side * 0.62, ry: spread, cast: false, receive: false,
@@ -2238,11 +2266,11 @@ export function buildInterior(scene, M, T, savedCandles = []) {
   const beamTint = [0x5c98ff, 0xffab4e, 0x3fc39c, 0xff8080];
   windowZ.forEach((z, idx) => {
     for (const side of [-1, 1]) {
-      lightCone(b, {
+      beams.push(lightCone(b, {
         x: side * 8.55, y: 5.2, z,
         dir: [-side * 0.42, -1, 0.12],
         len: 7.4, rTop: 0.42, rBot: 1.5, color: beamTint[idx], opacity: 0.085,
-      });
+      }));
     }
   });
   lightCone(b, { x: 0, y: 8.4, z: -12.9, dir: [0, -1, 0.38], len: 8.0, rTop: 0.8, rBot: 2.2, color: 0x8fd8ff, opacity: 0.07 });
@@ -2806,7 +2834,8 @@ export function buildInterior(scene, M, T, savedCandles = []) {
   scene.environment = T.env;
   scene.environmentIntensity = 0.6;
 
-  scene.add(new THREE.HemisphereLight(0xf2f7ff, 0xd9cbb4, 1.5));
+  const hemi = new THREE.HemisphereLight(0xf2f7ff, 0xd9cbb4, 1.5);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0d6, 2.3);
   sun.position.set(9, 26, 5);
   sun.target.position.set(0, 0, 0);
@@ -2858,6 +2887,13 @@ export function buildInterior(scene, M, T, savedCandles = []) {
     scene.add(cLight);
   }
 
+  // 성전 안의 빛 분위기 — 맑은 저녁이면 창빛이 장의자 쪽으로 길게 비친다.
+  const INDOOR_MOODS = {
+    clear: { exposure: 1.28, fog: 0xdfe4ea, density: 0.0078, hemi: 1.62, sun: 2.55, sunTint: 0xfff6e4, pool: 0.36, poolReach: 1.34, shaft: 0.25, beam: 0.105, beamLen: 1.22, altar: 24, window: 16 },
+    dusk: { exposure: 1.2, fog: 0xe4d5c0, density: 0.0094, hemi: 1.4, sun: 2.1, sunTint: 0xffdfb4, pool: 0.3, poolReach: 1.0, shaft: 0.2, beam: 0.085, beamLen: 1.0, altar: 27, window: 14 },
+    deep: { exposure: 1.08, fog: 0xc9c3b8, density: 0.0122, hemi: 1.15, sun: 1.6, sunTint: 0xd8e2f5, pool: 0.2, poolReach: 0.82, shaft: 0.13, beam: 0.055, beamLen: 0.84, altar: 31, window: 11 },
+  };
+
   return {
     id: 1,
     name: '성당 안',
@@ -2881,6 +2917,29 @@ export function buildInterior(scene, M, T, savedCandles = []) {
     tappables: b.tappables,
     wayOfCross: WAY_OF_CROSS,
     exposure: 1.22,
+    applyMood(name) {
+      const m = INDOOR_MOODS[name] || INDOOR_MOODS.dusk;
+      scene.fog.color.setHex(m.fog);
+      scene.fog.density = m.density;
+      hemi.intensity = m.hemi;
+      sun.intensity = m.sun;
+      sun.color.setHex(m.sunTint);
+      altarSpot.intensity = m.altar;
+      if (windowLight) windowLight.intensity = m.window;
+      for (const p of pools) {
+        p.mesh.material.opacity = m.pool;
+        // 창빛 웅덩이가 통로·장의자 쪽으로 길게 눕는다.
+        p.mesh.position.x = p.baseX * (1 - (m.poolReach - 1) * 0.42);
+        p.mesh.scale.x = m.poolReach;
+        p.mesh.rotation.z = p.baseRot * (0.7 + m.poolReach * 0.3);
+      }
+      for (const mat of shaftMats) mat.opacity = m.shaft;
+      for (const beam of beams) {
+        beam.material.opacity = m.beam;
+        beam.scale.y = m.beamLen;
+      }
+      return m.exposure;
+    },
   };
 }
 
@@ -3149,7 +3208,8 @@ export function buildGarden(scene, M, T) {
   scene.fog = new THREE.FogExp2(0x172338, 0.0105);
   scene.environment = T.env;
   scene.environmentIntensity = 0.3;
-  scene.add(new THREE.HemisphereLight(0x9db6d8, 0x2f3a26, 1.0));
+  const hemi = new THREE.HemisphereLight(0x9db6d8, 0x2f3a26, 1.0);
+  scene.add(hemi);
   const moonLight = new THREE.DirectionalLight(0xbed0ee, 2.1);
   moonLight.position.set(7, 22, 40);
   moonLight.castShadow = true;
@@ -3172,7 +3232,15 @@ export function buildGarden(scene, M, T) {
   const statueFill = new THREE.PointLight(0xffeed2, 5.2, 7.5, 2);
   statueFill.position.set(0, 1.7, grottoZ + 2.6);
   scene.add(statueFill);
-  b.anim.push((t) => { statueFill.intensity = 4.0 + Math.sin(t * 1.4) * 0.2; });
+  b.anim.push((t) => { statueFill.intensity = statueFillBase + Math.sin(t * 1.4) * 0.2; });
+
+  // 성모동산의 빛 분위기 — 달빛 · 노을 · 깊은 밤
+  let statueFillBase = 4.0;
+  const GARDEN_MOODS = {
+    clear: { exposure: 1.18, fog: 0x1a2740, density: 0.0088, hemi: 1.15, moon: 0xd4e0ff, moonI: 2.7, spot: 19, fill: 4.0, firefly: 0.8 },
+    dusk: { exposure: 1.1, fog: 0x2a2234, density: 0.0112, hemi: 1.0, moon: 0xffd4ac, moonI: 1.9, spot: 22, fill: 4.6, firefly: 1.0 },
+    deep: { exposure: 0.98, fog: 0x0d1422, density: 0.0138, hemi: 0.85, moon: 0xa5b8e0, moonI: 1.5, spot: 25, fill: 3.6, firefly: 1.15 },
+  };
 
   return {
     id: 2,
@@ -3191,5 +3259,18 @@ export function buildGarden(scene, M, T) {
     cameraBounds: { minX: -12.5, maxX: 12.5, minZ: -8.5, maxZ: 16.5 },
     sky: T.sky,
     exposure: 1.02,
+    applyMood(name) {
+      const m = GARDEN_MOODS[name] || GARDEN_MOODS.dusk;
+      scene.fog.color.setHex(m.fog);
+      scene.fog.density = m.density;
+      hemi.intensity = m.hemi;
+      moonLight.color.setHex(m.moon);
+      moonLight.intensity = m.moonI;
+      statueSpot.intensity = m.spot;
+      statueFillBase = m.fill;
+      statueFill.intensity = m.fill;
+      fireflies.material.opacity = 0.85 * m.firefly;
+      return m.exposure;
+    },
   };
 }

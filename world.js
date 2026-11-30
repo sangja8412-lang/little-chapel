@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201025613';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201025613';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201025613';
-import { createTextures } from './textures.js?v=261201025613';
+import THREE from './three-loader.js?v=261201062958';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201062958';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201062958';
+import { createTextures } from './textures.js?v=261201062958';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -10,6 +10,16 @@ import { createTextures } from './textures.js?v=261201025613';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const BOW_LEN = 1.45; // one rosary bead's bow, rise and settle
 const smooth = (t) => t * t * (3 - 2 * t);
+
+/* ------------------------------- 카메라 기준값 ------------------------------ */
+// 걷는 동안의 기본 카메라. 예전 3.7m는 세로 화면에서 캐릭터가 화면 절반을
+// 차지해 앞길이 잘 보이지 않았다. 뒤로 물러나고(4.6m) 시선을 캐릭터보다
+// 앞쪽·위쪽에 두어(앞 1.5m) 캐릭터가 화면 중앙보다 살짝 아래에 서고 길·의자·
+// 건물이 함께 담기게 한다.
+const WALK_DIST = 4.6;
+const WALK_PITCH = 0.235;
+const WALK_EYE = 1.06;
+const WALK_AHEAD = 1.5;
 
 /** A bead's bow: ease down, hold a moment, lift back to the resting pose. */
 function bowCurve(t) {
@@ -156,8 +166,35 @@ function makeRingTexture() {
   return tex;
 }
 
-/* ----------------------------- visitor labels ---------------------------- */
+/* ------------------------------ guide lights ----------------------------- */
 
+/**
+ * 길을 안내하는 작은 빛 점 하나. 한가운데가 밝고 가장자리로 사라지는
+ * 아이보리·금빛 원반을 캔버스에 그려 둔다.
+ */
+function makeGuideTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const c = size / 2;
+  const grad = ctx.createRadialGradient(c, c, 0, c, c, c);
+  grad.addColorStop(0.0, 'rgba(255,248,226,0.95)');
+  grad.addColorStop(0.26, 'rgba(255,231,186,0.72)');
+  grad.addColorStop(0.55, 'rgba(255,214,150,0.26)');
+  grad.addColorStop(1.0, 'rgba(255,196,120,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(c, c, c, 0, Math.PI * 2);
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/* ----------------------------- visitor labels ---------------------------- */
 /**
  * 다른 사람이 입는 옷. 모두 같은 아이보리 예배복이되 씨앗에 따라 미사포·
  * 머리색·리본 포인트가 조금씩 달라, 멀리서도 서로 구분된다.
@@ -260,7 +297,7 @@ export class ChapelWorld {
     this.room = null;
     this.time = 0;
     // 카메라가 장애물을 만나면 굽히는 거리·각도. 부드럽게 되돌아오도록 따로 둔다.
-    this.camDist = 3.7;
+    this.camDist = WALK_DIST;
     this.camSwing = 0;
     this.camAhead = 0;
     this.camAngle = 1;   // 지금 카메라가 향한 방향(문 열 때 문 너머를 바라보는 데도 쓴다)
@@ -281,6 +318,31 @@ export class ChapelWorld {
     this.glow = new THREE.PointLight(0xffcf92, 0, 6.0, 2);
     this.glow.position.set(0, 0.36, 0);
     this.fx.add(this.glow);
+
+    // 걸어갈 길을 바닥에 은은한 빛 점으로 짚어 주는 안내등.
+    this.guide = new THREE.Group();
+    this.guide.name = 'guide-lights';
+    this.guideDots = [];
+    const guideTex = makeGuideTexture();
+    const guideGeo = new THREE.PlaneGeometry(1, 1);
+    for (let i = 0; i < 9; i += 1) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: guideTex,
+        color: 0xfff2d6,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const dot = new THREE.Mesh(guideGeo, mat);
+      dot.rotation.x = -Math.PI / 2;
+      dot.renderOrder = 3;
+      dot.visible = false;
+      this.guide.add(dot);
+      this.guideDots.push(dot);
+    }
+    this.guideFade = 0;
 
     this.resize();
     this.setRoom(0, true);
@@ -356,6 +418,7 @@ export class ChapelWorld {
     if (this.room) this.room.scene.remove(this.character.root);
     if (this.room) this.room.scene.remove(this.fx);
     if (this.room) this.room.scene.remove(this.remoteGroup);
+    if (this.room) this.room.scene.remove(this.guide);
     this.roomIndex = index;
     this.room = this.rooms[index];
     this.scene = this.room.scene;
@@ -364,7 +427,73 @@ export class ChapelWorld {
     this.scene.add(this.character.root);
     this.scene.add(this.fx);
     this.scene.add(this.remoteGroup);
-    this.renderer.toneMappingExposure = this.room.exposure;
+    this.scene.add(this.guide);
+    this.guideFade = 0;
+    for (const dot of this.guideDots) { dot.visible = false; dot.material.opacity = 0; }
+    this.applyMood();
+  }
+
+  /** 방문할 때마다 조금씩 달라지는 빛 분위기 — 맑은 저녁 · 황혼 · 고요한 밤. */
+  setMood(name) {
+    this.mood = name;
+    this.applyMood();
+  }
+
+  applyMood() {
+    const room = this.room;
+    if (!room) return;
+    const exposure = room.applyMood ? room.applyMood(this.mood || 'dusk') : room.exposure;
+    this.renderer.toneMappingExposure = exposure || room.exposure || 1.1;
+  }
+
+  /**
+   * 자동으로 걸어가는 동안 바닥에 작은 금빛·아이보리 빛 점을 띄운다. 점들은
+   * 목적지를 향해 천천히 흘러가고, 도착하거나 길을 멈추면 조용히 사라진다.
+   */
+  updateGuide(dt, state) {
+    const path = state.guide || [];
+    const want = path.length ? 1 : 0;
+    this.guideFade += (want - this.guideFade) * Math.min(1, dt * (want ? 3.0 : 5.0));
+    const dots = this.guideDots;
+    const hide = () => {
+      for (const dot of dots) { dot.visible = false; dot.material.opacity = 0; }
+    };
+    if (this.guideFade < 0.012) { hide(); return; }
+    const pts = [{ x: state.x, z: state.z }, ...path];
+    const segs = [];
+    let total = 0;
+    for (let i = 1; i < pts.length; i += 1) {
+      const len = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      if (len < 0.001) continue;
+      segs.push({ a: pts[i - 1], b: pts[i], len, start: total });
+      total += len;
+    }
+    if (!segs.length) { hide(); return; }
+    const spacing = 0.95;
+    const flow = (this.time * 0.6) % spacing;
+    const count = Math.min(dots.length, Math.max(1, Math.ceil(total / spacing)));
+    for (let i = 0; i < dots.length; i += 1) {
+      const dot = dots[i];
+      if (i >= count) { dot.visible = false; dot.material.opacity = 0; continue; }
+      const s = Math.min(total, 0.62 + i * spacing + flow);
+      let seg = segs[segs.length - 1];
+      for (let k = 0; k < segs.length; k += 1) {
+        if (s <= segs[k].start + segs[k].len) { seg = segs[k]; break; }
+      }
+      const t = clamp((s - seg.start) / seg.len, 0, 1);
+      const x = seg.a.x + (seg.b.x - seg.a.x) * t;
+      const z = seg.a.z + (seg.b.z - seg.a.z) * t;
+      const floor = this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
+      // 발밑 가까운 점은 서서히, 멀어지는 점은 옅게 — 길의 끝만 남긴다.
+      const near = clamp((s - 0.35) / 0.9, 0, 1);
+      const far = clamp((total - s) / 1.6, 0, 1);
+      const pulse = 0.72 + 0.28 * Math.sin(this.time * 2.2 - i * 0.65);
+      dot.position.set(x, floor + 0.036, z);
+      const size = 0.34 * (0.84 + 0.16 * pulse);
+      dot.scale.set(size, size, 1);
+      dot.material.opacity = 0.62 * this.guideFade * near * far * pulse;
+      dot.visible = dot.material.opacity > 0.01;
+    }
   }
 
   /* ------------------------------ visitors ------------------------------- */
@@ -448,6 +577,7 @@ export class ChapelWorld {
     label.scale.multiplyScalar(0.85);
     this.character.root.add(label);
     this.localLabel = label;
+    this.character.label = label;
     this.localName = text;
     return label;
   }
@@ -965,18 +1095,22 @@ export class ChapelWorld {
     }
     c.shadow.material.opacity = 0.55 - sit * 0.05;
     c.shadow.position.y = 0.02;
+    // 이름표는 머리를 따라 내려간다 — 앉거나 고개를 숙여도 머리 바로 위에 붙어 있게.
+    if (c.label) {
+      c.label.position.y = AVATAR_METRICS.labelY - sit * 0.2 - bow * 0.05 - rosary * 0.03;
+    }
   }
 
   snapCamera(x, z, facing) {
     const floor = this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
-    const dist = 3.7;
-    const pitch = 0.22;
+    const dist = WALK_DIST;
+    const pitch = WALK_PITCH;
     this.cameraPos.set(
       x + Math.sin(facing) * dist * Math.cos(pitch),
-      floor + AVATAR_METRICS.eyeY + Math.sin(pitch) * dist + 0.14,
+      floor + WALK_EYE + Math.sin(pitch) * dist + 0.14,
       z + Math.cos(facing) * dist * Math.cos(pitch),
     );
-    this.lookTarget.set(x, floor + AVATAR_METRICS.eyeY, z);
+    this.lookTarget.set(x, floor + WALK_EYE, z);
     this.camera.position.copy(this.cameraPos);
     this.camera.lookAt(this.lookTarget);
     this.camDist = dist;
@@ -990,9 +1124,9 @@ export class ChapelWorld {
     const tilt = state.camTilt || 0;
     // The rosary keeps a wider, slightly higher view so the hands and the gold
     // ring on the stone around the feet stay in frame above the panel.
-    let dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(3.7, 2.2, prayCam), 3.6, rosaryCam);
-    let pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.22, 0.1, prayCam), 0.38, rosaryCam);
-    let eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.96, 0.98, prayCam), 1.02, rosaryCam);
+    let dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(WALK_DIST, 2.2, prayCam), 3.7, rosaryCam);
+    let pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(WALK_PITCH, 0.1, prayCam), 0.38, rosaryCam);
+    let eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(WALK_EYE, 0.98, prayCam), 1.02, rosaryCam);
     // 성수·성호 동작은 손이 보이도록 앞에서 조금 높이 내려다본다.
     const blessCam = clamp(state.blessCam || 0, 0, 1);
     if (blessCam > 0.001) {
@@ -1026,7 +1160,7 @@ export class ChapelWorld {
     // pediment window come into view while walking through the nave.
     const lookY = eyeY + tilt * 1.9 - rosaryCam * 0.18;
     // 걷는 동안에는 조금 앞을 본다 — 캐릭터가 화면 아래쪽에 서고 앞길이 열린다.
-    const wantAhead = state.walking && !seated && prayCam < 0.05 ? 0.95 : 0;
+    const wantAhead = state.walking && !seated && prayCam < 0.05 ? WALK_AHEAD : 0;
     this.camAhead += (wantAhead - this.camAhead) * Math.min(1, dt * 2.0);
     const ahead = this.camAhead;
     const target = new THREE.Vector3(
@@ -1114,6 +1248,7 @@ export class ChapelWorld {
     this.updateCharacter(dt, state);
     this.updateCamera(dt, state);
     this.updateLocalLabel(dt, state);
+    this.updateGuide(dt, state);
     this.updateFx(dt);
     if (state.peers) this.updateRemotes(dt, state.peers, state);
     const room = this.room;

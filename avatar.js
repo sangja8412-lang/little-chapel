@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261201025613';
+import THREE from './three-loader.js?v=261201062958';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -32,7 +32,9 @@ export const AVATAR_METRICS = Object.freeze({
   standHipY: STAND_HIP * SCALE, // ≈ 0.504
   sitHipY: 0.53, // 장의자·벤치 좌판(0.495)에 살짝 얹히는 높이
   eyeY: 0.96,
-  labelY: 1.56,
+  // 이름표는 머리 꼭대기(≈1.26m) 바로 위에 붙는다. 예전 1.56m는 머리와
+  // 30cm나 떨어져 이름표만 허공에 떠 보였다.
+  labelY: 1.33,
   radius: 0.3,
 });
 
