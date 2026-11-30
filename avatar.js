@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130222134';
+import THREE from './three-loader.js?v=261130222203';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -319,7 +319,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   // 흰 미사포(레이스 베일): 머리카락 아래에서 시작해 등 뒤로 가볍게 흘러내린다.
   if (look.veil) {
     const crown = new THREE.Mesh(
-      new THREE.SphereGeometry(0.212, 28, 18, Math.PI * 0.5 - 2.18, 4.36, 0, Math.PI * 0.58),
+      new THREE.SphereGeometry(0.212, 28, 18, Math.PI * 0.5 - 2.18, 4.36, 0, Math.PI * 0.63),
       mats.veil,
     );
     crown.position.set(0, HEAD_Y + 0.004, 0.006);
@@ -328,10 +328,10 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     headPivot.add(crown);
 
     const drape = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.145, 0.205, 0.30, 22, 1, true, Math.PI + 1.75, Math.PI * 2 - 3.5),
+      new THREE.CylinderGeometry(0.152, 0.212, 0.34, 22, 1, true, Math.PI + 1.75, Math.PI * 2 - 3.5),
       mats.veil,
     );
-    drape.position.set(0, HEAD_Y - 0.135, 0.028);
+    drape.position.set(0, HEAD_Y - 0.075, 0.026);
     drape.castShadow = false;
     headPivot.add(drape);
 
@@ -343,7 +343,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
         const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 6, 5), mats.veil);
         bead.position.set(
           Math.sin(a) * 0.207,
-          HEAD_Y - 0.287 + Math.sin(i * 1.7) * 0.004,
+          HEAD_Y - 0.245 + Math.sin(i * 1.7) * 0.004,
           Math.cos(a) * 0.207 + 0.028,
         );
         headPivot.add(bead);
