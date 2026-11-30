@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261130221108';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130221108';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130221108';
-import { createTextures } from './textures.js?v=261130221108';
+import THREE from './three-loader.js?v=261130221232';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130221232';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130221232';
+import { createTextures } from './textures.js?v=261130221232';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -663,9 +663,18 @@ export class ChapelWorld {
     const tilt = state.camTilt || 0;
     // The rosary keeps a wider, slightly higher view so the hands and the gold
     // ring on the stone around the feet stay in frame above the panel.
-    const dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(2.95, 1.8, prayCam), 3.05, rosaryCam);
-    const pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.28, 0.1, prayCam), 0.48, rosaryCam);
-    const eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.68, 0.74, prayCam), 0.8, rosaryCam);
+    let dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(2.95, 1.8, prayCam), 3.05, rosaryCam);
+    let pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.28, 0.1, prayCam), 0.48, rosaryCam);
+    let eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.68, 0.74, prayCam), 0.8, rosaryCam);
+    // 앉으면 작은 몸이 장의자 등받이에 가린다. 카메라를 조금 당기고 높여
+    // 등받이 너머로 앉은 모습이 내려다보이게 한다.
+    const seated = clamp(state.sit || 0, 0, 1);
+    if (seated > 0.01) {
+      const k = seated * (1 - prayCam * 0.35);
+      dist = THREE.MathUtils.lerp(dist, 2.15, k * 0.8);
+      pitch = THREE.MathUtils.lerp(pitch, 0.56, k * 0.85);
+      eyeY = THREE.MathUtils.lerp(eyeY, 1.02, k * 0.85);
+    }
     const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
     // Tilting raises the gaze without lifting the camera, so the ceiling and the
     // pediment window come into view while walking through the nave.
@@ -679,7 +688,7 @@ export class ChapelWorld {
     );
     if ((state.sit || 0) > 0.4 && prayCam > 0.01) {
       // seated prayer: look from just behind the pew so the pose and the altar beyond both read
-      const aisle = new THREE.Vector3((state.x || 0) * 0.6, target.y + 0.42, state.z + 1.75);
+      const aisle = new THREE.Vector3((state.x || 0) * 0.6, target.y + 0.78, state.z + 1.5);
       desired.lerp(aisle, prayCam);
       target.y -= prayCam * 0.12;
     }
