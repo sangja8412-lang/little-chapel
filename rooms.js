@@ -1525,9 +1525,9 @@ export function buildCourtyard(scene, M, T) {
   // 안쪽 들머리: 성전 안의 빛이 새어 나오는 벽과 그 앞에 놓인 장의자 실루엣
   b.box(3.9, 5.95, 0.24, M.stone(3, 2, 0xd9cfbe), 0, 2.97, vestZ1 - 0.12);
   const glowMat = new THREE.MeshBasicMaterial({
-    map: T.poolWarm, color: 0xffcf92, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false,
+    map: T.poolWarm, color: 0xffcf92, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false,
   });
-  const inner = b.add(new THREE.PlaneGeometry(4.6, 5.6), glowMat, { x: 0, y: 2.7, z: vestZ1 + 0.04, cast: false, receive: false });
+  const inner = b.add(new THREE.PlaneGeometry(3.9, 4.8), glowMat, { x: 0, y: 2.6, z: vestZ1 + 0.04, cast: false, receive: false });
   inner.renderOrder = 1;
   // 문 너머로 보이는 장의자 한 줄 — 열린 문이 '빈 허공'으로 보이지 않게 한다.
   const pewSil = M.wood(2, 1, 0x6b4526);
@@ -1535,6 +1535,11 @@ export function buildCourtyard(scene, M, T) {
   b.box(3.5, 0.86, 0.12, pewSil, 0, 0.99, vestZ1 + 1.82, { cast: false });
   for (const side of [-1, 1]) {
     b.box(0.12, 1.15, 0.7, pewSil, side * 1.72, 0.58, vestZ1 + 1.5, { cast: false });
+  }
+  // 성전 안의 촛불 두 자루 — 문 너머로 깜박이는 온기
+  for (const x of [-1.15, 0.1]) {
+    b.cyl(0.032, 0.04, 0.52, 8, M.brass(0xd8b878), x, 0.26, vestZ1 + 2.3);
+    b.candle(x, vestZ1 + 2.3, 0.52, 1.15, false);
   }
   const vestLight = new THREE.PointLight(0xffd7a3, 10, 12, 2);
   vestLight.position.set(0, 3.1, vestZ1 + 1.2);
@@ -2571,7 +2576,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     markers: b.markers,
     doors,
     spawn: { x: 0, z: 12.6, facing: 0 },
-    cameraBounds: { minX: -8.3, maxX: 8.3, minZ: -14.4, maxZ: 13.2 },
+    cameraBounds: { minX: -8.3, maxX: 8.3, minZ: -14.4, maxZ: 13.95 },
     sky: T.skyInterior,
     candleSlots: candleSpots,
     exposure: 1.22,

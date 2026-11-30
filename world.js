@@ -885,7 +885,7 @@ export class ChapelWorld {
       }
       const d = reach * limit;
       const score = Math.min(d, dist) - Math.abs(offsets[i]) * 0.42;
-      if (score > bestScore) { bestScore = score; bestYaw = yaw; bestDist = Math.max(0.95, d * 0.97); }
+      if (score > bestScore) { bestScore = score; bestYaw = yaw; bestDist = Math.max(1.35, d * 0.97); }
     }
     // 비켜 서는 각도는 천천히 따라가고, 거리는 당길 때 빠르게·풀 때 느리게 움직인다.
     let swingDelta = bestYaw - baseYaw;
