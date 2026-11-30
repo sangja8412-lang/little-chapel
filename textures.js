@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130184239';
+import THREE from './three-loader.js?v=261130215710';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
@@ -923,6 +923,23 @@ export function createTextures(renderer) {
     tex.anisotropy = maxAniso;
     return tex;
   };
+  // 고딕 스테인드글라스 도안은 그림 파일로 얹고, 불러오기 전·실패 시에는
+  // 절차적 텍스처를 그대로 쓴다. (텍스처 객체를 그대로 두고 image만 교체해야
+  // repeat() 복제본에도 반영된다 — 그래서 유리에는 repeat()를 쓰지 않는다.)
+  const glassPlate = (url, fallbackCanvas) => {
+    const tex = new THREE.Texture(fallbackCanvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = maxAniso;
+    tex.needsUpdate = true;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => { tex.image = img; tex.needsUpdate = true; };
+    img.onerror = () => { /* 절차적 텍스처 유지 */ };
+    img.src = url;
+    return tex;
+  };
   const T = {
     stone: make(stoneMaps.map),
     stoneBump: make(stoneMaps.bump, false),
@@ -937,7 +954,8 @@ export function createTextures(renderer) {
     rock: make(rock()),
     fabric: make(fabric()),
     carpet: make(carpet()),
-    glassLancet: make(lancetGlass()),
+    glassLancet: glassPlate('assets/glass-lancet.jpg', lancetGlass()),
+    glassLancetFacade: glassPlate('assets/glass-lancet-facade.jpg', lancetGlass()),
     glassApse: make(apseWindow()),
     altarpiece: make(altarpiece()),
     glassRose: make(roseGlass()),

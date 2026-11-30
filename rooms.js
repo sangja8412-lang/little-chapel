@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130184239';
-import { repeat } from './textures.js?v=261130184239';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130184239';
+import THREE from './three-loader.js?v=261130215710';
+import { repeat } from './textures.js?v=261130215710';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130215710';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -98,6 +98,72 @@ function lancetGeometry(w, h) {
     uv.setXY(i, (pos.getX(i) + r) / w, pos.getY(i) / h);
   }
   return geo;
+}
+
+/* A lancet outline written into a Shape/Path: square sill, semicircular head. */
+function lancetPath(target, w, h, dx = 0, dy = 0) {
+  const r = w / 2;
+  target.moveTo(dx - r, dy);
+  target.lineTo(dx + r, dy);
+  target.lineTo(dx + r, dy + h - r);
+  target.absarc(dx, dy + h - r, r, 0, Math.PI, false);
+  target.lineTo(dx - r, dy);
+  return target;
+}
+
+/* A carved stone surround whose inner edge is the exact lancet opening. */
+function lancetRingGeometry(w, h, t, depth, bevel = 0.016) {
+  const outer = new THREE.Shape();
+  lancetPath(outer, w + 2 * t, h + 2 * t, 0, -t);
+  const hole = new THREE.Path();
+  lancetPath(hole, w, h, 0, 0);
+  outer.holes.push(hole);
+  const geo = new THREE.ExtrudeGeometry(outer, {
+    depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 32,
+  });
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/* 성당 안 세장창: 조각한 석재 테두리 · 깊은 창틀 · 한 장의 스테인드글라스. */
+function buildLancetWindow(b, { side, wallX, z, y0, w, h, depth = 0.44, frame = 0.30, tex, glow = 1.35, stone }) {
+  const group = new THREE.Group();
+  group.position.set(side * wallX, y0, z);
+  group.rotation.y = -side * Math.PI / 2;   // local +Z → 방 안쪽
+  b.group.add(group);
+
+  // 창틀 — 안쪽 모서리가 유리 윤곽과 같은 세장창 고리
+  const surround = new THREE.Mesh(lancetRingGeometry(w, h, frame, depth), stone);
+  surround.castShadow = true;
+  surround.receiveShadow = true;
+  group.add(surround);
+
+  // 앞면에 한 겹 덧두른 몰딩
+  const moulding = new THREE.Mesh(lancetRingGeometry(w + 2 * frame, h + 2 * frame, 0.075, 0.055), stone);
+  moulding.position.z = depth - 0.022;
+  moulding.castShadow = true;
+  moulding.receiveShadow = true;
+  group.add(moulding);
+
+  // 유리 — 창틀 속으로 0.4m 들어앉아 깊이를 만든다
+  const glass = new THREE.Mesh(lancetGeometry(w, h), b.M.glass(tex, glow));
+  glass.position.set(0, 0, 0.055);
+  glass.castShadow = false;
+  glass.receiveShadow = false;
+  group.add(glass);
+
+  // 창턱 — 방 안으로 내민 돌 선반과 그 아래 턱
+  const sillDepth = depth + 0.16;
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * frame + 0.14, 0.15, sillDepth), stone);
+  sill.position.set(0, -frame - 0.055, sillDepth / 2 - 0.10);
+  sill.castShadow = true;
+  sill.receiveShadow = true;
+  group.add(sill);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * frame + 0.18, 0.055, 0.09), stone);
+  lip.position.set(0, -frame - 0.012, depth + 0.015);
+  lip.castShadow = true;
+  group.add(lip);
+  return group;
 }
 
 function archedWallGeometry(width, height, archWidth, archHeight, depth) {
@@ -455,7 +521,7 @@ export function buildCourtyard(scene, M, T) {
     b.box(1.15, 0.28, 0.5, M.stone(1, 1, 0xc7bbaa), x, 11.05, frontZ + 0.14);
   }
   for (const x of [-5.7, 5.7]) {
-    b.add(lancetGeometry(1.5, 4.2), M.glass(repeat(T.glassLancet, 1, 1), 0.95), { x, y: 4.6, z: frontZ + 0.05, cast: false });
+    b.add(lancetGeometry(1.5, 4.2), M.glass(T.glassLancetFacade, 1.0), { x, y: 4.6, z: frontZ + 0.05, cast: false });
     b.add(new THREE.TorusGeometry(0.8, 0.11, 8, 22, Math.PI), M.stone(1, 1, 0xc2b6a4), { x, y: 8.8, z: frontZ + 0.05 });
     b.box(0.26, 4.2, 0.2, M.stone(1, 1, 0xc2b6a4), x - 0.86, 6.7, frontZ + 0.05);
     b.box(0.26, 4.2, 0.2, M.stone(1, 1, 0xc2b6a4), x + 0.86, 6.7, frontZ + 0.05);
@@ -678,19 +744,12 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   // windows + shafts + pools
   const windowZ = [-6.6, -1.6, 3.4, 8.4];
   const shaftColors = [0x8fb7ff, 0xffd79a, 0x9fd6c4, 0xffc2c2];
+  const windowStone = M.plaster(2, 2, 0xf1e8d5);
   windowZ.forEach((z, idx) => {
     for (const side of [-1, 1]) {
-      const x = side * (W - 0.02);
-      // glass
-      b.add(lancetGeometry(1.95, 6.4), M.glass(repeat(T.glassLancet, 1, 1), 1.25), { x, y: 2.5, z, ry: side * -Math.PI / 2, cast: false, receive: false });
-      // pale stone frame
-      const frameMat = M.plaster(1, 1, 0xefe8da);
-      b.box(0.18, 5.42, 0.26, frameMat, x - side * 0.08, 5.21, z - 1.1);
-      b.box(0.18, 5.42, 0.26, frameMat, x - side * 0.08, 5.21, z + 1.1);
-      b.box(0.34, 0.22, 2.5, frameMat, x - side * 0.08, 2.45, z);
-      b.add(new THREE.TorusGeometry(0.975, 0.14, 8, 22, Math.PI), frameMat, { x: x - side * 0.05, y: 7.925, z, ry: side * -Math.PI / 2 });
-      // mullion
-      b.box(0.08, 5.3, 0.09, M.iron(), x - side * 0.12, 5.15, z - 0.28);
+      buildLancetWindow(b, {
+        side, wallX: W, z, y0: 2.45, w: 1.95, h: 6.4, tex: T.glassLancet, stone: windowStone,
+      });
       // light pool on the floor
       const pool = b.add(new THREE.PlaneGeometry(4.6, 6.4), new THREE.MeshBasicMaterial({
         map: T.poolWarm, color: shaftColors[idx], transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false,
