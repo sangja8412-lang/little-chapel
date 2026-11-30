@@ -848,14 +848,19 @@ export class ChapelWorld {
       floorY + lookY,
       state.z - Math.cos(state.facing) * ahead,
     );
-    let baseYaw = state.camYaw + prayCam * 2.15 + rosaryCam * 2.15;
+    let baseYaw = state.camYaw;
     // 앉으면 등받이·팔걸이가 시야를 막는다. 통로 쪽으로 비켜 서서 얼굴과 모은 손을 본다.
-    if (seated > 0.01) baseYaw += ((state.x || 0) >= 0 ? -1 : 1) * 2.45 * seated;
+    // 기도·묵주기도 중에도 같은 쪽을 지켜야 장의자나 팔걸이가 앞을 가로지지 않는다.
+    if (seated > 0.01) {
+      baseYaw += ((state.x || 0) >= 0 ? -1 : 1) * 2.45 * seated;
+    } else {
+      baseYaw += (prayCam * 2.15) + (rosaryCam * 2.15);
+    }
 
     const b = this.room.cameraBounds;
     const blockers = this.room.blockers || [];
     // 장애물에 막히면 각도를 조금씩 비켜 가며 가장 잘 보이는 자리를 고른다.
-    const swing = 1 - Math.max(prayCam, rosaryCam) * 0.6;
+    const swing = seated > 0.01 ? 1 : 1 - Math.max(prayCam, rosaryCam) * 0.6;
     const offsets = [0, 0.32, -0.32, 0.66, -0.66, 1.05, -1.05, 1.55, -1.55];
     const cos = Math.cos(pitch);
     const sin = Math.sin(pitch);
