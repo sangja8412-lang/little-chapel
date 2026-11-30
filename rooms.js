@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=2611302520';
-import { repeat } from './textures.js?v=2611302520';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302520';
+import THREE from './three-loader.js?v=2611302540';
+import { repeat } from './textures.js?v=2611302540';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302540';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1279,14 +1279,14 @@ export function buildCourtyard(scene, M, T) {
   // ground
   b.box(64, 0.4, 64, M.grass(34, 34, 0xc4cfae), 0, -0.2, 3, { cast: false });
   // paved path to the chapel
-  b.box(3.8, 0.06, 25, M.cobble(3, 14), 0, 0.02, 2.5, { cast: false });
-  b.box(15, 0.06, 6.2, M.cobble(8, 4), 0, 0.02, -5.6, { cast: false });
+  b.box(3.8, 0.06, 25, M.cobble(6, 26), 0, 0.02, 2.5, { cast: false });
+  b.box(15, 0.06, 6.2, M.cobble(16, 8), 0, 0.02, -5.6, { cast: false });
   // branch to the garden gate
   for (let i = 0; i < 7; i += 1) {
     const t = i / 6;
     const x = 2.4 + t * 8.4;
     const z = 6.5 + Math.sin(t * 2.2) * 2.6 + t * 1.4;
-    b.box(2.4, 0.06, 2.4, M.cobble(1, 1), x, 0.02, z, { cast: false, ry: t * 0.7 });
+    b.box(2.4, 0.06, 2.4, M.cobble(2, 2), x, 0.02, z, { cast: false, ry: t * 0.7 });
   }
 
   // chapel facade — a real arched opening cut through the stone wall
@@ -2264,10 +2264,10 @@ export function buildGarden(scene, M, T) {
     const t = i / 11;
     const z = 14 - t * 20;
     const x = Math.sin(t * 3.2) * 1.9;
-    b.box(2.6, 0.05, 2.4, M.cobble(1, 1, 0xd7d0c2), x, 0.02, z, { cast: false, ry: Math.sin(t * 3.2) * 0.25 });
+    b.box(2.6, 0.05, 2.4, M.cobble(2, 2, 0xd7d0c2), x, 0.02, z, { cast: false, ry: Math.sin(t * 3.2) * 0.25 });
   }
   // clearing in front of the grotto
-  b.box(11, 0.05, 7, M.cobble(4, 3, 0xcfc8ba), 0, 0.02, -6.2, { cast: false });
+  b.box(11, 0.05, 7, M.cobble(7, 5, 0xcfc8ba), 0, 0.02, -6.2, { cast: false });
 
   // grotto rocks in an arch — set back behind the Madonna so no boulder
   // leans in front of her face; the mouth of the cave stays open
