@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130220854';
+import THREE from './three-loader.js?v=261130220913';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -26,7 +26,7 @@ export const AVATAR_METRICS = Object.freeze({
 });
 
 const HAIR_TONES = [0x3d2a1f, 0x5a3927, 0x7c5636, 0x2c221c, 0x96703f];
-const SKIN_TONES = [0xfbe2cb, 0xf8d8bd, 0xf0c9a8];
+const SKIN_TONES = [0xf7d5b6, 0xf2c9a5, 0xe9bc96];
 const ACCENT_TONES = [0xc9a25a, 0xa4b79f, 0xd8a8a2, 0xadbfd0, 0xd9c07c];
 // 아이보리 예배복 세 가지: [옷, 망토(조금 진한 크림), 금빛 테두리]
 const ROBE_TONES = [
