@@ -153,7 +153,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
       map: laceMap(),
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.72,
       depthWrite: false,
     }),
     // 미사포의 접힌 주름 — 같은 천보다 살짝 진한 흰색으로 겹쳐 천의 결을 만든다
@@ -161,7 +161,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
       color: 0xeef2fa,
       roughness: 0.98,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.2,
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
@@ -382,7 +382,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
 
     // 뒤통수에는 천이 머리에 붙어 둥근 덩어리로 보이지 않도록, 이마에서 목덜미로
     // 흐르는 접힘 주름을 몇 가닥 얹는다.
-    for (const [phi, width] of [[1.02, 0.05], [1.32, 0.06], [1.62, 0.055], [1.92, 0.05], [2.2, 0.045]]) {
+    for (const [phi, width] of [[1.18, 0.022], [1.63, 0.026], [2.06, 0.02]]) {
       const fold = new THREE.Mesh(
         new THREE.SphereGeometry(0.2152, 5, 14, phi - width, width * 2, Math.PI * 0.13, Math.PI * 0.5),
         mats.veilFold,
