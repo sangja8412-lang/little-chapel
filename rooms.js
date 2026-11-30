@@ -127,7 +127,7 @@ function lancetRingGeometry(w, h, t, depth, bevel = 0.016) {
 }
 
 /* 성당 안 세장창: 조각한 석재 테두리 · 깊은 창틀 · 한 장의 스테인드글라스. */
-function buildLancetWindow(b, { side, wallX, z, y0, w, h, depth = 0.44, frame = 0.30, tex, glow = 0.45, tint = 0xa2a2a2, stone }) {
+function buildLancetWindow(b, { side, wallX, z, y0, w, h, depth = 0.44, frame = 0.30, tex, glow = 0.55, tint = 0x555555, stone }) {
   const group = new THREE.Group();
   group.position.set(side * wallX, y0, z);
   group.rotation.y = -side * Math.PI / 2;   // local +Z → 방 안쪽
@@ -745,7 +745,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   // windows + shafts + pools
   const windowZ = [-6.6, -1.6, 3.4, 8.4];
   const shaftColors = [0x8fb7ff, 0xffd79a, 0x9fd6c4, 0xffc2c2];
-  const windowStone = M.plaster(2, 2, 0xe9ddc4);
+  const windowStone = M.plaster(2, 2, 0xe3d7bc);
   windowZ.forEach((z, idx) => {
     for (const side of [-1, 1]) {
       buildLancetWindow(b, {
