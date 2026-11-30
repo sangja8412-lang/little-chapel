@@ -1320,7 +1320,7 @@ function updateHud() {
   const chip = $('#chip');
   const station = S.nearStation;
   const showChip = Boolean(station) && !S.sheetOpen && !S.transitioning && !S.praying && !S.rosaryOpen
-    && (S.sit < 0.6 || station.kind === 'seatpray');
+    && !S.doorPhase && (S.sit < 0.6 || station.kind === 'seatpray');
   const overlay = `${S.praying}|${S.sheetOpen}|${S.rosaryOpen}`;
   if (overlay !== lastOverlay) {
     lastOverlay = overlay;

@@ -881,12 +881,18 @@ export class ChapelWorld {
       // 카메라가 방 밖으로 밀려나면 그만큼 실제 거리도 짧아진다.
       const reach = Math.hypot(cx - target.x, cy - target.y, cz - target.z);
       let limit = 1;
+      let inside = false;
       for (let j = 0; j < blockers.length; j += 1) {
-        const t = segmentEnter(target.x, target.y, target.z, cx, cy, cz, blockers[j]);
+        const bl = blockers[j];
+        // 카메라 자체가 장의자·기둥 속으로 들어가는 자리는 먼저 걸러 낸다.
+        if (cy < bl.top + 0.1
+          && cx > bl.minX - 0.25 && cx < bl.maxX + 0.25
+          && cz > bl.minZ - 0.25 && cz < bl.maxZ + 0.25) { inside = true; break; }
+        const t = segmentEnter(target.x, target.y, target.z, cx, cy, cz, bl);
         if (t !== null && t < limit) limit = t;
       }
       const d = reach * limit;
-      const score = Math.min(d, dist) - Math.abs(offsets[i]) * 0.42;
+      const score = (inside ? -8 : Math.min(d, dist)) - Math.abs(offsets[i]) * 0.42;
       if (score > bestScore) { bestScore = score; bestYaw = yaw; bestDist = Math.max(1.35, d * 0.97); }
     }
     // 비켜 서는 각도는 천천히 따라가고, 거리는 당길 때 빠르게·풀 때 느리게 움직인다.
