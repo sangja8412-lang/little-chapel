@@ -455,11 +455,11 @@ function canopyTexture() {
   const rand = mulberry(881);
   ctx.fillStyle = '#e6e6e6';
   ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 2200; i += 1) {
+  for (let i = 0; i < 900; i += 1) {
     const x = rand() * S;
     const y = rand() * S;
-    const r = 2 + rand() * 7;
-    const v = 150 + rand() * 105;
+    const r = 4 + rand() * 13;
+    const v = 138 + rand() * 118;
     ctx.fillStyle = `rgba(${v},${v},${v},0.5)`;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
@@ -548,8 +548,8 @@ function buildRidges(b, opts) {
       const z = Math.cos(a) * r;
       const y = heightAt(x, z);
       pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
-      uvs[v * 2] = (si / segments) * 26;
-      uvs[v * 2 + 1] = r / 9;
+      uvs[v * 2] = (si / segments) * 9;
+      uvs[v * 2 + 1] = r / 42;
       const t = Math.max(0, Math.min(1, (y + 6) / 34));
       tmp.copy(cLow).lerp(cMid, smoothstep(0, 0.16, t));
       tmp.lerp(cHigh, smoothstep(0.1, 0.42, t));
@@ -728,6 +728,48 @@ function buildForest(b, heightAt, opts) {
   }
 }
 
+/* ------------------------- canopy on the far slopes ---------------------- */
+
+function buildCanopyClumps(b, heightAt, opts) {
+  const { seed = 9, count = 460 } = opts;
+  const rand = mulberry(seed + 5);
+  const geo = new THREE.IcosahedronGeometry(1, 0);
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: false, color: 0x23372b, roughness: 1, metalness: 0, flatShading: true,
+    emissive: 0x070d0b, emissiveIntensity: 1,
+  });
+  const items = [];
+  for (let i = 0; i < count; i += 1) {
+    const a = rand() * TAU;
+    const r = 58 + Math.pow(rand(), 0.7) * 88;
+    const x = Math.sin(a) * r;
+    const z = Math.cos(a) * r;
+    const y = heightAt(x, z);
+    if (y < -6) continue;
+    items.push({ x, y: y + 0.6, z, s: 2.2 + rand() * 4.2, ry: rand() * TAU });
+  }
+  if (!items.length) return;
+  const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler(0, 0, 0, 'YXZ');
+  const p = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  items.forEach((it, i) => {
+    e.set(0, it.ry, 0);
+    q.setFromEuler(e);
+    p.set(it.x, it.y, it.z);
+    sc.set(it.s * 1.25, it.s * 0.8, it.s * 1.15);
+    m.compose(p, q, sc);
+    mesh.setMatrixAt(i, m);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.frustumCulled = false;
+  b.group.add(mesh);
+}
+
 /* ---------------------------- village lights ----------------------------- */
 
 function buildVillageLights(b, heightAt, opts) {
@@ -812,6 +854,7 @@ export function buildSurroundings(b, {
   const moonElFinal = Math.min(Math.max(moonEl, crest + 2.2), 12.5);
   const moonDir = buildSky(b, b.T, { moonAz: bestAz, moonEl: moonElFinal });
   buildForest(b, heightAt, { ...opts, density: treeDensity });
+  buildCanopyClumps(b, heightAt, { seed });
   buildVillageLights(b, heightAt, { seed: seed + 14 });
   return moonDir;
 }
