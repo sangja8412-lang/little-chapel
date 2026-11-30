@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130221214';
-import { repeat } from './textures.js?v=261130221214';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130221214';
+import THREE from './three-loader.js?v=261130221511';
+import { repeat } from './textures.js?v=261130221511';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130221511';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -66,9 +66,11 @@ export function createMaterials(T) {
     wax: (tint = 0xf6ecd8) => get(`wax|${tint}`, () => std({ color: tint, roughness: 0.5, emissive: 0x2a1d10, emissiveIntensity: 0.35 })),
     cloth: (tint, rough = 0.92) => get(`cloth|${tint}`, () => std({ color: tint, roughness: rough })),
     leaf: (tint, flat = true) => get(`leaf|${tint}|${flat}`, () => std({ color: tint, roughness: 0.9, flatShading: flat })),
-    glass: (tex, intensity = 1.05, tint = 0xffffff) => get(`glass|${textureKey(tex)}|${intensity}|${tint}`, () => std({
+    // 스테인드글라스는 '뒤에서 빛이 통과하는' 판이라 조명 대신 스스로 빛나게 둔다.
+    // (조명을 받으면 밝은 성당 안에서 색이 허옇게 날아간다.)
+    glass: (tex, intensity = 1.05, tint = 0x000000) => get(`glass|${textureKey(tex)}|${intensity}|${tint}`, () => std({
       map: tex, color: tint, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: intensity,
-      roughness: 0.34, metalness: 0.08, side: THREE.DoubleSide,
+      roughness: 0.55, metalness: 0.0, envMapIntensity: 0.3, side: THREE.DoubleSide,
     })),
     water: () => get('water', () => std({ color: 0x2b4a5a, metalness: 0.5, roughness: 0.08, transparent: true, opacity: 0.75 })),
     dark: (tint = 0x0d0f14) => get(`dark|${tint}`, () => std({ color: tint, roughness: 1 })),
@@ -127,7 +129,7 @@ function lancetRingGeometry(w, h, t, depth, bevel = 0.016) {
 }
 
 /* 성당 안 세장창: 조각한 석재 테두리 · 깊은 창틀 · 한 장의 스테인드글라스. */
-function buildLancetWindow(b, { side, wallX, z, y0, w, h, depth = 0.44, frame = 0.30, tex, glow = 0.55, tint = 0x555555, stone }) {
+function buildLancetWindow(b, { side, wallX, z, y0, w, h, depth = 0.44, frame = 0.30, tex, glow = 0.95, tint = 0x000000, stone }) {
   const group = new THREE.Group();
   group.position.set(side * wallX, y0, z);
   group.rotation.y = -side * Math.PI / 2;   // local +Z → 방 안쪽
