@@ -485,7 +485,9 @@ export class ChapelWorld {
   updateRemotes(dt, peers, local) {
     if (!this.room) return;
     const near = [];
+    const present = new Set();
     for (const peer of peers) {
+      present.add(peer.id);
       let remote = this.remotes.get(peer.id);
       if (!remote) {
         remote = this.addRemote(peer.id, peer);
@@ -547,10 +549,8 @@ export class ChapelWorld {
     // Only the nearest twelve visitors are rendered on a phone.
     near.sort((a, b) => a.d - b.d);
     near.forEach((entry, index) => { entry.remote.root.visible = index < 12; });
-    if (peers.length < this.remotes.size) {
-      for (const [id, remote] of this.remotes) {
-        if (this.time - remote.seen > 0.9) this.removeRemote(id);
-      }
+    for (const id of [...this.remotes.keys()]) {
+      if (!present.has(id)) this.removeRemote(id);
     }
   }
 

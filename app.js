@@ -1311,7 +1311,7 @@ function boot() {
   };
 
   // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
-  import('./multiplayer.js?v=2611302300').then(({ startLive }) => {
+  import('./multiplayer.js?v=2611302320').then(({ startLive }) => {
     live = startLive({
       onPeers: handlePeers,
       onGreet: handleGreet,
