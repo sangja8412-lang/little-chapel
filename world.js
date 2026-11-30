@@ -22,21 +22,31 @@ function bowCurve(t) {
 /* ------------------------------- character ------------------------------- */
 
 function buildCharacter(T, options = {}) {
-  const {
-    coat = 0x3f6480, sleeve = 0x33546b, coatDark = 0x28404f, trouser = 0x39424f,
-    skin = 0xefcba7, hair = 0x2f2420, scarf = 0xe4d3b2, shoe = 0x3a2d24, eye = 0x241b18,
-    simple = false, light = true, cast = true,
-  } = options;
+  const palette = Object.assign({
+    coat: 0x3f6480,
+    sleeve: 0x33546b,
+    coatDark: 0x28404f,
+    trouser: 0x39424f,
+    skin: 0xefcba7,
+    hair: 0x2f2420,
+    scarf: 0xe4d3b2,
+    shoe: 0x3a2d24,
+    eye: 0x241b18,
+    simple: false,
+    light: true,
+    cast: true,
+  }, options);
+  const simple = palette.simple;
   const mats = {
-    coat: new THREE.MeshStandardMaterial({ color: coat, roughness: 0.8 }),
-    sleeve: new THREE.MeshStandardMaterial({ color: sleeve, roughness: 0.84 }),
-    coatDark: new THREE.MeshStandardMaterial({ color: coatDark, roughness: 0.85 }),
-    trouser: new THREE.MeshStandardMaterial({ color: trouser, roughness: 0.88 }),
-    skin: new THREE.MeshStandardMaterial({ color: skin, roughness: 0.7 }),
-    hair: new THREE.MeshStandardMaterial({ color: hair, roughness: 0.82 }),
-    scarf: new THREE.MeshStandardMaterial({ color: scarf, roughness: 0.92 }),
-    shoe: new THREE.MeshStandardMaterial({ color: shoe, roughness: 0.7 }),
-    eye: new THREE.MeshStandardMaterial({ color: eye, roughness: 0.4 }),
+    coat: new THREE.MeshStandardMaterial({ color: palette.coat, roughness: 0.8 }),
+    sleeve: new THREE.MeshStandardMaterial({ color: palette.sleeve, roughness: 0.84 }),
+    coatDark: new THREE.MeshStandardMaterial({ color: palette.coatDark, roughness: 0.85 }),
+    trouser: new THREE.MeshStandardMaterial({ color: palette.trouser, roughness: 0.88 }),
+    skin: new THREE.MeshStandardMaterial({ color: palette.skin, roughness: 0.7 }),
+    hair: new THREE.MeshStandardMaterial({ color: palette.hair, roughness: 0.82 }),
+    scarf: new THREE.MeshStandardMaterial({ color: palette.scarf, roughness: 0.92 }),
+    shoe: new THREE.MeshStandardMaterial({ color: palette.shoe, roughness: 0.7 }),
+    eye: new THREE.MeshStandardMaterial({ color: palette.eye, roughness: 0.4 }),
   };
   const root = new THREE.Group();
   const rig = new THREE.Group();
@@ -213,12 +223,12 @@ function buildCharacter(T, options = {}) {
     legs[key] = { hip, knee, shoe };
   }
 
-  if (light) {
+  if (palette.light) {
     const fill = new THREE.PointLight(0xffe6c4, 3.4, 5.2, 2);
     fill.position.set(0, 2.4, 0.6);
     root.add(fill);
   }
-  if (!cast) {
+  if (!palette.cast) {
     // A crowd of characters does not each need to be drawn into the shadow map.
     root.traverse((node) => { if (node.isMesh && node !== shadow) node.castShadow = false; });
   }
