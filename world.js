@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130154752';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130154752';
-import { createTextures } from './textures.js?v=261130154752';
+import THREE from './three-loader.js?v=261130155116';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130155116';
+import { createTextures } from './textures.js?v=261130155116';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -583,17 +583,19 @@ export class ChapelWorld {
   updateCamera(dt, state) {
     const yaw = state.camYaw;
     const prayCam = state.prayCam || 0;
-    const pray = Math.max(prayCam, state.rosaryCam || 0);
+    const rosaryCam = state.rosaryCam || 0;
     const tilt = state.camTilt || 0;
-    const dist = THREE.MathUtils.lerp(4.9, 2.9, pray);
-    const pitch = THREE.MathUtils.lerp(0.3, 0.1, pray);
-    const eyeY = THREE.MathUtils.lerp(1.12, 1.18, pray);
+    // The rosary keeps a wider, slightly higher view so the hands and the gold
+    // ring on the stone around the feet stay in frame above the panel.
+    const dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(4.9, 2.9, prayCam), 4.05, rosaryCam);
+    const pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.3, 0.1, prayCam), 0.44, rosaryCam);
+    const eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.12, 1.18, prayCam), 1.28, rosaryCam);
     const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
     // Tilting raises the gaze without lifting the camera, so the ceiling and the
     // pediment window come into view while walking through the nave.
-    const lookY = eyeY + tilt * 2.4;
+    const lookY = eyeY + tilt * 2.4 - rosaryCam * 0.5;
     const target = new THREE.Vector3(state.x, floorY + lookY, state.z);
-    const camYaw = state.camYaw + pray * 2.15;
+    const camYaw = state.camYaw + prayCam * 2.15 + rosaryCam * 1.05;
     const desired = new THREE.Vector3(
       target.x + Math.sin(camYaw) * dist * Math.cos(pitch),
       floorY + eyeY + Math.sin(pitch) * dist + 0.15,
@@ -602,8 +604,8 @@ export class ChapelWorld {
     if ((state.sit || 0) > 0.4 && prayCam > 0.01) {
       // seated prayer: look from just behind the pew so the pose and the altar beyond both read
       const aisle = new THREE.Vector3((state.x || 0) * 0.6, target.y + 0.85, state.z + 2.15);
-      desired.lerp(aisle, pray);
-      target.y -= pray * 0.12;
+      desired.lerp(aisle, prayCam);
+      target.y -= prayCam * 0.12;
     }
     const b = this.room.cameraBounds;
     if (b) {

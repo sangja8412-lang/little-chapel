@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261130154752';
-import { ChapelAudio } from './audio.js?v=261130154752';
+import { ChapelWorld } from './world.js?v=261130155116';
+import { ChapelAudio } from './audio.js?v=261130155116';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -14,7 +14,7 @@ const PRAYER_TEXT = '주님, 이 고요한 시간에 제 마음을 열어 주시
 const RECORD_KEY = 'chapel-prayers';
 const ROSARY_BEADS = 10;
 const BOW_LEN = 1.45;        // seconds a single bead's bow takes to rise and settle
-const ROSARY_CAM = 0.72;     // how far the camera eases around while the rosary is open
+const ROSARY_CAM = 1;        // the rosary camera settles to a wider 3/4 view
 
 /* --------------------------------- records -------------------------------- */
 
