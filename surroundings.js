@@ -665,9 +665,10 @@ function buildForest(b, heightAt, opts) {
 
   // a few bushes right at the fence, so the edge of the lawn is not a hard line
   const bushes = [];
-  for (let i = 0; i < 260; i += 1) {
+  for (let i = 0; i < 360; i += 1) {
     const a = rand() * TAU;
-    const r = 13.9 + rand() * 2.8;
+    // 담장 곁 덤불과, 그 너머 풀밭에 흩어진 관목 — 담 밖 잔디가 빈 띠로 보이지 않게
+    const r = rand() < 0.62 ? 13.9 + rand() * 3.2 : 18 + rand() * 9;
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) continue;
