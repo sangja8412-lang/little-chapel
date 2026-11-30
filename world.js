@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261130223933';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130223933';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130223933';
-import { createTextures } from './textures.js?v=261130223933';
+import THREE from './three-loader.js?v=261130224350';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130224350';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130224350';
+import { createTextures } from './textures.js?v=261130224350';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera

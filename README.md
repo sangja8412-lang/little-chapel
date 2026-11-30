@@ -25,7 +25,8 @@ python3 -m http.server 8000
 - `assets/corpus-jesus.png` — 제대 예수상 알베도(RGBA, 마젠타 화면에서 누끼)
 - `assets/corpus-jesus-height.png` — 같은 실루엣의 높이맵(정점 변위 `bumpMap`)
 - `assets/corpus-jesus-shadow.png` — 십자가에 드리우는 접지 그림자
-- `world.js` — 렌더러, 3D 캐릭터 리그·자세, 다른 방문자 캐릭터 이름표·보간, 추적/기도 카메라, 촛불·파티클, 묵주 빛 파동(`ripple`·`bloom`)
+- `avatar.js` — 동물의 숲풍 치비 예배복 캐릭터(큰 머리·짧은 팔다리). 아이보리 튜닉, 금빛 십자가 목걸이, 씨앗별로 달라지는 미사포·머리색·리본 포인트. `createChapelAvatar(T, { seed })`가 `headPivot`·`arms.L/R`·`legs.L/R` 등 기존 리그 이름을 그대로 돌려줍니다.
+- `world.js` — 렌더러, 캐릭터 자세(걷기·앉기·기도·묵주·초 봉헌·인사), 다른 방문자 캐릭터 이름표·보간, 추적/기도/앉은 자세 카메라, 촛불·파티클, 묵주 빛 파동(`ripple`·`bloom`)
 - `rooms.js` — 세 공간의 건축·가구·재질·조명·그림자·빛줄기
 - `textures.js` — 절차적 CanvasTexture (석재·대리석·원목·자갈·잔디·스테인드글라스·불꽃·제대화)
 - `audio.js` — Web Audio 성당 잔향·종소리·하프·촛불·발소리·묵주 알 소리와 한 단 화음
