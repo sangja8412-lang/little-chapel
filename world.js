@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261130221328';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130221328';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130221328';
-import { createTextures } from './textures.js?v=261130221328';
+import THREE from './three-loader.js?v=261130221452';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130221452';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130221452';
+import { createTextures } from './textures.js?v=261130221452';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -670,10 +670,10 @@ export class ChapelWorld {
     // 등받이 너머로 앉은 모습이 내려다보이게 한다.
     const seated = clamp(state.sit || 0, 0, 1);
     if (seated > 0.01) {
-      const k = seated * (1 - prayCam * 0.35);
-      dist = THREE.MathUtils.lerp(dist, 2.4, k * 0.8);
-      pitch = THREE.MathUtils.lerp(pitch, 0.48, k * 0.85);
-      eyeY = THREE.MathUtils.lerp(eyeY, 0.95, k * 0.85);
+      const k = seated;
+      dist = THREE.MathUtils.lerp(dist, 2.3, k * 0.85);
+      pitch = THREE.MathUtils.lerp(pitch, 0.52, k * 0.9);
+      eyeY = THREE.MathUtils.lerp(eyeY, 1.0, k * 0.9);
     }
     const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
     // Tilting raises the gaze without lifting the camera, so the ceiling and the
@@ -686,12 +686,6 @@ export class ChapelWorld {
       floorY + eyeY + Math.sin(pitch) * dist + 0.15,
       target.z + Math.cos(camYaw) * dist * Math.cos(pitch),
     );
-    if ((state.sit || 0) > 0.4 && prayCam > 0.01) {
-      // seated prayer: look from just behind the pew so the pose and the altar beyond both read
-      const aisle = new THREE.Vector3((state.x || 0) * 0.6, target.y + 0.78, state.z + 1.5);
-      desired.lerp(aisle, prayCam);
-      target.y -= prayCam * 0.12;
-    }
     const b = this.room.cameraBounds;
     if (b) {
       desired.x = clamp(desired.x, b.minX, b.maxX);
