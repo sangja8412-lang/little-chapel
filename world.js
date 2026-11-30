@@ -300,7 +300,7 @@ export class ChapelWorld {
         : Math.max(door.target, door.open - step);
       const eased = smooth(clamp(door.open, 0, 1));
       const angle = eased * door.maxAngle;
-      for (const leaf of door.leaves) leaf.pivot.rotation.y = leaf.side * angle;
+      for (const leaf of door.leaves) leaf.pivot.rotation.y = -leaf.side * angle;
       if (door.light) door.light.intensity = eased * door.lightPower;
       if (door.spill) door.spill.opacity = eased * 0.45;
     }
