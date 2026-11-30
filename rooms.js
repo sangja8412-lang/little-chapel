@@ -1522,13 +1522,20 @@ export function buildCourtyard(scene, M, T) {
     b.box(0.24, 5.95, vestD, M.stone(3, 2, 0xcdc2b0), side * 1.86, 2.97, (vestZ0 + vestZ1) / 2);
   }
   b.box(3.98, 0.24, vestD, M.stone(3, 2, 0xb9ad9b), 0, 5.95, (vestZ0 + vestZ1) / 2, { cast: false });
-  // 안쪽 들머리: 성전 안의 빛이 새어 나오는 벽
+  // 안쪽 들머리: 성전 안의 빛이 새어 나오는 벽과 그 앞에 놓인 장의자 실루엣
   b.box(3.9, 5.95, 0.24, M.stone(3, 2, 0xd9cfbe), 0, 2.97, vestZ1 - 0.12);
   const glowMat = new THREE.MeshBasicMaterial({
-    map: T.poolWarm, color: 0xffe8c2, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false,
+    map: T.poolWarm, color: 0xffcf92, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   const inner = b.add(new THREE.PlaneGeometry(4.6, 5.6), glowMat, { x: 0, y: 2.7, z: vestZ1 + 0.04, cast: false, receive: false });
   inner.renderOrder = 1;
+  // 문 너머로 보이는 장의자 한 줄 — 열린 문이 '빈 허공'으로 보이지 않게 한다.
+  const pewSil = M.wood(2, 1, 0x6b4526);
+  b.box(3.5, 0.14, 0.62, pewSil, 0, 0.52, vestZ1 + 1.5, { cast: false });
+  b.box(3.5, 0.86, 0.12, pewSil, 0, 0.99, vestZ1 + 1.82, { cast: false });
+  for (const side of [-1, 1]) {
+    b.box(0.12, 1.15, 0.7, pewSil, side * 1.72, 0.58, vestZ1 + 1.5, { cast: false });
+  }
   const vestLight = new THREE.PointLight(0xffd7a3, 10, 12, 2);
   vestLight.position.set(0, 3.1, vestZ1 + 1.2);
   scene.add(vestLight);
