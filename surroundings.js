@@ -483,6 +483,7 @@ function buildRidges(b, opts) {
   const n3 = ridgeNoise(seed + 23, 11);
   const n4 = ridgeNoise(seed + 37, 23);
   const n5 = ridgeNoise(seed + 53, 31);
+  const n6 = ridgeNoise(seed + 71, 61);
 
   const chapel = { x0: -12.6, x1: 12.6, z0: -30, z1: -6.0 };
 
@@ -506,9 +507,11 @@ function buildRidges(b, opts) {
     // smooth ring but a real ridgeline with spurs and saddles
     const rough = 5.2 * (n4(a + r * 0.012) - 0.5) + 2.6 * (n5(a - r * 0.018) - 0.5);
     const peak = 9 * band(r, 118, 46) * Math.pow(Math.max(0, n5(a) - 0.4) * 1.8, 1.8);
+    // fine teeth along the crest, the way a near ridge keeps breaking into spurs
+    const teeth = 7.2 * band(r, 124, 62) * (n6(a) - 0.34);
     let ridge = (16 * band(r, 88, 26) * (0.42 + 1.0 * n3(a))
       + 32 * band(r, 144, 46) * (0.38 + 0.95 * n2(a))
-      + peak + rough
+      + peak + teeth + rough
       + 1.6 * (band(r, 54, 22) + band(r, 88, 26)) * (n4(a) - 0.5)) * notch;
     // keep the chapel and the grotto clear of hills
     const clear = smoothstep(0, 5, outRect(x, z, chapel));
@@ -791,7 +794,7 @@ export function buildSurroundings(b, {
   moonEl = 5,
   treeDensity = 1,
 } = {}) {
-  const opts = { lawn, seed, inner, notchAz: moonAz };
+  const opts = { lawn, seed, inner, notchAz: moonAz - 5 };
   const heightAt = buildRidges(b, opts);
   // find the lowest col of the skyline near the chosen side, and let the moon
   // rise through it — a moon above a ridge gap instead of behind a peak
