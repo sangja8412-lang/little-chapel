@@ -1626,7 +1626,7 @@ export function buildCourtyard(scene, M, T) {
   spillLight.position.set(0, 3.0, frontZ - 2.1);
   scene.add(spillLight);
   const doors = {
-    leaves: doorLeaves, open: 0, target: 0, maxAngle: 1.95, light: spillLight, lightPower: 22, spill: spillMat,
+    leaves: doorLeaves, open: 0, target: 0, maxAngle: 1.58, light: spillLight, lightPower: 22, spill: spillMat,
   };
   b.add(new THREE.TorusGeometry(1.85, 0.2, 8, 30, Math.PI), M.stone(2, 1, 0xc2b6a4), { x: 0, y: 4.05, z: frontZ + 0.02, cast: true });
   // door steps
@@ -1973,7 +1973,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     inLeaves.push({ pivot, side });
   }
   const doors = {
-    leaves: inLeaves, open: 0, target: 0, maxAngle: 1.85, light: null, lightPower: 0, spill: null,
+    leaves: inLeaves, open: 0, target: 0, maxAngle: 1.52, light: null, lightPower: 0, spill: null,
   };
   // rose window over the door
   b.add(new THREE.CircleGeometry(1.12, 36), M.glass(repeat(T.glassRose, 1, 1), 1.1), { x: 0, y: 8.3, z: Z1 - 0.02, cast: false });
