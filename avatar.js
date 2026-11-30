@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130222349';
+import THREE from './three-loader.js?v=261130222521';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -135,7 +135,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     glint: new THREE.MeshBasicMaterial({ color: 0xfffaf0 }),
     blush: std({ color: 0xef9d8e, roughness: 0.95, transparent: true, opacity: 0.55 }),
     mouth: std({ color: 0x8c5348, roughness: 0.6 }),
-    veil: std({ color: 0xfdf8ee, roughness: 0.95, map: laceMap(), side: THREE.DoubleSide }),
+    veil: std({ color: 0xf3f6fb, roughness: 0.9, map: laceMap(), side: THREE.DoubleSide }),
     accent: std({ color: look.accent, roughness: 0.82 }),
     leg: std({ color: 0xe9ddc7, roughness: 0.9 }),
     shoe: std({ color: 0x8a6a4e, roughness: 0.78 }),
