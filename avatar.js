@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130220428';
+import THREE from './three-loader.js?v=261130220453';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -278,20 +278,25 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   );
   hairCap.position.set(0, HEAD_Y + 0.004, 0.006);
   hairCap.scale.set(1.01, 1.0, 1.03);
-  hairCap.castShadow = true;
-  hairCap.receiveShadow = false;
+  hairCap.castShadow = false;
   headPivot.add(hairCap);
 
-  // 이마 위로 살짝 내려오는 앞머리 – 눈은 덮지 않는다
-  const bangs = new THREE.Mesh(
-    new THREE.SphereGeometry(0.209, 24, 12, Math.PI * 0.9, Math.PI * 1.2, Math.PI * 0.29, Math.PI * 0.18),
-    mats.hair,
-  );
-  bangs.position.set(0, HEAD_Y + 0.004, 0.006);
-  bangs.scale.set(1.01, 1.0, 1.03);
-  headPivot.add(bangs);
+  // 이마 위로 살짝 내려오는 앞머리 – 눈은 덮지 않는 부드러운 컬 세 가닥
+  for (const [x, y, z, sx, sy, sz] of [
+    [0, 0.212, -0.198, 1.5, 0.8, 0.75],
+    [-0.084, 0.204, -0.183, 0.95, 0.78, 0.72],
+    [0.084, 0.204, -0.183, 0.95, 0.78, 0.72],
+    [-0.148, 0.176, -0.132, 0.7, 0.85, 0.7],
+    [0.148, 0.176, -0.132, 0.7, 0.85, 0.7],
+  ]) {
+    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), mats.hair);
+    tuft.position.set(x, y, z);
+    tuft.scale.set(sx, sy, sz);
+    headPivot.add(tuft);
+  }
 
   const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.168, 18, 14), mats.hair);
+  backHair.castShadow = false;
   backHair.position.set(0, HEAD_Y - 0.052, 0.045);
   backHair.scale.set(1.06, 1.02, 0.92);
   headPivot.add(backHair);
@@ -324,15 +329,15 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   // 앞머리와 얼굴은 가리지 않아 아이처럼 맑은 인상이 남는다.
   if (look.veil) {
     const drape = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.176, 0.232, 0.30, 26, 1, true, Math.PI + 0.86, Math.PI * 2 - 1.72),
+      new THREE.CylinderGeometry(0.176, 0.232, 0.30, 26, 1, true, Math.PI + 1.05, Math.PI * 2 - 2.1),
       mats.veil,
     );
     drape.position.set(0, HEAD_Y - 0.055, 0.018);
-    drape.castShadow = true;
+    drape.castShadow = false;
     headPivot.add(drape);
 
     const shoulderVeil = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.236, 0.258, 0.075, 26, 1, true, Math.PI + 0.82, Math.PI * 2 - 1.64),
+      new THREE.CylinderGeometry(0.236, 0.258, 0.075, 26, 1, true, Math.PI + 1.0, Math.PI * 2 - 2.0),
       mats.veil,
     );
     shoulderVeil.position.set(0, HEAD_Y - 0.272, 0.016);
@@ -342,7 +347,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
       // 가장자리의 작은 레이스 알갱이
       const count = 18;
       for (let i = 0; i < count; i += 1) {
-        const a = Math.PI + 0.84 + (Math.PI * 2 - 1.68) * (i / (count - 1));
+        const a = Math.PI + 1.02 + (Math.PI * 2 - 2.04) * (i / (count - 1));
         const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 6, 5), mats.veil);
         bead.position.set(
           Math.sin(a) * 0.256,
@@ -414,12 +419,12 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     elbow.position.y = -0.104;
     shoulder.add(elbow);
 
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.05, 6, 12), mats.robe);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.042, 6, 12), mats.robe);
     fore.position.y = -0.038;
     fore.castShadow = true;
     elbow.add(fore);
 
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.0085, 7, 16), mats.trim);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.0095, 7, 16), mats.trim);
     cuff.rotation.x = Math.PI / 2;
     cuff.position.y = -0.072;
     elbow.add(cuff);
