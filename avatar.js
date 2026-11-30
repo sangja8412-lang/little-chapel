@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130220808';
+import THREE from './three-loader.js?v=261130220854';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -62,7 +62,7 @@ function laceMap() {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fffdf7';
   ctx.fillRect(0, 0, size, size);
-  ctx.strokeStyle = 'rgba(198, 178, 142, 0.55)';
+  ctx.strokeStyle = 'rgba(203, 184, 150, 0.32)';
   ctx.lineWidth = 1.6;
   for (let y = 8; y < size; y += 16) {
     for (let x = 8; x < size; x += 16) {
@@ -71,14 +71,14 @@ function laceMap() {
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(x + ((y / 16) % 2 ? 8 : 0), y, 1.4, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(198, 178, 142, 0.45)';
+      ctx.fillStyle = 'rgba(203, 184, 150, 0.26)';
       ctx.fill();
     }
   }
   laceTexture = new THREE.CanvasTexture(canvas);
   laceTexture.wrapS = THREE.RepeatWrapping;
   laceTexture.wrapT = THREE.RepeatWrapping;
-  laceTexture.repeat.set(3, 2);
+  laceTexture.repeat.set(4, 3);
   laceTexture.colorSpace = THREE.SRGBColorSpace;
   return laceTexture;
 }
@@ -316,11 +316,20 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
 
   // 흰 미사포(레이스 베일): 머리카락 아래에서 시작해 등 뒤로 가볍게 흘러내린다.
   if (look.veil) {
-    const drape = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.135, 0.196, 0.30, 22, 1, true, Math.PI + 1.9, Math.PI * 2 - 3.8),
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.212, 28, 16, Math.PI * 0.5 - 2.18, 4.36, 0, Math.PI * 0.46),
       mats.veil,
     );
-    drape.position.set(0, HEAD_Y - 0.14, 0.028);
+    crown.position.set(0, HEAD_Y + 0.004, 0.006);
+    crown.scale.set(1.02, 1.0, 1.03);
+    crown.castShadow = false;
+    headPivot.add(crown);
+
+    const drape = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.145, 0.205, 0.30, 22, 1, true, Math.PI + 1.75, Math.PI * 2 - 3.5),
+      mats.veil,
+    );
+    drape.position.set(0, HEAD_Y - 0.135, 0.028);
     drape.castShadow = false;
     headPivot.add(drape);
 
@@ -328,12 +337,12 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
       // 가장자리의 작은 레이스 알갱이
       const count = 12;
       for (let i = 0; i < count; i += 1) {
-        const a = Math.PI + 1.92 + (Math.PI * 2 - 3.84) * (i / (count - 1));
+        const a = Math.PI + 1.77 + (Math.PI * 2 - 3.54) * (i / (count - 1));
         const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 6, 5), mats.veil);
         bead.position.set(
-          Math.sin(a) * 0.198,
-          HEAD_Y - 0.292 + Math.sin(i * 1.7) * 0.004,
-          Math.cos(a) * 0.198 + 0.028,
+          Math.sin(a) * 0.207,
+          HEAD_Y - 0.287 + Math.sin(i * 1.7) * 0.004,
+          Math.cos(a) * 0.207 + 0.028,
         );
         headPivot.add(bead);
       }
