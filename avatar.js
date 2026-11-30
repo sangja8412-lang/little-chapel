@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130220913';
+import THREE from './three-loader.js?v=261130221012';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -164,9 +164,9 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
 
   // 아래로 살짝 퍼지는 아이보리 튜닉. 짧은 다리가 아래로 보이도록 무릎 위에서 끝난다.
   const robeProfile = [
-    [0.0, -0.186], [0.196, -0.182], [0.214, -0.156], [0.208, -0.118],
-    [0.192, -0.072], [0.174, -0.024], [0.162, 0.018], [0.157, 0.058],
-    [0.162, 0.098], [0.172, 0.136], [0.180, 0.170], [0.174, 0.200],
+    [0.0, -0.186], [0.184, -0.182], [0.199, -0.156], [0.194, -0.118],
+    [0.181, -0.072], [0.167, -0.024], [0.157, 0.018], [0.153, 0.058],
+    [0.159, 0.098], [0.169, 0.136], [0.176, 0.170], [0.171, 0.200],
     [0.146, 0.224], [0.095, 0.241], [0.0, 0.248],
   ];
   const torso = new THREE.Mesh(
@@ -179,7 +179,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   spine.add(torso);
 
   // 밑단의 금빛 자수 띠
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.203, 0.0075, 8, 34), mats.trim);
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.190, 0.0075, 8, 34), mats.trim);
   hem.rotation.x = Math.PI / 2;
   hem.position.y = -0.170;
   hem.scale.set(1.0, 0.94, 1);
@@ -210,7 +210,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   spine.add(neck);
 
   // 허리 리본(포인트 색)
-  const sash = new THREE.Mesh(new THREE.TorusGeometry(0.166, 0.0115, 8, 32), mats.accent);
+  const sash = new THREE.Mesh(new THREE.TorusGeometry(0.162, 0.0115, 8, 32), mats.accent);
   sash.rotation.x = Math.PI / 2;
   sash.position.y = 0.036;
   sash.scale.set(1.0, 0.94, 1);
@@ -405,7 +405,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     const key = side < 0 ? 'L' : 'R';
 
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.192, SHOULDER_Y, 0);
+    shoulder.position.set(side * 0.198, SHOULDER_Y, 0);
     spine.add(shoulder);
 
     // 짧고 통통한 소매
