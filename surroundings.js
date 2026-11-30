@@ -616,31 +616,46 @@ function buildForest(b, heightAt, opts) {
     return 4.0 + rand() * 3.0;
   };
 
-  let tries = 0;
-  const target = Math.round(640 * density);
-  while (near.length + far.length + pines.length < target && tries < 9000) {
-    tries += 1;
-    // 45% of the stands hug the wall, the rest fill the valley slope
-    const edge = rand() < 0.42;
+  // Stands of trees, not an even scatter: groves with gaps between them read
+  // as woods at night, single spaced trees read as lollipops.
+  const clusters = Math.round(96 * density);
+  const okSpot = (x, z) => {
+    if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) return false;
+    if (inside(x, z, chapel)) return false;
+    if (z > 17.5 && Math.abs(x) < 3.2) return false;
+    return true;
+  };
+  for (let c = 0; c < clusters; c += 1) {
+    const nearBelt = rand() < 0.46;
     const a = rand() * TAU;
-    const r = edge
-      ? 15.2 + Math.pow(rand(), 0.8) * 16
-      : 31 + Math.pow(rand(), 0.75) * (maxR - 31);
-    const x = Math.sin(a) * r;
-    const z = Math.cos(a) * r;
-    // keep the yard, the chapel and the grotto clear
-    if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) continue;
-    if (inside(x, z, chapel)) continue;
-    // leave the entrance axis open: the path, the valley mouth and the moon
-    if (z > 17.5 && Math.abs(x) < 3.2) continue;
-    const y = inside(x, z, lawn) ? 0 : heightAt(x, z);
-    if (y < -9) continue;
-    const tall = treeHeight(r);
-    const scale = tall / 6.6;
-    const item = { x, y: y - 0.12, z, ry: rand() * TAU, s: scale, tint: rand() };
-    if (rand() < 0.3) pines.push(item);
-    else if (r < 34) near.push(item);
-    else far.push(item);
+    const r = nearBelt
+      ? 15.0 + Math.pow(rand(), 0.85) * 17
+      : 30 + Math.pow(rand(), 0.8) * (maxR - 30);
+    const cx = Math.sin(a) * r;
+    const cz = Math.cos(a) * r;
+    if (!okSpot(cx, cz)) continue;
+    const spread = 2.2 + rand() * 4.4;
+    const groveTint = rand();
+    const n = 4 + Math.floor(rand() * 9);
+    for (let i = 0; i < n; i += 1) {
+      const ga = rand() * TAU;
+      const gr = Math.pow(rand(), 0.7) * spread;
+      const x = cx + Math.sin(ga) * gr;
+      const z = cz + Math.cos(ga) * gr;
+      if (!okSpot(x, z)) continue;
+      const tr = Math.hypot(x, z);
+      if (tr < 14.8) continue;
+      const y = inside(x, z, lawn) ? 0 : heightAt(x, z);
+      if (y < -9) continue;
+      const tall = treeHeight(tr) * (0.82 + rand() * 0.4);
+      const item = {
+        x, y: y - 0.12, z, ry: rand() * TAU, s: tall / 6.6,
+        tint: Math.min(0.999, Math.max(0, groveTint + (rand() - 0.5) * 0.35)),
+      };
+      if (rand() < 0.26) pines.push(item);
+      else if (tr < 34) near.push(item);
+      else far.push(item);
+    }
   }
 
   // a few bushes right at the fence, so the edge of the lawn is not a hard line
