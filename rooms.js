@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=2611302355';
-import { repeat } from './textures.js?v=2611302355';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302355';
+import THREE from './three-loader.js?v=2611302405';
+import { repeat } from './textures.js?v=2611302405';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302405';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -572,18 +572,10 @@ function grassTufts(b, s, rand, { x0, x1, z0, z1, count, skip }) {
     if (skip && skip(x, z)) continue;
     if (blockedAt(b, x, z, 0.1)) continue;
     const tint = greens[i % greens.length];
-    if (i % 6 === 0) {
-      const h = 0.14 + rand() * 0.16;
-      s.add(`tuft${i % greens.length}`, GEO.tuft, b.M.leaf(tint, true), {
-        x, y: -0.01, z, sx: 0.12 + rand() * 0.08, sy: h, sz: 0.12 + rand() * 0.08, ry: rand() * TAU, rz: (rand() - 0.5) * 0.3,
-      });
-    } else {
-      s.add(`clump${i % greens.length}`, GEO.blob, b.M.leaf(tint, true), {
-        x, y: 0.005, z,
-        sx: 0.14 + rand() * 0.16, sy: 0.05 + rand() * 0.04, sz: 0.13 + rand() * 0.15,
-        ry: rand() * TAU,
-      });
-    }
+    const h = 0.11 + rand() * 0.2;
+    s.add(`tuft${i % greens.length}`, GEO.tuft, b.M.leaf(tint, true), {
+      x, y: -0.01, z, sx: 0.1 + rand() * 0.09, sy: h, sz: 0.1 + rand() * 0.09, ry: rand() * TAU, rz: (rand() - 0.5) * 0.35,
+    });
   }
 }
 
