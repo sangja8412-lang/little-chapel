@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261130221232';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130221232';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130221232';
-import { createTextures } from './textures.js?v=261130221232';
+import THREE from './three-loader.js?v=261130221328';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130221328';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130221328';
+import { createTextures } from './textures.js?v=261130221328';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -671,9 +671,9 @@ export class ChapelWorld {
     const seated = clamp(state.sit || 0, 0, 1);
     if (seated > 0.01) {
       const k = seated * (1 - prayCam * 0.35);
-      dist = THREE.MathUtils.lerp(dist, 2.15, k * 0.8);
-      pitch = THREE.MathUtils.lerp(pitch, 0.56, k * 0.85);
-      eyeY = THREE.MathUtils.lerp(eyeY, 1.02, k * 0.85);
+      dist = THREE.MathUtils.lerp(dist, 2.4, k * 0.8);
+      pitch = THREE.MathUtils.lerp(pitch, 0.48, k * 0.85);
+      eyeY = THREE.MathUtils.lerp(eyeY, 0.95, k * 0.85);
     }
     const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
     // Tilting raises the gaze without lifting the camera, so the ceiling and the
