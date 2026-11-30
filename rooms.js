@@ -1031,6 +1031,224 @@ function sconce(b, { side, z, y = 3.55, withLight = false }) {
   }
 }
 
+/* ---------------------------- brass chandelier ---------------------------- */
+/* 성당 안 네이브 천장에 매다는 황동 촛불 샹들리에.
+   고딕 2단 링 + 장식 세장창 판(발란스) + 체인·캐노피, 한 기에 촛불 18개.
+   프레임·촛불은 공유 지오메트리 + InstancedMesh 로 묶고, 빛은 실시간 조명을
+   늘리지 않고 발광 쿼드(촛불)와 Points 후광만으로 낸다. */
+function buildChandeliers(b, spots, ceilY) {
+  const brass = b.M.brass(0xdcb46e);
+  const up = new THREE.Vector3(0, 1, 0);
+
+  const chain = [];
+  const canopy = [];
+  const stem = [];
+  const crown = [];
+  const arm = [];
+  const bobeche = [];
+  const cup = [];
+  const wax = [];
+  const valance = [];
+  const tips = [];
+
+  const mat4 = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(
+    new THREE.Vector3(x, y, z),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+    new THREE.Vector3(s, s, s),
+  );
+
+  const rod = (list, a, c, r) => {
+    const d = new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+    const len = d.length();
+    if (len < 1e-4) return;
+    const q = new THREE.Quaternion().setFromUnitVectors(up, d.divideScalar(len));
+    list.push(new THREE.Matrix4().compose(
+      new THREE.Vector3((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2),
+      q,
+      new THREE.Vector3(r, len, r),
+    ));
+  };
+
+  /* 중심 줄기에서 링까지 부드럽게 휘어진 팔 (베지어 곡선을 잘게 나눈 마디) */
+  const sweep = (x, z, angle, r0, y0, r1, y1, bulge) => {
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+    const at = (t) => {
+      const u = 1 - t;
+      const rr = u * u * r0 + 2 * u * t * ((r0 + r1) / 2 + bulge) + t * t * r1;
+      const yy = u * u * y0 + 2 * u * t * ((y0 + y1) / 2) + t * t * y1;
+      return [x + ca * rr, yy, z + sa * rr];
+    };
+    let prev = at(0);
+    for (let s = 1; s <= 5; s += 1) {
+      const next = at(s / 5);
+      rod(arm, prev, next, 0.021);
+      prev = next;
+    }
+  };
+
+  const valanceGeo = lancetRingGeometry(0.15, 0.30, 0.024, 0.016);
+
+  const candleAt = (x, y, z) => {
+    bobeche.push(mat4(x, y + 0.008, z));
+    cup.push(mat4(x, y + 0.045, z));
+    wax.push(mat4(x, y + 0.16, z));
+    tips.push([x, y + 0.29, z]);
+  };
+
+  for (const { x = 0, z, radius: R, y: my = 6.85 } of spots) {
+    const uy = my + 0.62;                       // 위쪽 작은 링
+    const cy = uy + 0.45;                       // 체인이 모이는 왕관
+    const rU = R * 0.56;
+
+    // 천장 캐노피와 체인
+    canopy.push(mat4(x, ceilY - 0.3, z));
+    const chainTop = ceilY - 0.34;
+    const chainLow = cy + 0.06;
+    const links = Math.max(3, Math.round((chainTop - chainLow) / 0.135));
+    for (let i = 0; i < links; i += 1) {
+      const y = chainTop - (i / links) * (chainTop - chainLow);
+      chain.push(mat4(x, y, z, 0, i % 2 === 0 ? 0 : Math.PI / 2, 0));
+    }
+
+    // 중심 줄기와 왕관
+    stem.push(mat4(x, cy - 1.55, z));
+    crown.push(mat4(x, cy, z));
+
+    // 두 개의 고딕 링
+    for (const [ry, rad, tube, seg] of [[my, R, 0.034, 76], [uy, rU, 0.026, 56]]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, tube, 8, seg), brass);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(x, ry, z);
+      b.group.add(ring);
+    }
+    // 링 아래로 늘어뜨린 세장창(발란스) 장식 — 고딕 성당의 창모양을 그대로
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * TAU + Math.PI / 12;
+      const m = new THREE.Matrix4().compose(
+        new THREE.Vector3(x + Math.cos(a) * R, my - 0.33, z + Math.sin(a) * R),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2 - a, 0)),
+        new THREE.Vector3(1, 1, 1),
+      );
+      valance.push(m);
+    }
+
+    // 팔 — 바깥 링 8개, 위 링 4개
+    for (let i = 0; i < 8; i += 1) {
+      sweep(x, z, (i / 8) * TAU + Math.PI / 12, 0.075, my - 0.46, R - 0.015, my - 0.02, R * 0.16);
+    }
+    for (let i = 0; i < 4; i += 1) {
+      sweep(x, z, (i / 4) * TAU + Math.PI / 8, 0.06, uy - 0.3, rU - 0.012, uy - 0.02, rU * 0.2);
+    }
+
+    // 촛불 — 바깥 12개, 위 6개
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * TAU;
+      candleAt(x + Math.cos(a) * R, my, z + Math.sin(a) * R);
+    }
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * TAU + Math.PI / 6;
+      candleAt(x + Math.cos(a) * rU, uy, z + Math.sin(a) * rU);
+    }
+  }
+
+  const instanced = (geo, mat, list, cast = false) => {
+    if (!list.length) return null;
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.castShadow = cast;
+    mesh.receiveShadow = false;
+    b.group.add(mesh);
+    return mesh;
+  };
+
+  const canopyProfile = [
+    [0.0, 0.0], [0.06, 0.015], [0.13, 0.06], [0.2, 0.14], [0.235, 0.22], [0.245, 0.3],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const stemProfile = [
+    [0.0, 0.0], [0.052, 0.016], [0.1, 0.075], [0.05, 0.14], [0.034, 0.31],
+    [0.088, 0.48], [0.052, 0.6], [0.032, 0.9], [0.05, 1.2], [0.036, 1.45], [0.026, 1.55],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+
+  instanced(new THREE.TorusGeometry(0.055, 0.011, 5, 10), brass, chain);
+  instanced(new THREE.LatheGeometry(canopyProfile, 18), brass, canopy);
+  instanced(new THREE.LatheGeometry(stemProfile, 18), brass, stem);
+  instanced(new THREE.SphereGeometry(0.085, 12, 8), brass, crown);
+  instanced(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), brass, arm);
+  instanced(new THREE.CylinderGeometry(0.085, 0.055, 0.016, 12), brass, bobeche);
+  instanced(new THREE.CylinderGeometry(0.052, 0.038, 0.055, 10), brass, cup);
+  instanced(new THREE.CylinderGeometry(0.021, 0.024, 0.185, 10), b.M.wax(0xf9ead0), wax);
+  instanced(valanceGeo, brass, valance);
+
+  // 촛불 — 서로 직교하는 두 장의 판이라 어느 방향에서 봐도 불꽃으로 보인다
+  const fw = 0.06;
+  const fh = 0.15;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  for (const [tx, ty, tz] of tips) {
+    for (let k = 0; k < 2; k += 1) {
+      const a = (k * Math.PI) / 2 + Math.PI / 4;
+      const dx = (Math.cos(a) * fw) / 2;
+      const dz = (Math.sin(a) * fw) / 2;
+      const base = positions.length / 3;
+      const y0 = ty - fh * 0.34;
+      const y1 = ty + fh * 0.66;
+      positions.push(tx - dx, y0, tz - dz, tx + dx, y0, tz + dz, tx + dx, y1, tz + dz, tx - dx, y1, tz - dz);
+      uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  const flameGeo = new THREE.BufferGeometry();
+  flameGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  flameGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  flameGeo.setIndex(indices);
+  const flameMat = new THREE.MeshBasicMaterial({
+    map: b.T.flame, color: 0xffd9a6, transparent: true, opacity: 0.95,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  });
+  b.group.add(new THREE.Mesh(flameGeo, flameMat));
+
+  // 촛불 하나하나의 은은한 후광 (Points 한 번의 draw call)
+  const haloPos = new Float32Array(tips.length * 3);
+  tips.forEach(([tx, ty, tz], i) => {
+    haloPos[i * 3] = tx;
+    haloPos[i * 3 + 1] = ty + 0.02;
+    haloPos[i * 3 + 2] = tz;
+  });
+  const haloTex = b.T.glow;
+  const haloGeo = new THREE.BufferGeometry();
+  haloGeo.setAttribute('position', new THREE.BufferAttribute(haloPos, 3));
+  const haloMat = new THREE.PointsMaterial({
+    map: haloTex, color: 0xffb46a, size: 0.62, sizeAttenuation: true,
+    transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  b.group.add(new THREE.Points(haloGeo, haloMat));
+
+  // 기기 전체를 감싸는 큰 빛무리
+  const washPos = new Float32Array(spots.length * 3);
+  spots.forEach(({ x = 0, z, y = 6.85 }, i) => {
+    washPos[i * 3] = x;
+    washPos[i * 3 + 1] = y + 0.15;
+    washPos[i * 3 + 2] = z;
+  });
+  const washGeo = new THREE.BufferGeometry();
+  washGeo.setAttribute('position', new THREE.BufferAttribute(washPos, 3));
+  const washMat = new THREE.PointsMaterial({
+    map: haloTex, color: 0xffa95c, size: 2.6, sizeAttenuation: true,
+    transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  b.group.add(new THREE.Points(washGeo, washMat));
+
+  b.anim.push((t) => {
+    const flicker = 0.9 + 0.06 * Math.sin(t * 3.1) + 0.04 * Math.sin(t * 7.7 + 1.3);
+    flameMat.opacity = 0.78 + 0.2 * flicker;
+    haloMat.opacity = 0.19 + 0.07 * flicker;
+    washMat.opacity = 0.08 + 0.02 * flicker;
+  });
+}
+
 /* 성수대 — 대리석 받침과 물그릇, 놋쇠 십자 */
 function holyWaterFont(b, x, z) {
   const marble = b.M.marbleWhite(1, 1);
@@ -2187,19 +2405,13 @@ export function buildInterior(scene, M, T, candleCount = 0) {
       sconce(b, { side, z, y: 3.55, withLight: z === 1.0 });
     }
   }
-  // hanging lamps over the nave
-  for (const z of [1.6, 7.8]) {
-    b.cyl(0.012, 0.012, 6.0, 6, M.brass(0x8f7136), 0, 9.6, z, { cast: false });
-    b.add(new THREE.ConeGeometry(0.44, 0.34, 14, 1, true), M.brass(0x8f7136), { x: 0, y: 6.5, z, cast: false });
-    b.sphere(0.15, M.wax(0xffe9c4), 0, 6.36, z, { cast: false });
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: T.glow, color: 0xffc98a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7,
-    }));
-    glow.position.set(0, 6.36, z);
-    glow.scale.set(2.2, 2.2, 1);
-    b.group.add(glow);
+  // 황동 촛불 샹들리에 세 기 — 네이브 천장을 따라
+  const chandelierZ = [0.6, 5.4, 10.0];
+  buildChandeliers(b, chandelierZ.map((z) => ({ z, radius: 1.22 })), wallH + 2.55);
+  // 실시간 조명은 기존과 같이 두 기 아래의 따뜻한 점광으로만 남긴다 (모바일 성능)
+  for (const z of chandelierZ.slice(0, 2)) {
     const lampLight = new THREE.PointLight(0xffc98a, 10, 12, 2);
-    lampLight.position.set(0, 6.3, z);
+    lampLight.position.set(0, 6.6, z);
     scene.add(lampLight);
     b.anim.push((t) => { lampLight.intensity = 9.4 + Math.sin(t * 1.7 + z) * 0.6; });
   }
