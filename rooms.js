@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=2611302445';
-import { repeat } from './textures.js?v=2611302445';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302445';
+import THREE from './three-loader.js?v=2611302500';
+import { repeat } from './textures.js?v=2611302500';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302500';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -587,7 +587,7 @@ function grassTufts(b, s, rand, { x0, x1, z0, z1, count, skip }) {
   }
 }
 
-/* 잔디에 깔리는 이끼 자리 — 평평한 잔디밭의 밋밋함을 덜어 준다 */
+/* 잔디에 깔리는 이끼 자리 (지금은 쓰지 않음) */
 function lawnMoss(b, s, rand, { x0, x1, z0, z1, count, skip }) {
   const tones = [0x3f5634, 0x36492d, 0x475f39, 0x2f4229];
   for (let i = 0; i < count; i += 1) {
@@ -2475,7 +2475,6 @@ export function buildGarden(scene, M, T) {
     if (Math.abs(x - pathX(z)) < 1.75) return true;
     return false;
   };
-  lawnMoss(b, gs, grand, { x0: -11.2, x1: 11.2, z0: -8.6, z1: 14.6, count: 26, skip: openLawn });
   grassTufts(b, gs, grand, { x0: -11.2, x1: 11.2, z0: -8.6, z1: 14.6, count: 560, skip: openLawn });
   wildFlowers(b, gs, grand, {
     x0: -11.0, x1: 11.0, z0: -8.4, z1: 14.4, count: 210, skip: openLawn,
