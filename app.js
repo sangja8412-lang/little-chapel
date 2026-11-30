@@ -1,4 +1,4 @@
-import { ChapelWorld } from './world.js?v=261130184239';
+import { ChapelWorld } from './world.js?v=2611302150';
 import { ChapelAudio } from './audio.js?v=261130184239';
 
 /* ------------------------------------------------------------------ *
@@ -68,6 +68,7 @@ const S = {
   rosaryCam: 0,
   bowTime: 9,
   bow: 0,
+  wave: 0,
   reach: 0,
   reachTarget: 0,
   pending: null,
@@ -83,6 +84,11 @@ const S = {
 const stick = { x: 0, y: 0, mag: 0 };
 const audio = new ChapelAudio();
 let world = null;
+let live = null;
+let lastPeers = new Set();
+let peersReady = false;
+let lastArrivalToast = 0;
+let liveBadgeSig = '';
 
 /* --------------------------------- helpers -------------------------------- */
 
@@ -512,6 +518,94 @@ function requestRosary() {
   }
 }
 
+/* --------------------------- 함께 머무는 이들 --------------------------- */
+
+const ROOM_WORDS = ['마당', '성당 안', '성모동산'];
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[ch]));
+
+/** The little flame badge in the corner: how many are in this space with me. */
+function updateLiveBadge() {
+  if (!live) return;
+  const btn = $('#liveBtn');
+  const others = live.peers.length;
+  const count = others + 1;
+  const sig = String(others);
+  if (sig === liveBadgeSig && !btn.hidden) return;
+  liveBadgeSig = sig;
+  $('#liveCount').textContent = count > 1 ? `함께 ${count}명` : '혼자 머무는 중';
+  btn.classList.toggle('crowded', others > 0);
+  btn.setAttribute('aria-label', count > 1 ? `지금 ${count}명이 함께 머물고 있어요` : '지금은 혼자 머물고 있어요');
+  if (btn.hidden) {
+    btn.hidden = false;
+    requestAnimationFrame(() => btn.classList.add('on'));
+  }
+  const greet = $('#greetBtn');
+  if (others === 0) {
+    greet.classList.remove('on', 'ring');
+    greet.hidden = true;
+  } else {
+    greet.hidden = false;
+    requestAnimationFrame(() => {
+      greet.classList.add('on');
+      greet.classList.add('ring');
+    });
+  }
+}
+
+function handlePeers(peers) {
+  const known = new Set(lastPeers);
+  lastPeers = new Set(peers.map((peer) => peer.id));
+  updateLiveBadge();
+  if (!peersReady) {
+    peersReady = true;
+    if (peers.length) toast(`지금 ${peers.length + 1}명이 이 공간에 함께 머물고 있어요.`, 3800);
+    return;
+  }
+  const arrivals = peers.filter((peer) => !known.has(peer.id));
+  const now = Date.now();
+  if (arrivals.length && now - lastArrivalToast > 6000) {
+    lastArrivalToast = now;
+    toast(`${arrivals[0].name}님이 함께 머물기 시작했어요.`, 3000);
+  }
+}
+
+function handleGreet({ id, name }) {
+  if (world) world.waveFrom(id);
+  toast(`${name}님이 고개 숙여 인사했어요.`, 2800);
+  if (audio.enabled) audio.chime();
+}
+
+function greetSomeone() {
+  if (!live) return;
+  if (!live.peers.length) {
+    toast('지금은 혼자라 인사할 사람이 없어요.');
+    return;
+  }
+  if (!live.greet()) return;
+  S.wave = 1;
+  if (audio.enabled) audio.bell(0.86, 0.07);
+  toast('조용히 고개 숙여 인사했어요.', 2200);
+}
+
+function openVisitors() {
+  if (!live) return;
+  const others = live.peers;
+  const rows = [`<div class="person me"><span>${escapeHtml(live.name)} (나)</span><small>${ROOM_WORDS[S.room]}</small></div>`];
+  others.forEach((peer) => {
+    const doing = peer.pray > 0.5 || peer.rosary > 0.5
+      ? '기도 중'
+      : peer.sit > 0.5 ? '앉아 있음' : peer.walking ? '걷는 중' : '머무는 중';
+    rows.push(`<div class="person"><span>${escapeHtml(peer.name)}</span><small>${doing}</small></div>`);
+  });
+  openSheet({
+    title: `지금 함께 ${others.length + 1}명`,
+    html: `<p class="sheet-lead">말을 걸지 않아도, 같은 자리에 머무는 것만으로 함께 기도하는 셈이에요.</p>${rows.join('')}`,
+    actions: [{ label: '닫기', primary: true }],
+  });
+}
+
 /* ------------------------------- rosary -------------------------------- */
 
 const ROSARY_GUIDE = {
@@ -704,6 +798,7 @@ function enterRoom(index, point, done) {
   setTimeout(() => {
     S.room = index;
     world.setRoom(index);
+    if (live) live.setRoom(index);
     S.x = spawn.x;
     S.z = spawn.z;
     S.facing = spawn.facing;
@@ -1023,6 +1118,7 @@ function update(dt) {
   S.rosaryHold += ((S.rosaryOpen ? 1 : 0) - S.rosaryHold) * Math.min(1, dt * 3.4);
   S.bowTime = Math.min(BOW_LEN + 1, S.bowTime + dt);
   S.rosaryCam += ((S.rosaryOpen ? ROSARY_CAM : 0) - S.rosaryCam) * Math.min(1, dt * 2.2);
+  S.wave = Math.max(0, S.wave - dt * 0.7);
   const bow = bowCurve(S.bowTime);
   S.bow = bow;
 
@@ -1158,6 +1254,19 @@ function boot() {
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
     update(dt);
+    if (live) {
+      live.send({
+        x: S.x,
+        z: S.z,
+        facing: S.facing,
+        sit: clamp(S.sit, 0, 1),
+        pray: clamp(S.pray, 0, 1),
+        rosary: clamp(S.rosaryHold, 0, 1),
+        reach: clamp(S.reach, 0, 1),
+        walking: S.walking,
+        beads: S.rosaryBeads,
+      });
+    }
     world.update(dt, {
       x: S.x,
       z: S.z,
@@ -1167,11 +1276,13 @@ function boot() {
       pray: clamp(S.pray, 0, 1),
       rosary: clamp(S.rosaryHold, 0, 1),
       bow: S.bow,
+      wave: S.wave,
       reach: clamp(S.reach, 0, 1),
       camYaw: S.camYaw,
       camTilt: S.camTilt,
       prayCam: S.camPray,
       rosaryCam: S.rosaryCam,
+      peers: live ? live.peers : null,
     });
     requestAnimationFrame(frame);
   });
@@ -1198,6 +1309,23 @@ function boot() {
     prayers: () => prayers,
     audio,
   };
+
+  // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
+  import('./multiplayer.js?v=2611302150').then(({ startLive }) => {
+    live = startLive({
+      onPeers: handlePeers,
+      onGreet: handleGreet,
+      onStatus: (status) => {
+        if (status !== 'error') return;
+        $('#liveBtn').hidden = true;
+        $('#greetBtn').hidden = true;
+      },
+    });
+    window.__chapel.live = live;
+    $('#liveBtn').addEventListener('click', openVisitors);
+    $('#greetBtn').addEventListener('click', greetSomeone);
+    live.start(S.room);
+  }).catch(() => {});
 }
 
 try {

@@ -7,20 +7,36 @@ import { createTextures } from './textures.js?v=261130184239';
  * ------------------------------------------------------------------ */
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const BOW_LEN = 1.45; // one rosary bead's bow, rise and settle
+const smooth = (t) => t * t * (3 - 2 * t);
+
+/** A bead's bow: ease down, hold a moment, lift back to the resting pose. */
+function bowCurve(t) {
+  if (t >= BOW_LEN) return 0;
+  const u = t / BOW_LEN;
+  if (u < 0.3) return smooth(u / 0.3);
+  if (u < 0.62) return 1;
+  return 1 - smooth((u - 0.62) / 0.38);
+}
 
 /* ------------------------------- character ------------------------------- */
 
-function buildCharacter(T) {
+function buildCharacter(T, options = {}) {
+  const {
+    coat = 0x3f6480, sleeve = 0x33546b, coatDark = 0x28404f, trouser = 0x39424f,
+    skin = 0xefcba7, hair = 0x2f2420, scarf = 0xe4d3b2, shoe = 0x3a2d24, eye = 0x241b18,
+    simple = false, light = true, cast = true,
+  } = options;
   const mats = {
-    coat: new THREE.MeshStandardMaterial({ color: 0x3f6480, roughness: 0.8 }),
-    sleeve: new THREE.MeshStandardMaterial({ color: 0x33546b, roughness: 0.84 }),
-    coatDark: new THREE.MeshStandardMaterial({ color: 0x28404f, roughness: 0.85 }),
-    trouser: new THREE.MeshStandardMaterial({ color: 0x39424f, roughness: 0.88 }),
-    skin: new THREE.MeshStandardMaterial({ color: 0xefcba7, roughness: 0.7 }),
-    hair: new THREE.MeshStandardMaterial({ color: 0x2f2420, roughness: 0.82 }),
-    scarf: new THREE.MeshStandardMaterial({ color: 0xe4d3b2, roughness: 0.92 }),
-    shoe: new THREE.MeshStandardMaterial({ color: 0x3a2d24, roughness: 0.7 }),
-    eye: new THREE.MeshStandardMaterial({ color: 0x241b18, roughness: 0.4 }),
+    coat: new THREE.MeshStandardMaterial({ color: coat, roughness: 0.8 }),
+    sleeve: new THREE.MeshStandardMaterial({ color: sleeve, roughness: 0.84 }),
+    coatDark: new THREE.MeshStandardMaterial({ color: coatDark, roughness: 0.85 }),
+    trouser: new THREE.MeshStandardMaterial({ color: trouser, roughness: 0.88 }),
+    skin: new THREE.MeshStandardMaterial({ color: skin, roughness: 0.7 }),
+    hair: new THREE.MeshStandardMaterial({ color: hair, roughness: 0.82 }),
+    scarf: new THREE.MeshStandardMaterial({ color: scarf, roughness: 0.92 }),
+    shoe: new THREE.MeshStandardMaterial({ color: shoe, roughness: 0.7 }),
+    eye: new THREE.MeshStandardMaterial({ color: eye, roughness: 0.4 }),
   };
   const root = new THREE.Group();
   const rig = new THREE.Group();
@@ -105,25 +121,29 @@ function buildCharacter(T) {
   fringe.rotation.x = -0.5;
   headPivot.add(fringe);
 
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), mats.skin);
-  nose.position.set(0, 0.112, -0.128);
-  nose.scale.set(1, 0.85, 0.8);
-  headPivot.add(nose);
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 6, 12, Math.PI), mats.eye);
-  smile.position.set(0, 0.085, -0.122);
-  smile.rotation.set(0.15, 0, Math.PI);
-  headPivot.add(smile);
-  for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), mats.skin);
-    ear.position.set(side * 0.125, 0.12, 0);
-    headPivot.add(ear);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), mats.eye);
-    eye.position.set(side * 0.047, 0.135, -0.116);
-    eye.scale.set(1, 1.15, 0.6);
-    headPivot.add(eye);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.01), mats.hair);
-    brow.position.set(side * 0.047, 0.163, -0.116);
-    headPivot.add(brow);
+  // A visitor's face is only read from afar, so their character skips the
+  // tiny features that cost draw calls without ever showing.
+  if (!simple) {
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), mats.skin);
+    nose.position.set(0, 0.112, -0.128);
+    nose.scale.set(1, 0.85, 0.8);
+    headPivot.add(nose);
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 6, 12, Math.PI), mats.eye);
+    smile.position.set(0, 0.085, -0.122);
+    smile.rotation.set(0.15, 0, Math.PI);
+    headPivot.add(smile);
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), mats.skin);
+      ear.position.set(side * 0.125, 0.12, 0);
+      headPivot.add(ear);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), mats.eye);
+      eye.position.set(side * 0.047, 0.135, -0.116);
+      eye.scale.set(1, 1.15, 0.6);
+      headPivot.add(eye);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.01), mats.hair);
+      brow.position.set(side * 0.047, 0.163, -0.116);
+      headPivot.add(brow);
+    }
   }
 
   const arms = {};
@@ -193,9 +213,15 @@ function buildCharacter(T) {
     legs[key] = { hip, knee, shoe };
   }
 
-  const fill = new THREE.PointLight(0xffe6c4, 3.4, 5.2, 2);
-  fill.position.set(0, 2.4, 0.6);
-  root.add(fill);
+  if (light) {
+    const fill = new THREE.PointLight(0xffe6c4, 3.4, 5.2, 2);
+    fill.position.set(0, 2.4, 0.6);
+    root.add(fill);
+  }
+  if (!cast) {
+    // A crowd of characters does not each need to be drawn into the shadow map.
+    root.traverse((node) => { if (node.isMesh && node !== shadow) node.castShadow = false; });
+  }
 
   return { root, rig, hips, spine, torso, headPivot, arms, legs, shadow, mats };
 }
@@ -223,6 +249,77 @@ function makeRingTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
+}
+
+/* ----------------------------- visitor labels ---------------------------- */
+
+/** Visitors wear a slightly different colour so the crowd reads as people. */
+const VISITOR_COATS = [
+  [0x6a7f9c, 0x5b7089, 0x4a5c72],
+  [0x8c7a63, 0x7b6a55, 0x635545],
+  [0x6f8a76, 0x5f7865, 0x4d6354],
+  [0x8a6f86, 0x776074, 0x5f4c5c],
+  [0x9a7f6a, 0x876d5a, 0x6d5746],
+  [0x5f7f8c, 0x526f7b, 0x405862],
+  [0x7d6f8f, 0x6c5f7d, 0x554b63],
+  [0x8f6d69, 0x7c5e5a, 0x634b48],
+];
+
+export function visitorPalette(seed = 0) {
+  const [coat, sleeve, coatDark] = VISITOR_COATS[Math.abs(seed) % VISITOR_COATS.length];
+  return {
+    coat,
+    sleeve,
+    coatDark,
+    trouser: 0x39424f,
+    hair: seed % 3 === 0 ? 0x3b2c24 : seed % 3 === 1 ? 0x2f2420 : 0x413229,
+    scarf: seed % 2 ? 0xe4d3b2 : 0xd8c6a6,
+  };
+}
+
+/** A soft glass pill with the visitor's nickname, drawn once into a sprite. */
+function makeNameLabel(text) {
+  const scale = 2;
+  const font = '600 40px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+  const canvas = document.createElement('canvas');
+  const probe = canvas.getContext('2d');
+  probe.font = font;
+  const textWidth = Math.ceil(probe.measureText(text).width);
+  const width = textWidth + 62;
+  const height = 78;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  const radius = 36;
+  ctx.beginPath();
+  ctx.moveTo(radius, 5);
+  ctx.arcTo(width - 5, 5, width - 5, height - 5, radius);
+  ctx.arcTo(width - 5, height - 5, 5, height - 5, radius);
+  ctx.arcTo(5, height - 5, 5, 5, radius);
+  ctx.arcTo(5, 5, width - 5, 5, radius);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(11, 16, 23, 0.68)';
+  ctx.fill();
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = 'rgba(255, 231, 187, 0.46)';
+  ctx.stroke();
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8efdc';
+  ctx.fillText(text, width / 2, height / 2 + 1);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const material = new THREE.SpriteMaterial({
+    map: texture, transparent: true, depthWrite: false, toneMapped: false, opacity: 0,
+  });
+  const sprite = new THREE.Sprite(material);
+  const h = 0.185;
+  sprite.scale.set(h * (width / height), h, 1);
+  sprite.renderOrder = 4;
+  return sprite;
 }
 
 /* ------------------------------------------------------------------ world */
@@ -266,6 +363,12 @@ export class ChapelWorld {
     this.candleCount = Math.min(12, options.candles || 0);
     this.time = 0;
 
+    // Other people praying alongside me. Their rigs live in their own group so a
+    // room change can clear them without touching the chapel itself.
+    this.remotes = new Map();
+    this.remoteGroup = new THREE.Group();
+    this.remoteGroup.name = 'visitors';
+
     // Rosary light FX live in their own group so rooms can be swapped cleanly.
     this.ringTex = makeRingTexture();
     this.fx = new THREE.Group();
@@ -284,13 +387,161 @@ export class ChapelWorld {
   setRoom(index, instant = false) {
     if (this.room) this.room.scene.remove(this.character.root);
     if (this.room) this.room.scene.remove(this.fx);
+    if (this.room) this.room.scene.remove(this.remoteGroup);
     this.roomIndex = index;
     this.room = this.rooms[index];
     this.scene = this.room.scene;
     this.clearFx();
+    this.clearRemotes();
     this.scene.add(this.character.root);
     this.scene.add(this.fx);
+    this.scene.add(this.remoteGroup);
     this.renderer.toneMappingExposure = this.room.exposure;
+  }
+
+  /* ------------------------------ visitors ------------------------------- */
+
+  /** Someone else in this room: their own rig, colour and name above their head. */
+  addRemote(id, { name, seed = 0, x = 0, z = 0, facing = 0 }) {
+    if (this.remotes.has(id)) return this.remotes.get(id);
+    const character = buildCharacter(this.T, {
+      ...visitorPalette(seed),
+      simple: true,
+      light: false,
+      cast: false,
+    });
+    const label = makeNameLabel(name || '지나가는 이');
+    label.position.set(0, 1.92, 0);
+    character.root.add(label);
+    const floorY = this.room && this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
+    character.root.position.set(x, floorY, z);
+    character.root.rotation.y = facing;
+    this.remoteGroup.add(character.root);
+    const remote = {
+      id,
+      name: name || '지나가는 이',
+      ...character,
+      label,
+      walkPhase: Math.random() * 6.28,
+      sim: { x, z, facing, sit: 0, pray: 0, rosary: 0, reach: 0, wave: 0 },
+      want: { x, z, facing, sit: 0, pray: 0, rosary: 0, reach: 0 },
+      speed: 0,
+      walking: false,
+      wave: 0,
+      bowTime: 9,
+      beads: -1,
+      seen: 0,
+    };
+    this.remotes.set(id, remote);
+    return remote;
+  }
+
+  removeRemote(id) {
+    const remote = this.remotes.get(id);
+    if (!remote) return;
+    this.remoteGroup.remove(remote.root);
+    remote.root.traverse((node) => {
+      if (node.isSprite) {
+        if (node.material) {
+          if (node.material.map) node.material.map.dispose();
+          node.material.dispose();
+        }
+        return;
+      }
+      if (node.geometry) node.geometry.dispose();
+      if (node.material) {
+        if (node.material.map && node.material.map !== this.T.shadow) node.material.map.dispose();
+        node.material.dispose();
+      }
+    });
+    this.remotes.delete(id);
+  }
+
+  clearRemotes() {
+    for (const id of [...this.remotes.keys()]) this.removeRemote(id);
+  }
+
+  /** A far-off person bobs their head toward me: a greeting with no words. */
+  waveFrom(id) {
+    const remote = this.remotes.get(id);
+    if (remote) remote.wave = 1;
+  }
+
+  /**
+   * Drive every visitor toward the pose their own browser last sent. Positions
+   * arrive a few times a second, so they are eased across the gap instead of
+   * jumping, and only the nearest handful are drawn on a phone.
+   */
+  updateRemotes(dt, peers, local) {
+    if (!this.room) return;
+    const near = [];
+    for (const peer of peers) {
+      let remote = this.remotes.get(peer.id);
+      if (!remote) {
+        remote = this.addRemote(peer.id, peer);
+      }
+      remote.seen = this.time;
+      remote.want.x = peer.x;
+      remote.want.z = peer.z;
+      remote.want.facing = peer.facing || 0;
+      remote.want.sit = peer.sit || 0;
+      remote.want.pray = peer.pray || 0;
+      remote.want.rosary = peer.rosary || 0;
+      remote.want.reach = peer.reach || 0;
+      if (typeof peer.beads === 'number' && peer.beads !== remote.beads) {
+        if (remote.beads >= 0 && peer.beads > remote.beads) remote.bowTime = 0;
+        remote.beads = peer.beads;
+      }
+      const k = 1 - Math.exp(-9 * dt);
+      const kSlow = 1 - Math.exp(-6 * dt);
+      const moved = Math.hypot(remote.want.x - remote.sim.x, remote.want.z - remote.sim.z);
+      remote.sim.x += (remote.want.x - remote.sim.x) * k;
+      remote.sim.z += (remote.want.z - remote.sim.z) * k;
+      let turn = remote.want.facing - remote.sim.facing;
+      while (turn > Math.PI) turn -= Math.PI * 2;
+      while (turn < -Math.PI) turn += Math.PI * 2;
+      remote.sim.facing += turn * k;
+      remote.sim.sit += (remote.want.sit - remote.sim.sit) * kSlow;
+      remote.sim.pray += (remote.want.pray - remote.sim.pray) * kSlow;
+      remote.sim.rosary += (remote.want.rosary - remote.sim.rosary) * kSlow;
+      remote.sim.reach += (remote.want.reach - remote.sim.reach) * kSlow;
+      remote.speed = remote.speed * 0.82 + (moved / Math.max(dt, 0.001)) * 0.18;
+      remote.walking = remote.speed > 0.35;
+      remote.walkPhase += dt * (remote.walking ? 7.2 : 0);
+      remote.wave = Math.max(0, remote.wave - dt * 0.75);
+      remote.bowTime = Math.min(BOW_LEN + 1, remote.bowTime + dt);
+      const bow = bowCurve(remote.bowTime);
+      const floorY = this.room.floorHeight ? this.room.floorHeight(remote.sim.x, remote.sim.z) : 0;
+      remote.root.position.set(remote.sim.x, floorY, remote.sim.z);
+      remote.root.rotation.y = remote.sim.facing;
+      this.poseRig(remote, {
+        x: remote.sim.x,
+        z: remote.sim.z,
+        facing: remote.sim.facing,
+        walking: remote.walking,
+        sit: clamp(remote.sim.sit, 0, 1),
+        pray: clamp(remote.sim.pray, 0, 1),
+        rosary: clamp(remote.sim.rosary, 0, 1),
+        reach: clamp(remote.sim.reach, 0, 1),
+        bow,
+        wave: remote.wave,
+      }, remote.walkPhase);
+      // The name fades out with distance so a distant crowd does not clutter the view.
+      const d = Math.hypot(remote.sim.x - local.x, remote.sim.z - local.z);
+      const want = d < 7 ? 1 : d > 11 ? 0 : (11 - d) / 4;
+      const mat = remote.label.material;
+      mat.opacity += (want - mat.opacity) * Math.min(1, dt * 4);
+      remote.label.visible = mat.opacity > 0.02;
+      near.push({ remote, d });
+    }
+    // Only the nearest twelve visitors are rendered on a phone.
+    near.sort((a, b) => a.d - b.d);
+    near.forEach((entry, index) => { entry.remote.root.visible = index < 12; });
+    if (peers.length < this.remotes.size) {
+      for (const [id, remote] of this.remotes) {
+        if (this.time - remote.seen > 0.9) this.removeRemote(id);
+      }
+    }
   }
 
   /* ----------------------------- rosary light ---------------------------- */
@@ -518,14 +769,23 @@ export class ChapelWorld {
     while (delta < -Math.PI) delta += Math.PI * 2;
     c.root.rotation.y += delta * Math.min(1, dt * 9);
 
-    const walk = state.walking ? 1 : 0;
     this.walkPhase = (this.walkPhase || 0) + dt * (state.walking ? 7.2 : 0);
-    const phase = this.walkPhase;
+    this.poseRig(c, state, this.walkPhase);
+  }
+
+  /**
+   * The body language shared by my own character and everyone else's: walking,
+   * sitting, praying, folding hands for the rosary, reaching for a candle,
+   * bowing over a bead and raising a hand in greeting.
+   */
+  poseRig(c, state, phase) {
+    const walk = state.walking ? 1 : 0;
     const sit = state.sit || 0;
     const pray = state.pray || 0;
     const rosary = state.rosary || 0;
     const bow = state.bow || 0;
     const reach = state.reach || 0;
+    const wave = state.wave || 0;
     const devot = Math.min(1, pray + rosary);
     const breath = Math.sin(this.time * 1.6) * 0.5 + 0.5;
 
@@ -554,12 +814,15 @@ export class ChapelWorld {
       // rosary keeps the hands gently folded in front of the chest
       const lift = pray * 0.85 + rosary * 0.66;
       const clasp = pray * 0.55 + rosary * 0.46;
-      arm.shoulder.rotation.x = armSwing + lift + reach * (key === 'R' ? 0.95 : 0.05);
-      arm.shoulder.rotation.z = sign * (0.04 + clasp + sit * 0.04);
+      // a greeting is one hand raised, palm out, with a small wave
+      const greet = key === 'R' ? wave : 0;
+      arm.shoulder.rotation.x = armSwing + lift + reach * (key === 'R' ? 0.95 : 0.05) + greet * 0.42;
+      arm.shoulder.rotation.z = sign * (0.04 + clasp + sit * 0.04) + greet * (1.62 + Math.sin(this.time * 9) * 0.12);
       arm.elbow.rotation.x = 0.08 - Math.max(0, armSwing) * 0.25 + pray * 1.8 + rosary * 1.55 + bow * 0.14
-        - reach * (key === 'R' ? -0.15 : 0);
+        - reach * (key === 'R' ? -0.15 : 0) + greet * 0.5;
       arm.elbow.rotation.y = sign * clasp * -0.26;
       arm.hand.rotation.x = devot * 0.25 + bow * 0.2;
+      arm.hand.rotation.z = greet * Math.sin(this.time * 9) * 0.3;
     }
     c.torso.scale.y = 1 + breath * 0.012 + devot * 0.01;
     c.shadow.material.opacity = 0.55 - sit * 0.05;
@@ -626,6 +889,7 @@ export class ChapelWorld {
     this.updateCharacter(dt, state);
     this.updateCamera(dt, state);
     this.updateFx(dt);
+    if (state.peers) this.updateRemotes(dt, state.peers, state);
     const room = this.room;
     for (let i = 0; i < room.anim.length; i += 1) room.anim[i](this.time, dt);
     const t = this.time;

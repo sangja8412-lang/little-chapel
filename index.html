@@ -71,7 +71,7 @@
   }
 }
 </script>
-<link rel="stylesheet" href="style.css?v=261130193500">
+<link rel="stylesheet" href="style.css?v=2611302150">
 <!-- Google Analytics (GA4) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-1D3CYNETT8"></script>
 <script>
@@ -103,6 +103,11 @@ gtag('config', 'G-1D3CYNETT8');
 
     <div id="toast" class="toast" role="status" hidden></div>
 
+    <button id="liveBtn" class="glass live-badge" hidden aria-haspopup="dialog" aria-label="지금 함께 머무는 사람">
+      <span class="live-flame" aria-hidden="true">🕯️</span>
+      <span id="liveCount">함께 1명</span>
+    </button>
+
     <div id="prayerCard" class="glass prayer-card" hidden>
       <span class="prayer-cross" aria-hidden="true">✝</span>
       <p id="prayerText"></p>
@@ -125,6 +130,11 @@ gtag('config', 'G-1D3CYNETT8');
       <button id="rosaryNext" class="rosary-next">첫 알 바치기</button>
       <span id="rosaryHint" class="rosary-hint">🔈 소리를 켜면 알마다 잔잔한 종소리가 울려요</span>
     </div>
+
+    <button id="greetBtn" class="glass greet-btn" hidden aria-label="인사하기">
+      <span class="greet-ico" aria-hidden="true">👋</span>
+      <span class="greet-lbl">인사</span>
+    </button>
 
     <div id="joystick" class="joystick" role="application" aria-label="이동 조이스틱">
       <span class="joy-dot up" aria-hidden="true"></span>
@@ -162,6 +172,6 @@ gtag('config', 'G-1D3CYNETT8');
     </div>
   </div>
 </div>
-<script type="module" src="app.js?v=261130193500"></script>
+<script type="module" src="app.js?v=2611302150"></script>
 </body>
 </html>

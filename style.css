@@ -127,7 +127,7 @@ button {
 
 .toast {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 66px);
+  top: calc(env(safe-area-inset-top, 0px) + 100px);
   left: 50%;
   transform: translateX(-50%) translateY(-6px);
   max-width: 88vw;
@@ -145,6 +145,90 @@ button {
   z-index: 6;
 }
 .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ------------------------------ 함께 머무는 이들 ------------------------------ */
+.live-badge {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 62px);
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 13px 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f3e7d2;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.45s ease, transform 0.45s ease, box-shadow 0.4s ease;
+}
+.live-badge.on { opacity: 1; transform: translateY(0); }
+.live-badge:active { transform: scale(0.97); }
+.live-badge .live-flame {
+  font-size: 13px;
+  line-height: 1;
+  filter: drop-shadow(0 0 6px rgba(233, 192, 122, 0.5));
+}
+.live-badge.crowded {
+  border-color: rgba(233, 192, 122, 0.5);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.34), 0 0 18px rgba(233, 192, 122, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.greet-btn {
+  position: absolute;
+  right: 18px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: #f6ead4;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.4s ease;
+  pointer-events: none;
+}
+.greet-btn.on { opacity: 1; transform: scale(1); pointer-events: auto; }
+.greet-btn:active { transform: scale(0.94); }
+.greet-btn .greet-ico { font-size: 22px; line-height: 1; }
+.greet-btn .greet-lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; color: #f0e2c8; }
+.greet-btn.ring { animation: greetPulse 2.8s ease-in-out infinite; }
+@keyframes greetPulse {
+  0%, 100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 0 0 rgba(233, 192, 122, 0); }
+  50% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 0 7px rgba(233, 192, 122, 0.1); }
+}
+#app.is-praying .greet-btn,
+#app.is-rosary .greet-btn,
+#app.is-sheet .greet-btn {
+  opacity: 0;
+  pointer-events: none;
+}
+.sheet-body .person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13.5px;
+}
+.sheet-body .person:last-child { border-bottom: 0; }
+.sheet-body .person small { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.sheet-body .person.me span:first-child { color: #ffdfa8; }
+.sheet-body .sheet-lead {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
 
 .chip {
   position: absolute;
@@ -539,6 +623,7 @@ button {
 
 @media (max-height: 640px) {
   .joystick { width: 92px; height: 92px; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+  .greet-btn { width: 56px; height: 56px; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); }
   .stick { width: 40px; height: 40px; }
   .action-bar { height: 62px; }
   .chip { bottom: calc(env(safe-area-inset-bottom, 0px) + 142px); }
