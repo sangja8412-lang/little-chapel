@@ -424,6 +424,31 @@ function lampPost(b, x, z, height = 3.1, withLight = true) {
   const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.2, 6), b.M.iron());
   cap.position.set(x, height + 0.34, z);
   b.group.add(cap);
+  // 등 아래에 매단 꽃바구니 — 따뜻한 불빛에 꽃이 배어 보인다
+  const basketY = height - 0.5;
+  for (const s of [-1, 1]) {
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 4), b.M.iron());
+    wire.position.set(x + s * 0.14, basketY + 0.22, z);
+    wire.rotation.z = 0.34 * s;
+    b.group.add(wire);
+  }
+  const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.1, 0.14, 10), b.M.woodDark(1, 1));
+  basket.position.set(x, basketY, z);
+  basket.castShadow = true;
+  b.group.add(basket);
+  const petalTones = [0xf4e3c8, 0xf0c0cc, 0xfbeed8, 0xe8b7c6];
+  for (let i = 0; i < 7; i += 1) {
+    const a = (i / 7) * TAU;
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), b.M.cloth(petalTones[i % 4], 0.85));
+    dot.position.set(x + Math.cos(a) * 0.1, basketY + 0.09 + (i % 3) * 0.03, z + Math.sin(a) * 0.1);
+    b.group.add(dot);
+  }
+  for (let i = 0; i < 3; i += 1) {
+    const a = (i / 3) * TAU + 0.4;
+    const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.26, 3), b.M.leaf(0x4a6b3e, true));
+    vine.position.set(x + Math.cos(a) * 0.14, basketY - 0.16, z + Math.sin(a) * 0.14);
+    b.group.add(vine);
+  }
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: b.T.glow, color: 0xffc87a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.75,
   }));
@@ -538,7 +563,7 @@ function blockedAt(b, x, z, pad = 0.4) {
   return false;
 }
 
-/* 잔디밭에 흩뿌리는 풀포기 */
+/* 잔디밭에 흩뿌리는 풀포기 — 낮은 이끼 덩이와 가끔 솟은 잎 */
 function grassTufts(b, s, rand, { x0, x1, z0, z1, count, skip }) {
   const greens = [0x4a6b3a, 0x577a44, 0x3d5a31, 0x648a4c, 0x51703c];
   for (let i = 0; i < count; i += 1) {
@@ -546,10 +571,19 @@ function grassTufts(b, s, rand, { x0, x1, z0, z1, count, skip }) {
     const z = z0 + rand() * (z1 - z0);
     if (skip && skip(x, z)) continue;
     if (blockedAt(b, x, z, 0.1)) continue;
-    const h = 0.14 + rand() * 0.26;
-    s.add(`tuft${i % greens.length}`, GEO.tuft, b.M.leaf(greens[i % greens.length], true), {
-      x, y: -0.01, z, sx: 0.1 + rand() * 0.1, sy: h, sz: 0.1 + rand() * 0.1, ry: rand() * TAU, rz: (rand() - 0.5) * 0.35,
-    });
+    const tint = greens[i % greens.length];
+    if (i % 4 === 0) {
+      const h = 0.16 + rand() * 0.22;
+      s.add(`tuft${i % greens.length}`, GEO.tuft, b.M.leaf(tint, true), {
+        x, y: -0.01, z, sx: 0.13 + rand() * 0.09, sy: h, sz: 0.13 + rand() * 0.09, ry: rand() * TAU, rz: (rand() - 0.5) * 0.3,
+      });
+    } else {
+      s.add(`clump${i % greens.length}`, GEO.blob, b.M.leaf(tint, true), {
+        x, y: 0.015, z,
+        sx: 0.16 + rand() * 0.2, sy: 0.06 + rand() * 0.05, sz: 0.15 + rand() * 0.18,
+        ry: rand() * TAU,
+      });
+    }
   }
 }
 
@@ -592,8 +626,8 @@ function stoneLantern(b, x, z, { height = 1.5, withLight = false, ry = 0 } = {})
   g.position.set(x, 0, z);
   g.rotation.y = ry;
   b.group.add(g);
-  const stone = b.M.stone(1, 1, 0xbcb09c);
-  const stoneDark = b.M.stone(1, 1, 0xa79b87);
+  const stone = new THREE.MeshStandardMaterial({ color: 0xbcb19d, roughness: 0.88, metalness: 0.02 });
+  const stoneDark = new THREE.MeshStandardMaterial({ color: 0xa79c88, roughness: 0.9, metalness: 0.02 });
   const put = (geo, mat, px, py, pz, rx = 0) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(px, py, pz);
@@ -603,10 +637,10 @@ function stoneLantern(b, x, z, { height = 1.5, withLight = false, ry = 0 } = {})
     g.add(m);
     return m;
   };
-  put(new THREE.CylinderGeometry(0.34, 0.4, 0.14, 6), stoneDark, 0, 0.07, 0);
-  put(new THREE.CylinderGeometry(0.2, 0.26, 0.1, 6), stone, 0, 0.19, 0);
-  put(new THREE.CylinderGeometry(0.1, 0.13, height * 0.42, 8), stone, 0, 0.19 + height * 0.21, 0);
-  const collarY = 0.19 + height * 0.42;
+  put(new THREE.CylinderGeometry(0.3, 0.36, 0.12, 6), stoneDark, 0, 0.06, 0);
+  put(new THREE.CylinderGeometry(0.17, 0.22, 0.09, 6), stone, 0, 0.16, 0);
+  put(new THREE.CylinderGeometry(0.075, 0.1, height * 0.44, 8), stone, 0, 0.2 + height * 0.22, 0);
+  const collarY = 0.2 + height * 0.44;
   put(new THREE.CylinderGeometry(0.2, 0.14, 0.1, 6), stone, 0, collarY + 0.05, 0);
   // 불상(火箱) — 네 기둥 사이로 빛이 보인다
   const lampY = collarY + 0.1;
@@ -697,12 +731,16 @@ function signPost(b, x, z, ry = 0) {
   face.position.set(0, 1.06, 0.052);
   g.add(face);
   for (const sx of [-1, 1]) {
-    const slope = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.05, 0.24), postMat);
-    slope.position.set(0, 1.58, sx * 0.1);
-    slope.rotation.x = sx * 0.42;
+    const slope = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.045, 0.14), postMat);
+    slope.position.set(0, 1.63, sx * 0.055);
+    slope.rotation.x = sx * 0.5;
     slope.castShadow = true;
     g.add(slope);
   }
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.06), postMat);
+  ridge.position.set(0, 1.69, 0);
+  ridge.castShadow = true;
+  g.add(ridge);
   b.circle(x, z, 0.55);
 }
 
@@ -1128,7 +1166,8 @@ function votiveStand(b, x, z, ry = 0, tiers = 3) {
 /* 연못과 시냇물, 그 위의 작은 돌다리 */
 function pond(b, s, rand, { x, z, r = 1.6 }) {
   const waterMat = new THREE.MeshStandardMaterial({
-    map: repeat(b.T.water, 2.4, 2.4), color: 0x9dbfcc, metalness: 0.6, roughness: 0.12, transparent: true, opacity: 0.94, envMapIntensity: 1.3,
+    map: repeat(b.T.water, 2.4, 2.4), color: 0xc2dce6, metalness: 0.42, roughness: 0.15,
+    transparent: true, opacity: 0.95, envMapIntensity: 1.6, emissive: 0x102b3a, emissiveIntensity: 0.6,
   });
   const bed = new THREE.Mesh(new THREE.CircleGeometry(r + 0.05, 36), b.M.dark(0x18241f));
   bed.rotation.x = -Math.PI / 2;
@@ -1160,6 +1199,14 @@ function pond(b, s, rand, { x, z, r = 1.6 }) {
     });
   }
   b.circle(x, z, r + 0.12);
+  // 달빛이 물 위에 길게 내려앉는 결
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: b.T.halo, color: 0xdff0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.35,
+  }));
+  glint.position.set(x, 0.12, z + 0.2);
+  glint.scale.set(r * 1.5, r * 1.1, 1);
+  b.group.add(glint);
+  b.anim.push((t) => { glint.material.opacity = 0.3 + Math.sin(t * 0.8) * 0.06; });
 }
 
 function stoneBridge(b, { x, z, width = 1.5, span = 1.8 }) {
@@ -1613,11 +1660,11 @@ export function buildInterior(scene, M, T, candleCount = 0) {
       lightCone(b, {
         x: side * 8.55, y: 5.2, z,
         dir: [-side * 0.42, -1, 0.12],
-        len: 7.4, rTop: 0.5, rBot: 1.85, color: shaftColors[idx], opacity: 0.075,
+        len: 7.4, rTop: 0.5, rBot: 1.85, color: shaftColors[idx], opacity: 0.13,
       });
     }
   });
-  lightCone(b, { x: 0, y: 8.4, z: -12.9, dir: [0, -1, 0.38], len: 8.0, rTop: 0.9, rBot: 2.6, color: 0xbfe9ff, opacity: 0.06 });
+  lightCone(b, { x: 0, y: 8.4, z: -12.9, dir: [0, -1, 0.38], len: 8.0, rTop: 0.9, rBot: 2.6, color: 0xbfe9ff, opacity: 0.09 });
 
   /* --- 창가를 떠도는 금빛 먼지 --- */
   const moteCount = 130;
@@ -2360,7 +2407,8 @@ export function buildGarden(scene, M, T) {
   // 연못과 시냇물, 그 위의 돌다리
   pond(b, gs, grand, { x: -5.8, z: 4.6, r: 1.6 });
   const streamMat = new THREE.MeshStandardMaterial({
-    map: repeat(b.T.water, 1.1, 3.0), color: 0x9dbfcc, metalness: 0.56, roughness: 0.14, transparent: true, opacity: 0.9,
+    map: repeat(b.T.water, 1.1, 3.0), color: 0xc2dce6, metalness: 0.42, roughness: 0.16, transparent: true, opacity: 0.92,
+    envMapIntensity: 1.5, emissive: 0x102b3a, emissiveIntensity: 0.5,
   });
   const stream = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 3.2), streamMat);
   stream.rotation.x = -Math.PI / 2;
