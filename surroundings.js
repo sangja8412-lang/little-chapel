@@ -240,17 +240,18 @@ function coniferGeometry() {
   const trunk = new THREE.CylinderGeometry(0.11, 0.2, 2.6, 5, 1);
   parts.push({ geo: trunk, matrix: new THREE.Matrix4().makeTranslation(0, 1.3, 0), color: 0x241d17 });
   const tiers = [
-    [1.0, 2.3, 1.5],
-    [0.82, 2.1, 2.9],
-    [0.6, 1.8, 4.15],
-    [0.36, 1.4, 5.2],
+    [1.05, 2.0, 1.35],
+    [0.92, 1.9, 2.5],
+    [0.76, 1.8, 3.55],
+    [0.58, 1.6, 4.5],
+    [0.36, 1.3, 5.35],
   ];
   tiers.forEach(([r, h, y], i) => {
     const cone = new THREE.ConeGeometry(r, h, 6, 1, true);
     parts.push({
       geo: cone,
       matrix: new THREE.Matrix4().makeTranslation(0, y + h / 2, 0),
-      color: [0x2b4433, 0x33503b, 0x27402f, 0x3a5a42][i],
+      color: [0x2b4433, 0x33503b, 0x27402f, 0x3a5a42, 0x2f4a37][i],
     });
   });
   TREE_GEO.conifer = mergeParts(parts);
@@ -263,9 +264,12 @@ function broadleafGeometry(detail = 0) {
   const parts = [];
   const trunk = new THREE.CylinderGeometry(0.1, 0.19, 2.1, 5, 1);
   parts.push({ geo: trunk, matrix: new THREE.Matrix4().makeTranslation(0, 1.05, 0), color: 0x2a211a });
-  const blobs = detail ? [[0, 2.9, 0, 1.55], [-0.85, 2.5, 0.3, 1.05], [0.75, 2.6, -0.35, 0.95]]
-    : [[0, 2.85, 0, 1.6], [0.9, 2.35, 0.4, 1.0]];
-  const tones = detail ? [0x2f4936, 0x37553e, 0x284030] : [0x2f4936, 0x37553e];
+  const blobs = detail
+    ? [[0, 2.95, 0, 1.5], [-0.95, 2.35, 0.35, 1.15], [0.9, 2.5, -0.4, 1.05], [0.1, 3.65, 0.2, 0.95], [-0.35, 2.05, -0.8, 0.8]]
+    : [[0, 2.9, 0, 1.55], [0.95, 2.4, 0.35, 1.05], [-0.8, 2.55, -0.3, 0.95]];
+  const tones = detail
+    ? [0x2f4936, 0x37553e, 0x284030, 0x3c5c45, 0x2b4433]
+    : [0x2f4936, 0x37553e, 0x284030];
   blobs.forEach(([x, y, z, r], i) => {
     const geo = new THREE.IcosahedronGeometry(r, detail);
     const m = new THREE.Matrix4().makeTranslation(x, y, z);
@@ -303,8 +307,8 @@ function buildSky(b, T, opts) {
   const rand = mulberry(20261130);
   const starTex = spriteTexture(starSprite());
   const layers = [
-    { count: 320, size: 1.05, color: 0xfff6e8, opacity: 0.95, el: [0.06, 1.35] },
-    { count: 900, size: 0.62, color: 0xdce8ff, opacity: 0.72, el: [0.04, 1.4] },
+    { count: 420, size: 1.15, color: 0xfff6e8, opacity: 0.97, el: [0.03, 1.35] },
+    { count: 1100, size: 0.66, color: 0xdce8ff, opacity: 0.75, el: [0.02, 1.4] },
     { count: 1600, size: 0.38, color: 0xbcd0f5, opacity: 0.42, el: [0.02, 1.45] },
   ];
   const starMats = [];
@@ -613,7 +617,7 @@ function buildForest(b, heightAt, opts) {
   };
 
   let tries = 0;
-  const target = Math.round(560 * density);
+  const target = Math.round(640 * density);
   while (near.length + far.length + pines.length < target && tries < 9000) {
     tries += 1;
     // 45% of the stands hug the wall, the rest fill the valley slope
