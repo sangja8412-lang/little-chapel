@@ -148,12 +148,21 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     mouth: std({ color: 0x8c5348, roughness: 0.6 }),
     // 미사포는 뒤에서도 머리색이 비치는 얇은 레이스 천으로 둔다(흰 덩어리 방지).
     veil: std({
-      color: 0xf7f9fe,
+      color: 0xfbfcff,
       roughness: 0.97,
       map: laceMap(),
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.62,
+      depthWrite: false,
+    }),
+    // 미사포의 접힌 주름 — 같은 천보다 살짝 진한 흰색으로 겹쳐 천의 결을 만든다
+    veilFold: std({
+      color: 0xeef2fa,
+      roughness: 0.98,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
       depthWrite: false,
     }),
     accent: std({ color: look.accent, roughness: 0.82 }),
@@ -370,6 +379,19 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     crown.scale.set(1.02, 1.0, 1.03);
     crown.castShadow = false;
     headPivot.add(crown);
+
+    // 뒤통수에는 천이 머리에 붙어 둥근 덩어리로 보이지 않도록, 이마에서 목덜미로
+    // 흐르는 접힘 주름을 몇 가닥 얹는다.
+    for (const [phi, width] of [[1.02, 0.05], [1.32, 0.06], [1.62, 0.055], [1.92, 0.05], [2.2, 0.045]]) {
+      const fold = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2152, 5, 14, phi - width, width * 2, Math.PI * 0.13, Math.PI * 0.5),
+        mats.veilFold,
+      );
+      fold.position.copy(crown.position);
+      fold.scale.set(1.02, 1.0, 1.03);
+      fold.castShadow = false;
+      headPivot.add(fold);
+    }
 
     // 앞쪽을 비워 둔 베일은 정수리 한가운데가 트여 있어, 그 앞 틈만 정수리 쪽으로
     // 덮어 준다. 옆·뒤와 겹치지 않게 같은 천의 이음매로 붙여 흰 띠가 생기지 않는다.
