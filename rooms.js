@@ -1674,20 +1674,20 @@ export function buildCourtyard(scene, M, T) {
   }
   b.box(18.6, 10.4, 0.8, M.stone(3, 2, 0xb2a695), 0, 5.2, frontZ - 18.4);
   // bell tower
-  b.box(3.2, 13.5, 3.2, M.stone(2, 2, 0xc2b6a4), 0, 6.75, frontZ - 2.4);
-  b.box(3.8, 0.4, 3.8, M.stone(2, 1, 0xb4a897), 0, 13.4, frontZ - 2.4);
+  b.box(3.2, 13.5, 3.2, M.stone(2, 2, 0xc2b6a4), 0, 6.75, frontZ - 10.6);
+  b.box(3.8, 0.4, 3.8, M.stone(2, 1, 0xb4a897), 0, 13.4, frontZ - 10.6);
   const spire = new THREE.Mesh(new THREE.ConeGeometry(2.5, 4.4, 4), M.stone(1, 1, 0x4d4a55, 0.85));
-  spire.position.set(0, 15.8, frontZ - 2.4);
+  spire.position.set(0, 15.8, frontZ - 10.6);
   spire.rotation.y = Math.PI / 4;
   spire.castShadow = true;
   b.group.add(spire);
   for (const side of [-1, 1]) {
-    b.box(0.5, 0.5, 0.5, M.dark(0x1b1610), side * 1.6, 12.4, frontZ - 2.4);
+    b.box(0.5, 0.5, 0.5, M.dark(0x1b1610), side * 1.6, 12.4, frontZ - 10.6);
   }
   // cross on the spire
   const crossMat = M.brass(0xd8b878);
-  b.box(0.12, 1.5, 0.12, crossMat, 0, 18.6, frontZ - 2.4);
-  b.box(0.9, 0.12, 0.12, crossMat, 0, 18.9, frontZ - 2.4);
+  b.box(0.12, 1.5, 0.12, crossMat, 0, 18.6, frontZ - 10.6);
+  b.box(0.9, 0.12, 0.12, crossMat, 0, 18.9, frontZ - 10.6);
   // chapel silhouette obstacles
   b.rect(0, frontZ - 0.6, 18.8, 1.4);
   b.rect(-7.6, frontZ - 5, 3.4, 6);
