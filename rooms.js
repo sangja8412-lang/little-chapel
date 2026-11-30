@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201063956';
-import { repeat } from './textures.js?v=261201063956';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201063956';
-import { buildSurroundings } from './surroundings.js?v=261201063956';
+import THREE from './three-loader.js?v=261201064214';
+import { repeat } from './textures.js?v=261201064214';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201064214';
+import { buildSurroundings } from './surroundings.js?v=261201064214';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -2112,9 +2112,9 @@ export function buildCourtyard(scene, M, T) {
   // 마당의 빛 분위기 — 방문할 때마다 맑은 저녁·황혼·고요한 밤 중 하나로 바뀐다.
   let doorBase = 13;
   const COURT_MOODS = {
-    clear: { exposure: 1.2, fog: 0x1c2a45, density: 0.0068, hemi: 1.45, moon: 0xdae6ff, moonI: 2.95, path: 7.4, door: 13, firefly: 0.75 },
-    dusk: { exposure: 1.13, fog: 0x2c2437, density: 0.0094, hemi: 1.2, moon: 0xffd6ae, moonI: 2.0, path: 8.0, door: 14.5, firefly: 1.0 },
-    deep: { exposure: 1.0, fog: 0x0e1524, density: 0.0125, hemi: 0.95, moon: 0xa9bce4, moonI: 1.55, path: 5.6, door: 16.5, firefly: 1.15 },
+    clear: { exposure: 1.28, fog: 0x1d2d4d, density: 0.0058, hemi: 1.6, moon: 0xe4eeff, moonI: 3.35, path: 7.6, door: 13, firefly: 0.6 },
+    dusk: { exposure: 1.12, fog: 0x362630, density: 0.0100, hemi: 1.12, moon: 0xffc79a, moonI: 1.85, path: 8.2, door: 15, firefly: 1.0 },
+    deep: { exposure: 0.94, fog: 0x090f1c, density: 0.0142, hemi: 0.78, moon: 0x93a8d6, moonI: 1.25, path: 5.4, door: 17, firefly: 1.2 },
   };
 
   return {
@@ -2889,9 +2889,9 @@ export function buildInterior(scene, M, T, savedCandles = []) {
 
   // 성전 안의 빛 분위기 — 맑은 저녁이면 창빛이 장의자 쪽으로 길게 비친다.
   const INDOOR_MOODS = {
-    clear: { exposure: 1.28, fog: 0xdfe4ea, density: 0.0078, hemi: 1.62, sun: 2.55, sunTint: 0xfff6e4, pool: 0.36, poolReach: 1.34, shaft: 0.25, beam: 0.105, beamLen: 1.22, altar: 24, window: 16 },
-    dusk: { exposure: 1.2, fog: 0xe4d5c0, density: 0.0094, hemi: 1.4, sun: 2.1, sunTint: 0xffdfb4, pool: 0.3, poolReach: 1.0, shaft: 0.2, beam: 0.085, beamLen: 1.0, altar: 27, window: 14 },
-    deep: { exposure: 1.08, fog: 0xc9c3b8, density: 0.0122, hemi: 1.15, sun: 1.6, sunTint: 0xd8e2f5, pool: 0.2, poolReach: 0.82, shaft: 0.13, beam: 0.055, beamLen: 0.84, altar: 31, window: 11 },
+    clear: { exposure: 1.34, fog: 0xe8eef6, density: 0.0065, hemi: 1.85, sun: 2.9, sunTint: 0xfff8ea, pool: 0.44, poolReach: 1.46, shaft: 0.32, beam: 0.13, beamLen: 1.3, altar: 22, window: 17 },
+    dusk: { exposure: 1.18, fog: 0xe8d3b4, density: 0.0098, hemi: 1.3, sun: 1.9, sunTint: 0xffd09c, pool: 0.27, poolReach: 1.0, shaft: 0.17, beam: 0.075, beamLen: 1.0, altar: 28, window: 13 },
+    deep: { exposure: 0.95, fog: 0x99a2b4, density: 0.0165, hemi: 0.88, sun: 1.0, sunTint: 0xbfd0ef, pool: 0.11, poolReach: 0.7, shaft: 0.075, beam: 0.03, beamLen: 0.72, altar: 34, window: 8 },
   };
 
   return {
@@ -3237,9 +3237,9 @@ export function buildGarden(scene, M, T) {
   // 성모동산의 빛 분위기 — 달빛 · 노을 · 깊은 밤
   let statueFillBase = 4.0;
   const GARDEN_MOODS = {
-    clear: { exposure: 1.18, fog: 0x1a2740, density: 0.0088, hemi: 1.15, moon: 0xd4e0ff, moonI: 2.7, spot: 19, fill: 4.0, firefly: 0.8 },
-    dusk: { exposure: 1.1, fog: 0x2a2234, density: 0.0112, hemi: 1.0, moon: 0xffd4ac, moonI: 1.9, spot: 22, fill: 4.6, firefly: 1.0 },
-    deep: { exposure: 0.98, fog: 0x0d1422, density: 0.0138, hemi: 0.85, moon: 0xa5b8e0, moonI: 1.5, spot: 25, fill: 3.6, firefly: 1.15 },
+    clear: { exposure: 1.24, fog: 0x1b2a48, density: 0.0078, hemi: 1.25, moon: 0xdce8ff, moonI: 3.0, spot: 19, fill: 4.0, firefly: 0.7 },
+    dusk: { exposure: 1.08, fog: 0x322434, density: 0.0116, hemi: 0.95, moon: 0xffcfa0, moonI: 1.75, spot: 22, fill: 4.6, firefly: 1.0 },
+    deep: { exposure: 0.9, fog: 0x080e1a, density: 0.0155, hemi: 0.72, moon: 0x8fa4d2, moonI: 1.2, spot: 26, fill: 3.6, firefly: 1.2 },
   };
 
   return {

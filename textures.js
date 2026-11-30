@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261201063956';
+import THREE from './three-loader.js?v=261201064214';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
