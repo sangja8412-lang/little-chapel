@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sangja8412-lang.github.io/little-chapel/sitemap.xml
