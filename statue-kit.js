@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261130222521';
-import { repeat } from './textures.js?v=261130222521';
+import THREE from './three-loader.js?v=261130222540';
+import { repeat } from './textures.js?v=261130222540';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — sculpture kit
