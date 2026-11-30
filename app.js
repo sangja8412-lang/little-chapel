@@ -781,7 +781,7 @@ function openSpaceMenu() {
     </button>`).join('');
   openSheet({
     title: '어디로 걸어갈까요',
-    html: `<div class="space-list">${items}</div>`,
+    html: `<div class="space-list">${items}</div><small class="sheet-foot"><a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></small>`,
     actions: [{ label: '닫기' }],
   });
   document.querySelectorAll('.space-item').forEach((button) => {

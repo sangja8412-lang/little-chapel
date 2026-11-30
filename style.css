@@ -476,6 +476,9 @@ button {
   border-color: rgba(233, 192, 122, 0.5);
 }
 .space-item .now { margin-left: auto; font-size: 11px; color: #ffdfa8; font-weight: 700; }
+.sheet-foot { display: block; margin-top: 14px; text-align: center; font-size: 11px; letter-spacing: 0.04em; }
+.sheet-foot a { color: var(--muted); text-decoration: none; border-bottom: 1px solid rgba(141, 134, 120, 0.4); padding-bottom: 1px; }
+.sheet-foot a:hover { color: #ffdfa8; border-color: rgba(255, 223, 168, 0.5); }
 
 .loading {
   position: absolute;
