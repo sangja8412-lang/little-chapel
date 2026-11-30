@@ -612,10 +612,12 @@ function buildForest(b, heightAt, opts) {
 
   // Trees close to the wall stay low so the sky, the moon and the ridges
   // beyond them still read; the tall stands live in the valley.
+  // 담장 바로 밖은 덤불, 조금 멀리서부터 키 큰 나무 — 낮은 담장 너머로
+  // 나무 밑동이 보여야 덩어리가 떠 있는 것처럼 보이지 않는다.
   const treeHeight = (r) => {
-    if (r < 24) return 2.4 + rand() * 1.5;
-    if (r < 40) return 3.4 + rand() * 2.6;
-    if (r < 78) return 5.0 + rand() * 4.5;
+    if (r < 22) return 1.7 + rand() * 1.5;
+    if (r < 36) return 4.2 + rand() * 3.0;
+    if (r < 80) return 5.0 + rand() * 4.5;
     return 4.0 + rand() * 3.0;
   };
 
@@ -663,14 +665,14 @@ function buildForest(b, heightAt, opts) {
 
   // a few bushes right at the fence, so the edge of the lawn is not a hard line
   const bushes = [];
-  for (let i = 0; i < 120; i += 1) {
+  for (let i = 0; i < 260; i += 1) {
     const a = rand() * TAU;
-    const r = 14.4 + rand() * 4.5;
+    const r = 13.9 + rand() * 2.8;
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) continue;
     if (inside(x, z, chapel)) continue;
-    bushes.push({ x, y: inside(x, z, lawn) ? 0 : heightAt(x, z), z, s: 0.55 + rand() * 0.8, ry: rand() * TAU });
+    bushes.push({ x, y: inside(x, z, lawn) ? 0 : heightAt(x, z), z, s: 0.7 + rand() * 0.9, ry: rand() * TAU });
   }
 
   const mat = new THREE.MeshStandardMaterial({
