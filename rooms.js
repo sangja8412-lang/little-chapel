@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201000418';
-import { repeat } from './textures.js?v=261201000418';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201000418';
-import { buildSurroundings } from './surroundings.js?v=261201000418';
+import THREE from './three-loader.js?v=261201000820';
+import { repeat } from './textures.js?v=261201000820';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201000820';
+import { buildSurroundings } from './surroundings.js?v=261201000820';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1050,6 +1050,7 @@ function buildChandeliers(b, spots, ceilY) {
   const cup = [];
   const wax = [];
   const valance = [];
+  const drop = [];
   const tips = [];
 
   const mat4 = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(
@@ -1088,8 +1089,6 @@ function buildChandeliers(b, spots, ceilY) {
     }
   };
 
-  const valanceGeo = lancetRingGeometry(0.13, 0.34, 0.022, 0.016);
-
   const candleAt = (x, y, z) => {
     bobeche.push(mat4(x, y + 0.008, z));
     cup.push(mat4(x, y + 0.045, z));
@@ -1123,20 +1122,18 @@ function buildChandeliers(b, spots, ceilY) {
       ring.position.set(x, ry, z);
       b.group.add(ring);
     }
-    // 링 아래로 늘어뜨린 세장창(발란스) 장식 — 고딕 성당의 창모양을 그대로
+    // 링 아래로 늘어뜨린 고딕 장식 방울 — 가는 줄기 끝에 다이아몬드 모양 드롭
     for (let i = 0; i < 12; i += 1) {
       const a = (i / 12) * TAU + Math.PI / 12;
-      const m = new THREE.Matrix4().compose(
-        new THREE.Vector3(x + Math.cos(a) * R, my - 0.36, z + Math.sin(a) * R),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2 - a, 0)),
-        new THREE.Vector3(1, 1, 1),
-      );
-      valance.push(m);
+      const dx = x + Math.cos(a) * R;
+      const dz = z + Math.sin(a) * R;
+      rod(valance, [dx, my - 0.015, dz], [dx, my - 0.13, dz], 0.008);
+      drop.push(mat4(dx, my - 0.2, dz, Math.PI, 0, 0));
     }
 
     // 팔 — 바깥 링 8개, 위 링 4개
     for (let i = 0; i < 8; i += 1) {
-      sweep(x, z, (i / 8) * TAU + Math.PI / 12, 0.075, my - 0.46, R - 0.015, my - 0.02, R * 0.16);
+      sweep(x, z, (i / 8) * TAU + Math.PI / 12, 0.075, my - 0.34, R - 0.015, my - 0.02, R * 0.16);
     }
     for (let i = 0; i < 4; i += 1) {
       sweep(x, z, (i / 4) * TAU + Math.PI / 8, 0.06, uy - 0.3, rU - 0.012, uy - 0.02, rU * 0.2);
@@ -1185,7 +1182,8 @@ function buildChandeliers(b, spots, ceilY) {
   instanced(new THREE.CylinderGeometry(0.085, 0.055, 0.016, 12), brass, bobeche);
   instanced(new THREE.CylinderGeometry(0.052, 0.038, 0.055, 10), brass, cup);
   instanced(new THREE.CylinderGeometry(0.021, 0.024, 0.185, 10), candleWax, wax);
-  instanced(valanceGeo, brass, valance);
+  instanced(new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), brass, valance);
+  instanced(new THREE.ConeGeometry(0.032, 0.12, 6), brass, drop);
 
   // 촛불 — 서로 직교하는 두 장의 판이라 어느 방향에서 봐도 불꽃으로 보인다
   const fw = 0.06;
