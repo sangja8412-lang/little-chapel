@@ -1097,7 +1097,7 @@ function buildChandeliers(b, spots, ceilY) {
     tips.push([x, y + 0.29, z]);
   };
 
-  for (const { x = 0, z, radius: R, y: my = 6.85 } of spots) {
+  for (const { x = 0, z, radius: R, y: my = 5.55 } of spots) {
     const uy = my + 0.62;                       // 위쪽 작은 링
     const cy = uy + 0.45;                       // 체인이 모이는 왕관
     const rU = R * 0.56;
@@ -1234,7 +1234,7 @@ function buildChandeliers(b, spots, ceilY) {
 
   // 기기 전체를 감싸는 큰 빛무리
   const washPos = new Float32Array(spots.length * 3);
-  spots.forEach(({ x = 0, z, y = 6.85 }, i) => {
+  spots.forEach(({ x = 0, z, y = 5.55 }, i) => {
     washPos[i * 3] = x;
     washPos[i * 3 + 1] = y + 0.15;
     washPos[i * 3 + 2] = z;
@@ -1704,7 +1704,7 @@ export function buildCourtyard(scene, M, T) {
   sc.flush(b.group, { cast: false, receive: true });
 
   // 담장 너머의 밤 풍경 — 산·숲·달·별과 먼 마을 불빛
-  buildSurroundings(b, { lawn: { x0: -32, x1: 32, z0: -29, z1: 35 }, inner: 30, seed: 7, moonAz: 10, moonEl: 33 });
+  buildSurroundings(b, { lawn: { x0: -32, x1: 32, z0: -29, z1: 35 }, inner: 30, seed: 7, moonAz: 10, moonEl: 9.5 });
 
   // 흘러가는 꽃잎
   petalDrift(b, { x0: -8, x1: 8, z0: -4, z1: 12, yTop: 4.6, count: 40, color: 0xf4ccd8, size: 0.028 });
@@ -1735,7 +1735,7 @@ export function buildCourtyard(scene, M, T) {
   });
 
   scene.background = T.sky;
-  scene.fog = new THREE.FogExp2(0x131c2f, 0.0085);
+  scene.fog = new THREE.FogExp2(0x1b2a44, 0.0085);
   scene.environment = T.env;
   scene.environmentIntensity = 0.35;
 
@@ -2409,7 +2409,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   // 실시간 조명은 기존과 같이 두 기 아래의 따뜻한 점광으로만 남긴다 (모바일 성능)
   for (const z of chandelierZ.slice(0, 2)) {
     const lampLight = new THREE.PointLight(0xffc98a, 10, 12, 2);
-    lampLight.position.set(0, 6.6, z);
+    lampLight.position.set(0, 5.3, z);
     scene.add(lampLight);
     b.anim.push((t) => { lampLight.intensity = 9.4 + Math.sin(t * 1.7 + z) * 0.6; });
   }
@@ -2677,7 +2677,7 @@ export function buildGarden(scene, M, T) {
   gs.flush(b.group, { cast: false, receive: true });
 
   // 담장 너머의 밤 풍경 — 성모동산을 감싸는 산과 숲
-  buildSurroundings(b, { lawn: { x0: -26, x1: 26, z0: -23, z1: 29 }, inner: 26, seed: 19, moonAz: 10, moonEl: 33, treeDensity: 0.95 });
+  buildSurroundings(b, { lawn: { x0: -26, x1: 26, z0: -23, z1: 29 }, inner: 26, seed: 19, moonAz: 10, moonEl: 9.5, treeDensity: 0.95 });
 
   petalDrift(b, { x0: -4, x1: 4, z0: -8.5, z1: -3, yTop: 3.4, count: 26, color: 0xf7f1e2, seed: 19 });
 
@@ -2707,7 +2707,7 @@ export function buildGarden(scene, M, T) {
   });
 
   scene.background = T.sky;
-  scene.fog = new THREE.FogExp2(0x101a22, 0.0105);
+  scene.fog = new THREE.FogExp2(0x172338, 0.0105);
   scene.environment = T.env;
   scene.environmentIntensity = 0.3;
   scene.add(new THREE.HemisphereLight(0x9db6d8, 0x2f3a26, 1.0));

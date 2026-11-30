@@ -65,15 +65,17 @@ function skyDomeTexture() {
   const ctx = c.getContext('2d');
   const img = ctx.createImageData(W, H);
   const stops = [
-    [0.0, [4, 6, 13]],
-    [0.14, [7, 11, 24]],
-    [0.28, [12, 19, 37]],
-    [0.38, [22, 32, 54]],
-    [0.45, [40, 52, 76]],
-    [0.485, [62, 75, 102]],  // the pale band the ridges cut into
-    [0.505, [46, 58, 82]],
-    [0.54, [22, 30, 47]],
-    [0.62, [11, 16, 28]],
+    [0.0, [4, 6, 14]],
+    [0.10, [6, 9, 21]],
+    [0.22, [9, 14, 30]],
+    [0.32, [13, 20, 40]],
+    [0.40, [22, 31, 54]],
+    [0.45, [40, 52, 78]],
+    [0.478, [66, 80, 110]],  // the pale band the ridges cut into
+    [0.5, [78, 92, 124]],
+    [0.508, [52, 64, 92]],
+    [0.53, [28, 37, 57]],
+    [0.62, [12, 17, 29]],
     [1.0, [6, 9, 16]],
   ];
   const sample = (t) => {
@@ -425,9 +427,9 @@ function buildRidges(b, opts) {
     const lift = smoothstep(inner, inner + 4, r) * 0.5;
     let h = -0.4 + lift;
     let valley = 7.0 * band(r, 54, 22) * (0.5 + 0.75 * n1(a));
-    let ridge = 40 * band(r, 88, 26) * (0.15 + n3(a))
-      + 95 * band(r, 144, 46) * (0.12 + n2(a))
-      + 2.4 * (band(r, 54, 22) + band(r, 88, 26)) * (n4(a) - 0.5);
+    let ridge = 13 * band(r, 88, 26) * (0.55 + 0.45 * n3(a))
+      + 27 * band(r, 144, 46) * (0.5 + 0.5 * n2(a))
+      + 1.6 * (band(r, 54, 22) + band(r, 88, 26)) * (n4(a) - 0.5);
     // keep the chapel and the grotto clear of hills
     const clear = smoothstep(0, 5, outRect(x, z, chapel));
     valley *= clear;
@@ -461,7 +463,7 @@ function buildRidges(b, opts) {
       const z = Math.cos(a) * r;
       const y = heightAt(x, z);
       pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
-      const t = Math.max(0, Math.min(1, (y + 8) / 60));
+      const t = Math.max(0, Math.min(1, (y + 6) / 34));
       tmp.copy(cLow).lerp(cMid, smoothstep(0, 0.16, t));
       tmp.lerp(cHigh, smoothstep(0.1, 0.42, t));
       tmp.lerp(cFar, smoothstep(0.38, 0.9, t) * 0.75);
@@ -522,9 +524,9 @@ function buildForest(b, heightAt, opts) {
   // Trees close to the wall stay low so the sky, the moon and the ridges
   // beyond them still read; the tall stands live in the valley.
   const treeHeight = (r) => {
-    if (r < 26) return 3.4 + rand() * 2.6;
-    if (r < 72) return 5.0 + rand() * 5.0;
-    return 4.0 + rand() * 4.0;
+    if (r < 26) return 3.0 + rand() * 1.9;
+    if (r < 72) return 4.5 + rand() * 4.5;
+    return 4.0 + rand() * 3.5;
   };
 
   let tries = 0;
@@ -687,8 +689,15 @@ export function buildSurroundings(b, {
   treeDensity = 1,
 } = {}) {
   const opts = { lawn, seed, inner };
-  const moonDir = buildSky(b, b.T, { moonAz, moonEl });
   const heightAt = buildRidges(b, opts);
+  // the moon clears whatever ridge stands in its azimuth
+  let crest = 0;
+  const azr = (moonAz * Math.PI) / 180;
+  for (let r = 70; r <= 190; r += 5) {
+    const y = heightAt(Math.sin(azr) * r, Math.cos(azr) * r);
+    crest = Math.max(crest, Math.atan2(y, r) * 180 / Math.PI);
+  }
+  const moonDir = buildSky(b, b.T, { moonAz, moonEl: Math.min(Math.max(moonEl, crest + 2.6), 16) });
   buildForest(b, heightAt, { ...opts, density: treeDensity });
   buildVillageLights(b, heightAt, { seed: seed + 14 });
   return moonDir;
