@@ -1,9 +1,9 @@
-import THREE from './three-loader.js?v=261130054504';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130054504';
-import { createTextures } from './textures.js?v=261130054504';
+import THREE from './three-loader.js?v=261130143635';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130143635';
+import { createTextures } from './textures.js?v=261130143635';
 
 /* ------------------------------------------------------------------ *
- *  작은 기도실 — WebGL world, character rig and cinematic camera
+ *  작은 성당 — WebGL world, character rig and cinematic camera
  * ------------------------------------------------------------------ */
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

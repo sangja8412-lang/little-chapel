@@ -1,8 +1,8 @@
-import THREE from './three-loader.js?v=261130054504';
-import { repeat } from './textures.js?v=261130054504';
+import THREE from './three-loader.js?v=261130143635';
+import { repeat } from './textures.js?v=261130143635';
 
 /* ------------------------------------------------------------------ *
- *  작은 기도실 — sculpture kit
+ *  작은 성당 — sculpture kit
  *  Hand-sculpted (procedural) statues for the sanctuary niches and the
  *  garden grotto: draped robes with real folds, hands, faces, haloes,
  *  turned stone plinths, arched niches and a bronze corpus.

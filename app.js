@@ -1,8 +1,8 @@
-import { ChapelWorld } from './world.js?v=261130054504';
-import { ChapelAudio } from './audio.js?v=261130054504';
+import { ChapelWorld } from './world.js?v=261130143635';
+import { ChapelAudio } from './audio.js?v=261130143635';
 
 /* ------------------------------------------------------------------ *
- *  작은 기도실 — app logic: walking, sitting, praying, offering, UI
+ *  작은 성당 — app logic: walking, sitting, praying, offering, UI
  * ------------------------------------------------------------------ */
 
 const $ = (selector) => document.querySelector(selector);
@@ -1079,7 +1079,7 @@ try {
   window.__CHAPEL_ERRORS__.push(String(error && error.stack ? error.stack : error));
   const note = document.createElement('div');
   note.className = 'error-note';
-  note.innerHTML = '작은 기도실을 여는 데 문제가 생겼어요.<br>브라우저를 새로 고쳐 다시 시도해 주세요.';
+  note.innerHTML = '작은 성당을 여는 데 문제가 생겼어요.<br>브라우저를 새로 고쳐 다시 시도해 주세요.';
   document.body.appendChild(note);
   console.error(error);
 }
