@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130221511';
+import THREE from './three-loader.js?v=261130221850';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
@@ -954,8 +954,8 @@ export function createTextures(renderer) {
     rock: make(rock()),
     fabric: make(fabric()),
     carpet: make(carpet()),
-    glassLancet: glassPlate('assets/glass-lancet.jpg', lancetGlass()),
-    glassLancetFacade: glassPlate('assets/glass-lancet-facade.jpg', lancetGlass()),
+    glassLancet: glassPlate('assets/glass-lancet-2.jpg', lancetGlass()),
+    glassLancetFacade: glassPlate('assets/glass-lancet-facade-2.jpg', lancetGlass()),
     glassApse: make(apseWindow()),
     altarpiece: make(altarpiece()),
     glassRose: make(roseGlass()),
