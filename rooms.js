@@ -2675,7 +2675,7 @@ export function buildGarden(scene, M, T) {
   gs.flush(b.group, { cast: false, receive: true });
 
   // 담장 너머의 밤 풍경 — 성모동산을 감싸는 산과 숲
-  buildSurroundings(b, { lawn: { x0: -26, x1: 26, z0: -23, z1: 29 }, inner: 26, seed: 19, moonAz: 0, moonEl: 4.6, treeDensity: 0.95 });
+  buildSurroundings(b, { lawn: { x0: -26, x1: 26, z0: -23, z1: 29 }, inner: 26, seed: 19, moonAz: 0, moonEl: 4.6, treeDensity: 0.95, corridor: false });
 
   petalDrift(b, { x0: -4, x1: 4, z0: -8.5, z1: -3, yTop: 3.4, count: 26, color: 0xf7f1e2, seed: 19 });
 

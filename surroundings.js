@@ -458,8 +458,8 @@ function canopyTexture() {
   for (let i = 0; i < 900; i += 1) {
     const x = rand() * S;
     const y = rand() * S;
-    const r = 4 + rand() * 13;
-    const v = 138 + rand() * 118;
+    const r = 7 + rand() * 20;
+    const v = 128 + rand() * 128;
     ctx.fillStyle = `rgba(${v},${v},${v},0.5)`;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
@@ -548,8 +548,8 @@ function buildRidges(b, opts) {
       const z = Math.cos(a) * r;
       const y = heightAt(x, z);
       pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
-      uvs[v * 2] = (si / segments) * 9;
-      uvs[v * 2 + 1] = r / 42;
+      uvs[v * 2] = (si / segments) * 5;
+      uvs[v * 2 + 1] = r / 60;
       const t = Math.max(0, Math.min(1, (y + 6) / 34));
       tmp.copy(cLow).lerp(cMid, smoothstep(0, 0.16, t));
       tmp.lerp(cHigh, smoothstep(0.1, 0.42, t));
@@ -598,7 +598,7 @@ function buildRidges(b, opts) {
 /* --------------------------------- forest -------------------------------- */
 
 function buildForest(b, heightAt, opts) {
-  const { lawn, seed = 3, density = 1, maxR = 108 } = opts;
+  const { lawn, seed = 3, density = 1, maxR = 108, corridor = true } = opts;
   const rand = mulberry(seed);
   const near = [];   // detailed broadleaf
   const far = [];    // cheap broadleaf
@@ -627,7 +627,7 @@ function buildForest(b, heightAt, opts) {
   const okSpot = (x, z) => {
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) return false;
     if (inside(x, z, chapel)) return false;
-    if (z > 21 && Math.abs(x) < 2.3) return false;
+    if (corridor && z > 21 && Math.abs(x) < 2.3) return false;
     return true;
   };
   for (let c = 0; c < clusters; c += 1) {
@@ -837,6 +837,7 @@ export function buildSurroundings(b, {
   moonAz = 0,
   moonEl = 5,
   treeDensity = 1,
+  corridor = true,
 } = {}) {
   const opts = { lawn, seed, inner, notchAz: moonAz - 5 };
   const heightAt = buildRidges(b, opts);
@@ -855,7 +856,7 @@ export function buildSurroundings(b, {
   const crest = crestAt(bestAz);
   const moonElFinal = Math.min(Math.max(moonEl, crest + 2.2), 12.5);
   const moonDir = buildSky(b, b.T, { moonAz: bestAz, moonEl: moonElFinal });
-  buildForest(b, heightAt, { ...opts, density: treeDensity });
+  buildForest(b, heightAt, { ...opts, density: treeDensity, corridor });
   // buildCanopyClumps(b, heightAt, { seed });
   buildVillageLights(b, heightAt, { seed: seed + 14 });
   return moonDir;
