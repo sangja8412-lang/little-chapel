@@ -374,7 +374,7 @@ function buildSky(b, T, opts) {
     depthWrite: false, opacity: 0.62, fog: false,
   }));
   halo.position.copy(moonPos);
-  halo.scale.setScalar(moonDist * 0.5);
+  halo.scale.setScalar(moonDist * 0.3);
   halo.renderOrder = -8;
   group.add(halo);
 
@@ -383,7 +383,7 @@ function buildSky(b, T, opts) {
     depthWrite: false, opacity: 0.22, fog: false,
   }));
   wideHalo.position.copy(moonPos);
-  wideHalo.scale.setScalar(moonDist * 1.15);
+  wideHalo.scale.setScalar(moonDist * 0.78);
   wideHalo.renderOrder = -8;
   group.add(wideHalo);
 
@@ -427,8 +427,8 @@ function buildRidges(b, opts) {
     const lift = smoothstep(inner, inner + 4, r) * 0.5;
     let h = -0.4 + lift;
     let valley = 7.0 * band(r, 54, 22) * (0.5 + 0.75 * n1(a));
-    let ridge = 13 * band(r, 88, 26) * (0.55 + 0.45 * n3(a))
-      + 27 * band(r, 144, 46) * (0.5 + 0.5 * n2(a))
+    let ridge = 17 * band(r, 88, 26) * (0.6 + 0.4 * n3(a))
+      + 36 * band(r, 144, 46) * (0.55 + 0.45 * n2(a))
       + 1.6 * (band(r, 54, 22) + band(r, 88, 26)) * (n4(a) - 0.5);
     // keep the chapel and the grotto clear of hills
     const clear = smoothstep(0, 5, outRect(x, z, chapel));
@@ -524,9 +524,10 @@ function buildForest(b, heightAt, opts) {
   // Trees close to the wall stay low so the sky, the moon and the ridges
   // beyond them still read; the tall stands live in the valley.
   const treeHeight = (r) => {
-    if (r < 26) return 3.0 + rand() * 1.9;
-    if (r < 72) return 4.5 + rand() * 4.5;
-    return 4.0 + rand() * 3.5;
+    if (r < 24) return 2.4 + rand() * 1.5;
+    if (r < 40) return 3.4 + rand() * 2.6;
+    if (r < 78) return 5.0 + rand() * 4.5;
+    return 4.0 + rand() * 3.0;
   };
 
   let tries = 0;
@@ -690,14 +691,26 @@ export function buildSurroundings(b, {
 } = {}) {
   const opts = { lawn, seed, inner };
   const heightAt = buildRidges(b, opts);
-  // the moon clears whatever ridge stands in its azimuth
-  let crest = 0;
-  const azr = (moonAz * Math.PI) / 180;
-  for (let r = 70; r <= 190; r += 5) {
-    const y = heightAt(Math.sin(azr) * r, Math.cos(azr) * r);
-    crest = Math.max(crest, Math.atan2(y, r) * 180 / Math.PI);
+  // find the lowest col of the skyline near the chosen side, and let the moon
+  // rise through it — a moon above a ridge gap instead of behind a peak
+  const crestAt = (deg) => {
+    const azr = (deg * Math.PI) / 180;
+    let crest = 0;
+    for (let r = 70; r <= 190; r += 4) {
+      const y = heightAt(Math.sin(azr) * r, Math.cos(azr) * r);
+      crest = Math.max(crest, (Math.atan2(y, r) * 180) / Math.PI);
+    }
+    return crest;
+  };
+  let bestAz = moonAz;
+  let best = Infinity;
+  for (let d = moonAz - 26; d <= moonAz + 26; d += 2) {
+    const score = crestAt(d) + Math.abs(d - moonAz) * 0.045;
+    if (score < best) { best = score; bestAz = d; }
   }
-  const moonDir = buildSky(b, b.T, { moonAz, moonEl: Math.min(Math.max(moonEl, crest + 2.6), 16) });
+  const crest = crestAt(bestAz);
+  const moonElFinal = Math.min(Math.max(moonEl, crest + 2.4), 12.5);
+  const moonDir = buildSky(b, b.T, { moonAz: bestAz, moonEl: moonElFinal });
   buildForest(b, heightAt, { ...opts, density: treeDensity });
   buildVillageLights(b, heightAt, { seed: seed + 14 });
   return moonDir;
