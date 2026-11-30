@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=2611302405';
-import { repeat } from './textures.js?v=2611302405';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302405';
+import THREE from './three-loader.js?v=2611302430';
+import { repeat } from './textures.js?v=2611302430';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302430';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1277,7 +1277,7 @@ export function buildCourtyard(scene, M, T) {
   const rand = mulberryLocal(2024);
 
   // ground
-  b.box(64, 0.4, 64, M.grass(22, 22, 0xc4cfae), 0, -0.2, 3, { cast: false });
+  b.box(64, 0.4, 64, M.grass(34, 34, 0xc4cfae), 0, -0.2, 3, { cast: false });
   // paved path to the chapel
   b.box(3.8, 0.06, 25, M.cobble(3, 14), 0, 0.02, 2.5, { cast: false });
   b.box(15, 0.06, 6.2, M.cobble(8, 4), 0, 0.02, -5.6, { cast: false });
@@ -2257,7 +2257,7 @@ export function buildGarden(scene, M, T) {
   const b = new Builder(scene, M, T);
   const rand = mulberryLocal(555);
 
-  b.box(52, 0.4, 52, M.grass(20, 20, 0xb4c2a0), 0, -0.2, 3, { cast: false });
+  b.box(52, 0.4, 52, M.grass(34, 34, 0xb4c2a0), 0, -0.2, 3, { cast: false });
   // winding path
   for (let i = 0; i < 12; i += 1) {
     const t = i / 11;
