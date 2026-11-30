@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=2611302500';
-import { repeat } from './textures.js?v=2611302500';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302500';
+import THREE from './three-loader.js?v=2611302520';
+import { repeat } from './textures.js?v=2611302520';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302520';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -958,7 +958,7 @@ function starField(b, { count = 150, radius = 78, seed = 3, size = 0.85, color =
 }
 
 /* 바람에 흩날리는 꽃잎 */
-function petalDrift(b, { x0, x1, z0, z1, yTop = 4.2, count = 48, color = 0xf2cfd8, size = 0.075, seed = 8 }) {
+function petalDrift(b, { x0, x1, z0, z1, yTop = 4.2, count = 48, color = 0xf2cfd8, size = 0.03, seed = 8, opacity = 0.62 }) {
   const rand = mulberryLocal(seed);
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(count * 3);
@@ -973,7 +973,7 @@ function petalDrift(b, { x0, x1, z0, z1, yTop = 4.2, count = 48, color = 0xf2cfd
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mat = new THREE.PointsMaterial({
-    size, map: b.T.dust, color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+    size, map: b.T.dust, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
   });
   const points = new THREE.Points(geo, mat);
   b.group.add(points);
@@ -1499,7 +1499,7 @@ export function buildCourtyard(scene, M, T) {
   // 하늘의 별과 흘러가는 꽃잎
   starField(b, { count: 170, radius: 80, seed: 11, size: 0.95 });
   starField(b, { count: 90, radius: 60, seed: 27, size: 0.55, color: 0xdfe9ff, opacity: 0.6 });
-  petalDrift(b, { x0: -8, x1: 8, z0: -4, z1: 12, yTop: 4.6, count: 54, color: 0xf4ccd8 });
+  petalDrift(b, { x0: -8, x1: 8, z0: -4, z1: 12, yTop: 4.6, count: 40, color: 0xf4ccd8, size: 0.028 });
 
   // fireflies
   const fireflyGeo = new THREE.BufferGeometry();
@@ -2484,7 +2484,7 @@ export function buildGarden(scene, M, T) {
   gs.flush(b.group, { cast: false, receive: true });
 
   starField(b, { count: 150, radius: 76, seed: 5, size: 0.9 });
-  petalDrift(b, { x0: -4, x1: 4, z0: -8.5, z1: -3, yTop: 3.4, count: 34, color: 0xf7f1e2, seed: 19 });
+  petalDrift(b, { x0: -4, x1: 4, z0: -8.5, z1: -3, yTop: 3.4, count: 26, color: 0xf7f1e2, seed: 19 });
 
   // fireflies
   const count = 110;
