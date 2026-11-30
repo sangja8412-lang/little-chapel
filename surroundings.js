@@ -244,7 +244,7 @@ function coniferGeometry() {
     parts.push({
       geo: cone,
       matrix: new THREE.Matrix4().makeTranslation(0, y + h / 2, 0),
-      color: [0x1d3024, 0x22382a, 0x1a2c20, 0x27402e][i],
+      color: [0x2b4433, 0x33503b, 0x27402f, 0x3a5a42][i],
     });
   });
   TREE_GEO.conifer = mergeParts(parts);
@@ -259,7 +259,7 @@ function broadleafGeometry(detail = 0) {
   parts.push({ geo: trunk, matrix: new THREE.Matrix4().makeTranslation(0, 1.05, 0), color: 0x2a211a });
   const blobs = detail ? [[0, 2.9, 0, 1.55], [-0.85, 2.5, 0.3, 1.05], [0.75, 2.6, -0.35, 0.95]]
     : [[0, 2.85, 0, 1.6], [0.9, 2.35, 0.4, 1.0]];
-  const tones = detail ? [0x24382a, 0x2b4231, 0x1f3325] : [0x24382a, 0x2b4231];
+  const tones = detail ? [0x2f4936, 0x37553e, 0x284030] : [0x2f4936, 0x37553e];
   blobs.forEach(([x, y, z, r], i) => {
     const geo = new THREE.IcosahedronGeometry(r, detail);
     const m = new THREE.Matrix4().makeTranslation(x, y, z);
@@ -388,7 +388,7 @@ function buildSky(b, T, opts) {
     blending: THREE.NormalBlending, depthWrite: false, fog: false, toneMapped: false,
   }));
   disc.position.copy(moonPos);
-  disc.scale.setScalar(moonDist * 0.075);
+  disc.scale.setScalar(moonDist * 0.095);
   disc.renderOrder = -7;
   group.add(disc);
 
@@ -405,10 +405,7 @@ function buildSky(b, T, opts) {
 /* -------------------------------- terrain -------------------------------- */
 
 function buildRidges(b, opts) {
-  const {
-    seed = 7, lawn, inner = 30, segments = 240,
-    nearAmp = 6.5, midAmp = 30, farAmp = 52,
-  } = opts;
+  const { seed = 7, lawn, inner = 30, segments = 240 } = opts;
   const n1 = ridgeNoise(seed, 7);
   const n2 = ridgeNoise(seed + 11, 11);
   const n3 = ridgeNoise(seed + 23, 5);
@@ -421,23 +418,22 @@ function buildRidges(b, opts) {
   function heightAt(x, z) {
     const r = Math.hypot(x, z);
     const a = Math.atan2(x, z);
-    // outside the mown lawn the ground lifts into the hills
-    const lift = smoothstep(inner, inner + 6, r) * 0.5;
+    // outside the mown lawn the ground lifts a little, then drops away into a
+    // wooded valley before the ridges climb again
+    const lift = smoothstep(inner, inner + 4, r) * 0.5;
     let h = -0.4 + lift;
-    if (r < inner - 1) return h;
+    let valley = 7.0 * band(r, 54, 22) * (0.5 + 0.75 * n1(a));
+    let ridge = 40 * band(r, 88, 26) * (0.15 + n3(a))
+      + 95 * band(r, 144, 46) * (0.12 + n2(a))
+      + 2.4 * (band(r, 54, 22) + band(r, 88, 26)) * (n4(a) - 0.5);
     // keep the chapel and the grotto clear of hills
-    const clear = Math.min(
-      smoothstep(0, 5, outRect(x, z, chapel)),
-      1,
-    );
-    const ridge = nearAmp * band(r, 46, 15) * (0.2 + n1(a))
-      + midAmp * band(r, 90, 27) * (0.16 + n3(a))
-      + farAmp * band(r, 146, 42) * (0.14 + n2(a))
-      + 3.2 * (band(r, 46, 15) + band(r, 90, 27)) * (n4(a) - 0.5);
-    return h + ridge * clear;
+    const clear = smoothstep(0, 5, outRect(x, z, chapel));
+    valley *= clear;
+    ridge *= clear;
+    return h - valley + ridge;
   }
 
-  const rings = [inner - 2, inner + 1, inner + 4, 36, 40, 44, 49, 55, 62, 71, 82, 95, 110, 128, 148, 170];
+  const rings = [inner - 2, inner + 1, inner + 4, 36, 40, 45, 50, 56, 63, 70, 78, 86, 96, 108, 122, 140, 160, 180];
   const verts = rings.length * segments;
   const pos = new Float32Array((verts + 1) * 3);
   const col = new Float32Array((verts + 1) * 3);
@@ -463,10 +459,10 @@ function buildRidges(b, opts) {
       const z = Math.cos(a) * r;
       const y = heightAt(x, z);
       pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
-      const t = Math.max(0, Math.min(1, (y + 0.4) / 46));
-      tmp.copy(cLow).lerp(cMid, smoothstep(0, 0.18, t));
-      tmp.lerp(cHigh, smoothstep(0.12, 0.5, t));
-      tmp.lerp(cFar, smoothstep(0.45, 0.95, t) * 0.75);
+      const t = Math.max(0, Math.min(1, (y + 8) / 60));
+      tmp.copy(cLow).lerp(cMid, smoothstep(0, 0.16, t));
+      tmp.lerp(cHigh, smoothstep(0.1, 0.42, t));
+      tmp.lerp(cFar, smoothstep(0.38, 0.9, t) * 0.75);
       const grain = 0.94 + rand() * 0.12;
       col[v * 3] = tmp.r * grain;
       col[v * 3 + 1] = tmp.g * grain;
@@ -509,7 +505,7 @@ function buildRidges(b, opts) {
 /* --------------------------------- forest -------------------------------- */
 
 function buildForest(b, heightAt, opts) {
-  const { lawn, seed = 3, density = 1, maxR = 62 } = opts;
+  const { lawn, seed = 3, density = 1, maxR = 108 } = opts;
   const rand = mulberry(seed);
   const near = [];   // detailed broadleaf
   const far = [];    // cheap broadleaf
@@ -521,48 +517,56 @@ function buildForest(b, heightAt, opts) {
 
   const inside = (x, z, r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
 
+  // Trees close to the wall stay low so the sky, the moon and the ridges
+  // beyond them still read; the tall stands live in the valley.
+  const treeHeight = (r) => {
+    if (r < 26) return 3.4 + rand() * 2.6;
+    if (r < 72) return 5.0 + rand() * 5.0;
+    return 4.0 + rand() * 4.0;
+  };
+
   let tries = 0;
-  const target = Math.round(520 * density);
-  while (near.length + far.length + pines.length < target && tries < 6000) {
+  const target = Math.round(560 * density);
+  while (near.length + far.length + pines.length < target && tries < 9000) {
     tries += 1;
+    // 45% of the stands hug the wall, the rest fill the valley slope
+    const edge = rand() < 0.42;
     const a = rand() * TAU;
-    const r = 14.6 + Math.pow(rand(), 0.62) * (maxR - 14.6);
+    const r = edge
+      ? 15.2 + Math.pow(rand(), 0.8) * 16
+      : 31 + Math.pow(rand(), 0.75) * (maxR - 31);
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
     // keep the yard, the chapel and the grotto clear
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) continue;
     if (inside(x, z, chapel)) continue;
     // leave the very front gate open, so the rose arch still frames the sky
-    if (z > 26 && Math.abs(x) < 3.2) continue;
+    if (z > 26 && Math.abs(x) < 3.4) continue;
     const y = inside(x, z, lawn) ? 0 : heightAt(x, z);
-    if (y < -0.6) continue;
-    // thin the belt out with distance so the near edge stays dense
-    if (r > 30 && rand() > 0.62) continue;
-    if (r > 44 && rand() > 0.5) continue;
-    const tall = 4.2 + rand() * 6.2 + smoothstep(14, 40, r) * 1.4;
+    if (y < -9) continue;
+    const tall = treeHeight(r);
     const scale = tall / 6.6;
-    const rot = rand() * TAU;
-    const kind = rand();
-    const item = { x, y: y - 0.12, z, ry: rot, s: scale, tint: rand() };
-    if (kind < 0.34) pines.push(item);
-    else if (r < 26) near.push(item);
+    const item = { x, y: y - 0.12, z, ry: rand() * TAU, s: scale, tint: rand() };
+    if (rand() < 0.3) pines.push(item);
+    else if (r < 34) near.push(item);
     else far.push(item);
   }
 
   // a few bushes right at the fence, so the edge of the lawn is not a hard line
   const bushes = [];
-  for (let i = 0; i < 150; i += 1) {
+  for (let i = 0; i < 120; i += 1) {
     const a = rand() * TAU;
-    const r = 14.2 + rand() * 5.5;
+    const r = 14.4 + rand() * 4.5;
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) continue;
     if (inside(x, z, chapel)) continue;
-    bushes.push({ x, y: inside(x, z, lawn) ? 0 : heightAt(x, z), z, s: 0.7 + rand() * 1.1, ry: rand() * TAU });
+    bushes.push({ x, y: inside(x, z, lawn) ? 0 : heightAt(x, z), z, s: 0.55 + rand() * 0.8, ry: rand() * TAU });
   }
 
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 1, metalness: 0, flatShading: true,
+    emissive: 0x0a1310, emissiveIntensity: 1,
   });
   const make = (geo, items, tints) => {
     if (!items.length) return;
@@ -593,9 +597,9 @@ function buildForest(b, heightAt, opts) {
     b.group.add(mesh);
   };
 
-  make(coniferGeometry(), pines, [0xffffff, 0xb9c9b4, 0x9fb6a6, 0xd2dcc8]);
-  make(broadleafGeometry(1), near, [0xffffff, 0xc8d3b8, 0xaebfa4]);
-  make(broadleafGeometry(0), far, [0xffffff, 0xb4c2ae, 0x93a88f]);
+  make(coniferGeometry(), pines, [0xffffff, 0xc2d2bb, 0x9fb6a6, 0xd8e2d0]);
+  make(broadleafGeometry(1), near, [0xffffff, 0xd0dcc0, 0xb2c4a8]);
+  make(broadleafGeometry(0), far, [0xffffff, 0xbac8b4, 0x9aae96]);
 
   // low scrub at the fence line
   if (bushes.length) {
@@ -624,7 +628,7 @@ function buildVillageLights(b, heightAt, opts) {
   const clusters = 6;
   for (let c = 0; c < clusters; c += 1) {
     const a0 = (c / clusters) * TAU + rand() * 0.5;
-    const r0 = 58 + rand() * 26;
+    const r0 = 46 + rand() * 26;
     const n = Math.round(count / clusters);
     for (let i = 0; i < n; i += 1) {
       const a = a0 + (rand() - 0.5) * 0.16;
@@ -648,7 +652,7 @@ function buildVillageLights(b, heightAt, opts) {
   // a soft amber bloom over each cluster
   for (let c = 0; c < clusters; c += 1) {
     const a0 = (c / clusters) * TAU + 0.21;
-    const r0 = 58 + ((c * 7) % 26);
+    const r0 = 46 + ((c * 7) % 26);
     const x = Math.sin(a0) * r0;
     const z = Math.cos(a0) * r0;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -682,7 +686,7 @@ export function buildSurroundings(b, {
 } = {}) {
   const opts = { lawn, seed, inner };
   const moonDir = buildSky(b, b.T, { moonAz, moonEl });
-  const heightAt = buildRidges(b, { ...opts, nearAmp: 6.5, midAmp: 30, farAmp: 52 });
+  const heightAt = buildRidges(b, opts);
   buildForest(b, heightAt, { ...opts, density: treeDensity });
   buildVillageLights(b, heightAt, { seed: seed + 14 });
   return moonDir;
