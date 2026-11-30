@@ -698,6 +698,7 @@ function enterRoom(index, point, done) {
   S.sit = 0;
   S.sitTarget = 0;
   S.seat = null;
+  updateActionBar();
   const spawn = point || entryPoint(index);
   $('#fade').classList.add('on');
   setTimeout(() => {
@@ -720,6 +721,7 @@ function enterRoom(index, point, done) {
     setTimeout(() => {
       $('#fade').classList.remove('on');
       S.transitioning = false;
+      updateActionBar();
       if (done) done();
     }, 240);
   }, 330);
