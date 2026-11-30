@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=2611302355';
-import { repeat } from './textures.js?v=2611302355';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302355';
+import THREE from './three-loader.js?v=2611302405';
+import { repeat } from './textures.js?v=2611302405';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302405';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -579,25 +579,25 @@ function grassTufts(b, s, rand, { x0, x1, z0, z1, count, skip }) {
       });
     } else {
       s.add(`clump${i % greens.length}`, GEO.blob, b.M.leaf(tint, true), {
-        x, y: 0.015, z,
-        sx: 0.16 + rand() * 0.2, sy: 0.06 + rand() * 0.05, sz: 0.15 + rand() * 0.18,
+        x, y: 0.005, z,
+        sx: 0.14 + rand() * 0.16, sy: 0.05 + rand() * 0.04, sz: 0.13 + rand() * 0.15,
         ry: rand() * TAU,
       });
     }
   }
 }
 
-/* 잔디에 깔리는 큰 이끼 자리 — 평평한 잔디밭의 밋밋함을 덜어 준다 */
+/* 잔디에 깔리는 이끼 자리 — 평평한 잔디밭의 밋밋함을 덜어 준다 */
 function lawnMoss(b, s, rand, { x0, x1, z0, z1, count, skip }) {
-  const tones = [0x5a7448, 0x4c6440, 0x667f52, 0x42583a];
+  const tones = [0x3f5634, 0x36492d, 0x475f39, 0x2f4229];
   for (let i = 0; i < count; i += 1) {
     const x = x0 + rand() * (x1 - x0);
     const z = z0 + rand() * (z1 - z0);
     if (skip && skip(x, z)) continue;
     if (blockedAt(b, x, z, 0.05)) continue;
     s.add(`moss${i % 4}`, GEO.blob, b.M.leaf(tones[i % 4], true), {
-      x, y: 0.0, z,
-      sx: 0.5 + rand() * 0.9, sy: 0.1, sz: 0.45 + rand() * 0.8,
+      x, y: -0.03, z,
+      sx: 0.55 + rand() * 0.8, sy: 0.035, sz: 0.5 + rand() * 0.7,
       ry: rand() * TAU,
     });
   }
@@ -1439,8 +1439,7 @@ export function buildCourtyard(scene, M, T) {
   }
 
   // 잔디 풀포기와 들꽃
-  lawnMoss(b, sc, drand, { x0: -11.4, x1: 11.4, z0: -8.4, z1: 14.8, count: 70, skip: offLawn });
-  grassTufts(b, sc, drand, { x0: -11.4, x1: 11.4, z0: -8.4, z1: 14.8, count: 420, skip: offLawn });
+  grassTufts(b, sc, drand, { x0: -11.4, x1: 11.4, z0: -8.4, z1: 14.8, count: 620, skip: offLawn });
   wildFlowers(b, sc, drand, {
     x0: -11.2, x1: 11.2, z0: -8.2, z1: 14.6, count: 240, skip: offLawn,
     colors: [0xffffff, 0xf4e7a8, 0xedd2dc, 0xdfe5f5],
@@ -2475,8 +2474,8 @@ export function buildGarden(scene, M, T) {
     if (Math.abs(x - pathX(z)) < 1.75) return true;
     return false;
   };
-  lawnMoss(b, gs, grand, { x0: -11.2, x1: 11.2, z0: -8.6, z1: 14.6, count: 80, skip: openLawn });
-  grassTufts(b, gs, grand, { x0: -11.2, x1: 11.2, z0: -8.6, z1: 14.6, count: 380, skip: openLawn });
+  lawnMoss(b, gs, grand, { x0: -11.2, x1: 11.2, z0: -8.6, z1: 14.6, count: 26, skip: openLawn });
+  grassTufts(b, gs, grand, { x0: -11.2, x1: 11.2, z0: -8.6, z1: 14.6, count: 560, skip: openLawn });
   wildFlowers(b, gs, grand, {
     x0: -11.0, x1: 11.0, z0: -8.4, z1: 14.4, count: 210, skip: openLawn,
     colors: [0xffffff, 0xf6e9ac, 0xe6c6d6],
