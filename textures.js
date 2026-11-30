@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130223221';
+import THREE from './three-loader.js?v=261130223507';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
@@ -959,7 +959,7 @@ export function createTextures(renderer) {
     glassApse: make(apseWindow()),
     altarpiece: make(altarpiece()),
     glassRose: make(roseGlass()),
-    glassGable: make(gableGlass()),
+    glassGable: glassPlate('assets/glass-gable.jpg', gableGlass()),
     reredosWood: make(reredosWood()),
     flame: make(flameSprite()),
     dust: make(radialSprite('rgba(255,248,225,.95)', 'rgba(255,238,196,.32)', 'rgba(255,238,196,0)')),

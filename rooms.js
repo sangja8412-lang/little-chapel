@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130223221';
-import { repeat } from './textures.js?v=261130223221';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130223221';
+import THREE from './three-loader.js?v=261130223507';
+import { repeat } from './textures.js?v=261130223507';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130223507';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -870,7 +870,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   const winBase = 7.0;
   const winPeak = 11.3;
   const winHalf = 6.85;
-  const pediment = new THREE.Mesh(gableWindowGeometry(winHalf, winPeak - winBase), M.glass(repeat(T.glassGable, 3, 1), 1.05));
+  const pediment = new THREE.Mesh(gableWindowGeometry(winHalf, winPeak - winBase), M.glass(T.glassGable, 0.92));
   pediment.position.set(0, winBase, rerZ - 0.5);
   pediment.castShadow = false;
   pediment.receiveShadow = false;
