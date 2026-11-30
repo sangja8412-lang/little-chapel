@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130222540';
+import THREE from './three-loader.js?v=261130222819';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -309,7 +309,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
       headPivot.add(lock);
     }
 
-    if (look.pins) {
+    if (look.pins && !look.veil) {
       const pin = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), mats.gold);
       pin.position.set(0.152, HEAD_Y + 0.1, -0.132);
       headPivot.add(pin);
