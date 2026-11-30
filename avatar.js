@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130220352';
+import THREE from './three-loader.js?v=261130220428';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -26,7 +26,7 @@ export const AVATAR_METRICS = Object.freeze({
 });
 
 const HAIR_TONES = [0x3d2a1f, 0x5a3927, 0x7c5636, 0x2c221c, 0x96703f];
-const SKIN_TONES = [0xf8dabd, 0xf3cdaa, 0xe8bd94];
+const SKIN_TONES = [0xfbe2cb, 0xf8d8bd, 0xf0c9a8];
 const ACCENT_TONES = [0xc9a25a, 0xa4b79f, 0xd8a8a2, 0xadbfd0, 0xd9c07c];
 // 아이보리 예배복 세 가지: [옷, 망토(조금 진한 크림), 금빛 테두리]
 const ROBE_TONES = [
@@ -164,8 +164,8 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
 
   // 아래로 살짝 퍼지는 아이보리 튜닉. 짧은 다리가 아래로 보이도록 무릎 위에서 끝난다.
   const robeProfile = [
-    [0.0, -0.148], [0.188, -0.144], [0.200, -0.122], [0.196, -0.092],
-    [0.183, -0.056], [0.168, -0.018], [0.156, 0.020], [0.150, 0.058],
+    [0.0, -0.186], [0.196, -0.182], [0.214, -0.156], [0.208, -0.118],
+    [0.192, -0.072], [0.172, -0.024], [0.157, 0.018], [0.150, 0.058],
     [0.153, 0.098], [0.162, 0.136], [0.170, 0.170], [0.166, 0.200],
     [0.140, 0.224], [0.092, 0.241], [0.0, 0.248],
   ];
@@ -179,9 +179,9 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   spine.add(torso);
 
   // 밑단의 금빛 자수 띠
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.194, 0.0095, 8, 34), mats.trim);
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.202, 0.0095, 8, 34), mats.trim);
   hem.rotation.x = Math.PI / 2;
-  hem.position.y = -0.132;
+  hem.position.y = -0.170;
   hem.scale.set(1.0, 0.94, 1);
   spine.add(hem);
 
@@ -296,7 +296,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   backHair.scale.set(1.06, 1.02, 0.92);
   headPivot.add(backHair);
 
-  if (look.bun) {
+  if (look.bun && !look.veil) {
     const bun = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), mats.hair);
     bun.position.set(0, HEAD_Y + 0.176, 0.085);
     bun.scale.set(1.1, 0.9, 1);
@@ -323,20 +323,11 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   // 흰 미사포(레이스 베일): 정수리에 살짝 얹혀 등 뒤로 부드럽게 늘어진다.
   // 앞머리와 얼굴은 가리지 않아 아이처럼 맑은 인상이 남는다.
   if (look.veil) {
-    const crown = new THREE.Mesh(
-      new THREE.SphereGeometry(0.203, 26, 14, 0, Math.PI * 2, 0, Math.PI * 0.30),
-      mats.veil,
-    );
-    crown.position.set(0, HEAD_Y + 0.028, 0.01);
-    crown.scale.set(1.04, 0.92, 1.05);
-    crown.castShadow = true;
-    headPivot.add(crown);
-
     const drape = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.196, 0.238, 0.26, 26, 1, true, Math.PI + 0.78, Math.PI * 2 - 1.56),
+      new THREE.CylinderGeometry(0.176, 0.232, 0.30, 26, 1, true, Math.PI + 0.86, Math.PI * 2 - 1.72),
       mats.veil,
     );
-    drape.position.set(0, HEAD_Y - 0.115, 0.014);
+    drape.position.set(0, HEAD_Y - 0.055, 0.018);
     drape.castShadow = true;
     headPivot.add(drape);
 
@@ -414,13 +405,13 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     sleeve.castShadow = true;
     shoulder.add(sleeve);
 
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.05, 6, 12), mats.robe);
-    upper.position.y = -0.078;
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.038, 6, 12), mats.robe);
+    upper.position.y = -0.072;
     upper.castShadow = true;
     shoulder.add(upper);
 
     const elbow = new THREE.Group();
-    elbow.position.y = -0.112;
+    elbow.position.y = -0.104;
     shoulder.add(elbow);
 
     const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.05, 6, 12), mats.robe);
@@ -442,30 +433,30 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     arms[key] = { shoulder, elbow, hand };
 
     const hip = new THREE.Group();
-    hip.position.set(side * 0.072, 0, 0);
+    hip.position.set(side * 0.074, 0, 0);
     hips.add(hip);
 
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.055, 6, 12), mats.leg);
-    thigh.position.y = -0.078;
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.04, 6, 12), mats.leg);
+    thigh.position.y = -0.068;
     thigh.castShadow = true;
     hip.add(thigh);
 
     const knee = new THREE.Group();
-    knee.position.y = -0.155;
+    knee.position.y = -0.132;
     hip.add(knee);
 
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.062, 6, 12), mats.leg);
-    shin.position.y = -0.075;
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.07, 6, 12), mats.leg);
+    shin.position.y = -0.082;
     shin.castShadow = true;
     knee.add(shin);
 
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.055, 0.125), mats.shoe);
-    shoe.position.set(0, -0.152, -0.022);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.062, 0.142), mats.shoe);
+    shoe.position.set(0, -0.163, -0.028);
     shoe.castShadow = true;
     knee.add(shoe);
-    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.043, 10, 8), mats.shoe);
-    toe.scale.set(1, 0.62, 1.05);
-    toe.position.set(0, -0.156, -0.078);
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 9), mats.shoe);
+    toe.scale.set(1, 0.6, 1.05);
+    toe.position.set(0, -0.168, -0.092);
     knee.add(toe);
 
     legs[key] = { hip, knee, shoe };
