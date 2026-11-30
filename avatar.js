@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130221012';
+import THREE from './three-loader.js?v=261130221032';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -230,10 +230,12 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   }
 
   // 가슴 앞 작은 금빛 십자가 목걸이
-  const cord = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.0045, 6, 24), mats.trim);
-  cord.rotation.x = Math.PI / 2 - 0.22;
-  cord.position.set(0, 0.196, -0.108);
-  spine.add(cord);
+  if (!simple) {
+    const cord = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.0045, 6, 24), mats.trim);
+    cord.rotation.x = Math.PI / 2 - 0.22;
+    cord.position.set(0, 0.196, -0.108);
+    spine.add(cord);
+  }
   const cross = new THREE.Group();
   const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.066, 0.009), mats.gold);
   const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.014, 0.009), mats.gold);
@@ -268,13 +270,13 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
   headPivot.add(hairCap);
 
   // 이마 위로 살짝 내려오는 앞머리 – 눈은 덮지 않는 부드러운 컬 세 가닥
-  for (const [x, y, z, sx, sy, sz] of [
+  for (const [x, y, z, sx, sy, sz] of (simple ? [] : [
     [0, 0.212, -0.198, 1.5, 0.8, 0.75],
     [-0.084, 0.204, -0.183, 0.95, 0.78, 0.72],
     [0.084, 0.204, -0.183, 0.95, 0.78, 0.72],
     [-0.148, 0.176, -0.132, 0.7, 0.85, 0.7],
     [0.148, 0.176, -0.132, 0.7, 0.85, 0.7],
-  ]) {
+  ])) {
     const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), mats.hair);
     tuft.position.set(x, y, z);
     tuft.scale.set(sx, sy, sz);
