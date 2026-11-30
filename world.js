@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130155116';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130155116';
-import { createTextures } from './textures.js?v=261130155116';
+import THREE from './three-loader.js?v=261130155259';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130155259';
+import { createTextures } from './textures.js?v=261130155259';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -595,7 +595,7 @@ export class ChapelWorld {
     // pediment window come into view while walking through the nave.
     const lookY = eyeY + tilt * 2.4 - rosaryCam * 0.5;
     const target = new THREE.Vector3(state.x, floorY + lookY, state.z);
-    const camYaw = state.camYaw + prayCam * 2.15 + rosaryCam * 1.05;
+    const camYaw = state.camYaw + prayCam * 2.15 + rosaryCam * 2.15;
     const desired = new THREE.Vector3(
       target.x + Math.sin(camYaw) * dist * Math.cos(pitch),
       floorY + eyeY + Math.sin(pitch) * dist + 0.15,

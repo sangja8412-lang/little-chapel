@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261130155116';
-import { ChapelAudio } from './audio.js?v=261130155116';
+import { ChapelWorld } from './world.js?v=261130155259';
+import { ChapelAudio } from './audio.js?v=261130155259';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
