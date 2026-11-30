@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130220729';
+import THREE from './three-loader.js?v=261130220808';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -314,38 +314,45 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     }
   }
 
-  // 흰 미사포(레이스 베일): 정수리에 살짝 얹혀 등 뒤로 부드럽게 늘어진다.
-  // 앞머리와 얼굴은 가리지 않아 아이처럼 맑은 인상이 남는다.
+  // 흰 미사포(레이스 베일): 머리카락 아래에서 시작해 등 뒤로 가볍게 흘러내린다.
   if (look.veil) {
     const drape = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.176, 0.232, 0.30, 26, 1, true, Math.PI + 1.05, Math.PI * 2 - 2.1),
+      new THREE.CylinderGeometry(0.135, 0.196, 0.30, 22, 1, true, Math.PI + 1.9, Math.PI * 2 - 3.8),
       mats.veil,
     );
-    drape.position.set(0, HEAD_Y - 0.055, 0.018);
+    drape.position.set(0, HEAD_Y - 0.14, 0.028);
     drape.castShadow = false;
     headPivot.add(drape);
 
-    const shoulderVeil = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.236, 0.258, 0.075, 26, 1, true, Math.PI + 1.0, Math.PI * 2 - 2.0),
-      mats.veil,
-    );
-    shoulderVeil.position.set(0, HEAD_Y - 0.272, 0.016);
-    headPivot.add(shoulderVeil);
-
     if (!simple) {
       // 가장자리의 작은 레이스 알갱이
-      const count = 18;
+      const count = 12;
       for (let i = 0; i < count; i += 1) {
-        const a = Math.PI + 1.02 + (Math.PI * 2 - 2.04) * (i / (count - 1));
-        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 6, 5), mats.veil);
+        const a = Math.PI + 1.92 + (Math.PI * 2 - 3.84) * (i / (count - 1));
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 6, 5), mats.veil);
         bead.position.set(
-          Math.sin(a) * 0.256,
-          HEAD_Y - 0.307 + Math.sin(i * 1.7) * 0.004,
-          Math.cos(a) * 0.256 + 0.016,
+          Math.sin(a) * 0.198,
+          HEAD_Y - 0.292 + Math.sin(i * 1.7) * 0.004,
+          Math.cos(a) * 0.198 + 0.028,
         );
         headPivot.add(bead);
       }
     }
+  } else if (!simple) {
+    // 미사포를 쓰지 않는 날에는 목덜미에 작은 리본 하나
+    const bow = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const loop = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), mats.accent);
+      loop.scale.set(1.15, 0.72, 0.5);
+      loop.position.set(side * 0.03, 0, 0);
+      loop.rotation.z = side * 0.35;
+      bow.add(loop);
+    }
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), mats.accent);
+    bow.add(knot);
+    bow.position.set(0, HEAD_Y - 0.14, 0.176);
+    bow.rotation.x = 0.35;
+    headPivot.add(bow);
   }
 
   if (!simple) {
