@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201063319';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201063319';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201063319';
-import { createTextures } from './textures.js?v=261201063319';
+import THREE from './three-loader.js?v=261201063956';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201063956';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201063956';
+import { createTextures } from './textures.js?v=261201063956';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -329,7 +329,7 @@ export class ChapelWorld {
     for (let i = 0; i < 9; i += 1) {
       const mat = new THREE.SpriteMaterial({
         map: guideTex,
-        color: 0xfff2d6,
+        color: 0xffecc0,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -485,13 +485,13 @@ export class ChapelWorld {
       const z = seg.a.z + (seg.b.z - seg.a.z) * t;
       const floor = this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
       // 발밑 가까운 점은 서서히, 멀어지는 점은 옅게 — 길의 끝만 남긴다.
-      const near = clamp((s - 0.35) / 0.9, 0, 1);
+      const near = clamp((s - 0.55) / 0.75, 0, 1);
       const far = clamp((total - s) / 1.6, 0, 1);
       const pulse = 0.72 + 0.28 * Math.sin(this.time * 2.2 - i * 0.65);
-      dot.position.set(x, floor + 0.13, z);
-      const size = 0.34 * (0.86 + 0.14 * pulse);
+      dot.position.set(x, floor + 0.16, z);
+      const size = 0.46 * (0.86 + 0.14 * pulse);
       dot.scale.set(size, size, 1);
-      dot.material.opacity = 0.92 * this.guideFade * near * far * pulse;
+      dot.material.opacity = this.guideFade * near * far * pulse;
       dot.visible = dot.material.opacity > 0.01;
     }
   }
@@ -1163,6 +1163,10 @@ export class ChapelWorld {
     const wantAhead = state.walking && !seated && prayCam < 0.05 ? WALK_AHEAD : 0;
     this.camAhead += (wantAhead - this.camAhead) * Math.min(1, dt * 2.0);
     const ahead = this.camAhead;
+    // 카메라는 캐릭터를 축으로 돌아가고(거리 = 캐릭터와의 거리), 시선만 앞쪽
+    // 지점을 본다. 시선을 앞에 두면 캐릭터가 화면 중앙보다 아래에 서고, 카메라
+    // 거리는 실제로 벌어진 거리라 캐릭터가 화면을 덮지 않는다.
+    const anchor = new THREE.Vector3(state.x, floorY + eyeY, state.z);
     const target = new THREE.Vector3(
       state.x - Math.sin(state.facing) * ahead,
       floorY + lookY,
@@ -1190,15 +1194,15 @@ export class ChapelWorld {
     let bestDist = dist;
     for (let i = 0; i < offsets.length; i += 1) {
       const yaw = baseYaw + offsets[i] * swing;
-      let cx = target.x + Math.sin(yaw) * dist * cos;
-      let cz = target.z + Math.cos(yaw) * dist * cos;
+      let cx = anchor.x + Math.sin(yaw) * dist * cos;
+      let cz = anchor.z + Math.cos(yaw) * dist * cos;
       const cy = floorY + eyeY + sin * dist + 0.15;
       if (b) {
         cx = clamp(cx, b.minX, b.maxX);
         cz = clamp(cz, b.minZ, b.maxZ);
       }
       // 카메라가 방 밖으로 밀려나면 그만큼 실제 거리도 짧아진다.
-      const reach = Math.hypot(cx - target.x, cy - target.y, cz - target.z);
+      const reach = Math.hypot(cx - anchor.x, cy - anchor.y, cz - anchor.z);
       let limit = 1;
       let inside = false;
       for (let j = 0; j < blockers.length; j += 1) {
@@ -1207,7 +1211,7 @@ export class ChapelWorld {
         if (cy < bl.top + 0.1
           && cx > bl.minX - 0.25 && cx < bl.maxX + 0.25
           && cz > bl.minZ - 0.25 && cz < bl.maxZ + 0.25) { inside = true; break; }
-        const t = segmentEnter(target.x, target.y, target.z, cx, cy, cz, bl);
+        const t = segmentEnter(anchor.x, anchor.y, anchor.z, cx, cy, cz, bl);
         if (t !== null && t < limit) limit = t;
       }
       const d = reach * limit;
@@ -1225,9 +1229,9 @@ export class ChapelWorld {
     const useDist = this.camDist;
     const useYaw = baseYaw + this.camSwing;
     const desired = new THREE.Vector3(
-      target.x + Math.sin(useYaw) * useDist * cos,
+      anchor.x + Math.sin(useYaw) * useDist * cos,
       floorY + eyeY + sin * useDist + 0.15,
-      target.z + Math.cos(useYaw) * useDist * cos,
+      anchor.z + Math.cos(useYaw) * useDist * cos,
     );
     if (b) {
       desired.x = clamp(desired.x, b.minX, b.maxX);
