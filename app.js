@@ -332,7 +332,7 @@ function nearestStation(radiusOverride) {
   let best = null;
   let bestDistance = Infinity;
   for (const station of roomData().stations) {
-    if (station.kind === 'door' && S.sit > 0.2) continue;
+    if (station.kind === 'door' && (S.sit > 0.2 || S.insideWalk)) continue;
     const d = dist(S.x, S.z, station.x, station.z);
     const limit = radiusOverride || station.radius;
     if (d < limit && d < bestDistance) { best = station; bestDistance = d; }
@@ -848,9 +848,9 @@ function cancelDoorSequence() {
 function enterThroughDoor() {
   S.doorPhase = '';
   S.insideWalk = null;
-  enterRoom(1, { x: 0, z: 12.55, facing: 0 }, () => {
+  enterRoom(1, { x: 0, z: 11.7, facing: 0 }, () => {
     world.setDoor('entry', 1);
-    S.insideWalk = { targetZ: 10.25 };
+    S.insideWalk = { targetZ: 10.1 };
   });
 }
 

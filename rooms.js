@@ -2576,7 +2576,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     markers: b.markers,
     doors,
     spawn: { x: 0, z: 12.6, facing: 0 },
-    cameraBounds: { minX: -8.3, maxX: 8.3, minZ: -14.4, maxZ: 13.95 },
+    cameraBounds: { minX: -8.3, maxX: 8.3, minZ: -14.4, maxZ: 14.45 },
     sky: T.skyInterior,
     candleSlots: candleSpots,
     exposure: 1.22,
