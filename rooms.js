@@ -1083,12 +1083,12 @@ function buildChandeliers(b, spots, ceilY) {
     let prev = at(0);
     for (let s = 1; s <= 5; s += 1) {
       const next = at(s / 5);
-      rod(arm, prev, next, 0.021);
+      rod(arm, prev, next, 0.026);
       prev = next;
     }
   };
 
-  const valanceGeo = lancetRingGeometry(0.15, 0.30, 0.024, 0.016);
+  const valanceGeo = lancetRingGeometry(0.13, 0.34, 0.022, 0.016);
 
   const candleAt = (x, y, z) => {
     bobeche.push(mat4(x, y + 0.008, z));
@@ -1127,7 +1127,7 @@ function buildChandeliers(b, spots, ceilY) {
     for (let i = 0; i < 12; i += 1) {
       const a = (i / 12) * TAU + Math.PI / 12;
       const m = new THREE.Matrix4().compose(
-        new THREE.Vector3(x + Math.cos(a) * R, my - 0.33, z + Math.sin(a) * R),
+        new THREE.Vector3(x + Math.cos(a) * R, my - 0.36, z + Math.sin(a) * R),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2 - a, 0)),
         new THREE.Vector3(1, 1, 1),
       );
@@ -1164,11 +1164,16 @@ function buildChandeliers(b, spots, ceilY) {
     return mesh;
   };
 
+  const candleWax = new THREE.MeshStandardMaterial({
+    color: 0xfff4de, roughness: 0.55, metalness: 0, emissive: 0x7a4a18, emissiveIntensity: 0.5,
+  });
+
   const canopyProfile = [
     [0.0, 0.0], [0.06, 0.015], [0.13, 0.06], [0.2, 0.14], [0.235, 0.22], [0.245, 0.3],
   ].map(([r, y]) => new THREE.Vector2(r, y));
   const stemProfile = [
-    [0.0, 0.0], [0.052, 0.016], [0.1, 0.075], [0.05, 0.14], [0.034, 0.31],
+    [0.0, -0.34], [0.02, -0.315], [0.055, -0.27], [0.075, -0.22], [0.045, -0.17],
+    [0.028, -0.12], [0.06, -0.09], [0.1, -0.03], [0.052, 0.016], [0.1, 0.075], [0.05, 0.14], [0.034, 0.31],
     [0.088, 0.48], [0.052, 0.6], [0.032, 0.9], [0.05, 1.2], [0.036, 1.45], [0.026, 1.55],
   ].map(([r, y]) => new THREE.Vector2(r, y));
 
@@ -1179,7 +1184,7 @@ function buildChandeliers(b, spots, ceilY) {
   instanced(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), brass, arm);
   instanced(new THREE.CylinderGeometry(0.085, 0.055, 0.016, 12), brass, bobeche);
   instanced(new THREE.CylinderGeometry(0.052, 0.038, 0.055, 10), brass, cup);
-  instanced(new THREE.CylinderGeometry(0.021, 0.024, 0.185, 10), b.M.wax(0xf9ead0), wax);
+  instanced(new THREE.CylinderGeometry(0.021, 0.024, 0.185, 10), candleWax, wax);
   instanced(valanceGeo, brass, valance);
 
   // 촛불 — 서로 직교하는 두 장의 판이라 어느 방향에서 봐도 불꽃으로 보인다
@@ -1222,8 +1227,8 @@ function buildChandeliers(b, spots, ceilY) {
   const haloGeo = new THREE.BufferGeometry();
   haloGeo.setAttribute('position', new THREE.BufferAttribute(haloPos, 3));
   const haloMat = new THREE.PointsMaterial({
-    map: haloTex, color: 0xffb46a, size: 0.62, sizeAttenuation: true,
-    transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false,
+    map: haloTex, color: 0xffb46a, size: 0.78, sizeAttenuation: true,
+    transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   b.group.add(new THREE.Points(haloGeo, haloMat));
 
@@ -1237,16 +1242,16 @@ function buildChandeliers(b, spots, ceilY) {
   const washGeo = new THREE.BufferGeometry();
   washGeo.setAttribute('position', new THREE.BufferAttribute(washPos, 3));
   const washMat = new THREE.PointsMaterial({
-    map: haloTex, color: 0xffa95c, size: 2.6, sizeAttenuation: true,
-    transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false,
+    map: haloTex, color: 0xffa95c, size: 3.2, sizeAttenuation: true,
+    transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   b.group.add(new THREE.Points(washGeo, washMat));
 
   b.anim.push((t) => {
     const flicker = 0.9 + 0.06 * Math.sin(t * 3.1) + 0.04 * Math.sin(t * 7.7 + 1.3);
     flameMat.opacity = 0.78 + 0.2 * flicker;
-    haloMat.opacity = 0.19 + 0.07 * flicker;
-    washMat.opacity = 0.08 + 0.02 * flicker;
+    haloMat.opacity = 0.26 + 0.08 * flicker;
+    washMat.opacity = 0.12 + 0.03 * flicker;
   });
 }
 
