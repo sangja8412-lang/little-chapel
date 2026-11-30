@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=2611302430';
-import { repeat } from './textures.js?v=2611302430';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302430';
+import THREE from './three-loader.js?v=2611302445';
+import { repeat } from './textures.js?v=2611302445';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302445';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1671,16 +1671,17 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   });
 
   /* --- 창에서 쏟아지는 빛줄기 — 반투명 원뿔로 만든 빛의 기둥 --- */
+  const beamTint = [0x5c98ff, 0xffab4e, 0x3fc39c, 0xff8080];
   windowZ.forEach((z, idx) => {
     for (const side of [-1, 1]) {
       lightCone(b, {
         x: side * 8.55, y: 5.2, z,
         dir: [-side * 0.42, -1, 0.12],
-        len: 7.4, rTop: 0.5, rBot: 1.85, color: shaftColors[idx], opacity: 0.17,
+        len: 7.4, rTop: 0.42, rBot: 1.5, color: beamTint[idx], opacity: 0.085,
       });
     }
   });
-  lightCone(b, { x: 0, y: 8.4, z: -12.9, dir: [0, -1, 0.38], len: 8.0, rTop: 0.9, rBot: 2.6, color: 0xbfe9ff, opacity: 0.09 });
+  lightCone(b, { x: 0, y: 8.4, z: -12.9, dir: [0, -1, 0.38], len: 8.0, rTop: 0.8, rBot: 2.2, color: 0x8fd8ff, opacity: 0.07 });
 
   /* --- 창가를 떠도는 금빛 먼지 --- */
   const moteCount = 130;
