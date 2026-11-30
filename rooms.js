@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130220212';
-import { repeat } from './textures.js?v=261130220212';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130220212';
+import THREE from './three-loader.js?v=261130220220';
+import { repeat } from './textures.js?v=261130220220';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130220220';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -66,8 +66,9 @@ export function createMaterials(T) {
     wax: (tint = 0xf6ecd8) => get(`wax|${tint}`, () => std({ color: tint, roughness: 0.5, emissive: 0x2a1d10, emissiveIntensity: 0.35 })),
     cloth: (tint, rough = 0.92) => get(`cloth|${tint}`, () => std({ color: tint, roughness: rough })),
     leaf: (tint, flat = true) => get(`leaf|${tint}|${flat}`, () => std({ color: tint, roughness: 0.9, flatShading: flat })),
-    glass: (tex, intensity = 1.05) => get(`glass|${textureKey(tex)}|${intensity}`, () => std({
-      map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: intensity, roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide,
+    glass: (tex, intensity = 1.05, tint = 0xffffff) => get(`glass|${textureKey(tex)}|${intensity}|${tint}`, () => std({
+      map: tex, color: tint, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: intensity,
+      roughness: 0.34, metalness: 0.08, side: THREE.DoubleSide,
     })),
     water: () => get('water', () => std({ color: 0x2b4a5a, metalness: 0.5, roughness: 0.08, transparent: true, opacity: 0.75 })),
     dark: (tint = 0x0d0f14) => get(`dark|${tint}`, () => std({ color: tint, roughness: 1 })),
@@ -119,14 +120,14 @@ function lancetRingGeometry(w, h, t, depth, bevel = 0.016) {
   lancetPath(hole, w, h, 0, 0);
   outer.holes.push(hole);
   const geo = new THREE.ExtrudeGeometry(outer, {
-    depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 32,
+    depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 48,
   });
   geo.computeVertexNormals();
   return geo;
 }
 
 /* 성당 안 세장창: 조각한 석재 테두리 · 깊은 창틀 · 한 장의 스테인드글라스. */
-function buildLancetWindow(b, { side, wallX, z, y0, w, h, depth = 0.44, frame = 0.30, tex, glow = 1.35, stone }) {
+function buildLancetWindow(b, { side, wallX, z, y0, w, h, depth = 0.44, frame = 0.30, tex, glow = 0.45, tint = 0xa2a2a2, stone }) {
   const group = new THREE.Group();
   group.position.set(side * wallX, y0, z);
   group.rotation.y = -side * Math.PI / 2;   // local +Z → 방 안쪽
@@ -146,7 +147,7 @@ function buildLancetWindow(b, { side, wallX, z, y0, w, h, depth = 0.44, frame = 
   group.add(moulding);
 
   // 유리 — 창틀 속으로 0.4m 들어앉아 깊이를 만든다
-  const glass = new THREE.Mesh(lancetGeometry(w, h), b.M.glass(tex, glow));
+  const glass = new THREE.Mesh(lancetGeometry(w, h), b.M.glass(tex, glow, tint));
   glass.position.set(0, 0, 0.055);
   glass.castShadow = false;
   glass.receiveShadow = false;
@@ -744,7 +745,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   // windows + shafts + pools
   const windowZ = [-6.6, -1.6, 3.4, 8.4];
   const shaftColors = [0x8fb7ff, 0xffd79a, 0x9fd6c4, 0xffc2c2];
-  const windowStone = M.plaster(2, 2, 0xf1e8d5);
+  const windowStone = M.plaster(2, 2, 0xe9ddc4);
   windowZ.forEach((z, idx) => {
     for (const side of [-1, 1]) {
       buildLancetWindow(b, {
