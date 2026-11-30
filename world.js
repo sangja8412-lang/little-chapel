@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261130223507';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130223507';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130223507';
-import { createTextures } from './textures.js?v=261130223507';
+import THREE from './three-loader.js?v=261130223526';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130223526';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130223526';
+import { createTextures } from './textures.js?v=261130223526';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -671,16 +671,18 @@ export class ChapelWorld {
     const seated = clamp(state.sit || 0, 0, 1);
     if (seated > 0.01) {
       const k = seated;
-      dist = THREE.MathUtils.lerp(dist, 2.3, k * 0.85);
-      pitch = THREE.MathUtils.lerp(pitch, 0.52, k * 0.9);
-      eyeY = THREE.MathUtils.lerp(eyeY, 1.0, k * 0.9);
+      dist = THREE.MathUtils.lerp(dist, 2.0, k * 0.85);
+      pitch = THREE.MathUtils.lerp(pitch, 0.42, k * 0.9);
+      eyeY = THREE.MathUtils.lerp(eyeY, 0.9, k * 0.9);
     }
     const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
     // Tilting raises the gaze without lifting the camera, so the ceiling and the
     // pediment window come into view while walking through the nave.
     const lookY = eyeY + tilt * 1.7 - rosaryCam * 0.18;
     const target = new THREE.Vector3(state.x, floorY + lookY, state.z);
-    const camYaw = state.camYaw + prayCam * 2.15 + rosaryCam * 2.15;
+    let camYaw = state.camYaw + prayCam * 2.15 + rosaryCam * 2.15;
+    // 앉으면 등받이가 바로 뒤를 막는다. 통로 쪽으로 비켜 서서 옆에서 내려다본다.
+    if (seated > 0.01) camYaw += ((state.x || 0) >= 0 ? -1 : 1) * 1.25 * seated;
     const desired = new THREE.Vector3(
       target.x + Math.sin(camYaw) * dist * Math.cos(pitch),
       floorY + eyeY + Math.sin(pitch) * dist + 0.15,
@@ -690,7 +692,7 @@ export class ChapelWorld {
       // 앉은 모습은 등받이 너머로 살짝 내려다봐야 보인다.
       const k = seated * 0.92;
       target.y = THREE.MathUtils.lerp(target.y, floorY + 0.62, k);
-      desired.y = THREE.MathUtils.lerp(desired.y, floorY + 2.0, k);
+      desired.y = THREE.MathUtils.lerp(desired.y, floorY + 1.55, k);
     }
     const b = this.room.cameraBounds;
     if (b) {
