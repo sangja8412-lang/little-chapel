@@ -274,6 +274,8 @@ export class ChapelWorld {
       blockers.push({ minX, maxX, minZ, maxZ, top: top > 0.2 ? top : 1.4 });
     };
     for (const o of room.obstacles) {
+      // 성당 정면처럼 방을 가로지르는 큰 벽은 카메라 경계(cameraBounds)가 이미 막는다.
+      if (o.type === 'rect' && o.w > 15) continue;
       if (o.type === 'rect') addRect(o.x - o.w / 2, o.x + o.w / 2, o.z - o.d / 2, o.z + o.d / 2);
       else addRect(o.x - o.r, o.x + o.r, o.z - o.r, o.z + o.r);
     }
