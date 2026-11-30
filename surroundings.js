@@ -479,8 +479,8 @@ function buildRidges(b, opts) {
   const { seed = 7, lawn, inner = 30, segments = 240 } = opts;
   const notchAz = ((opts.notchAz || 0) * Math.PI) / 180;
   const n1 = ridgeNoise(seed, 7);
-  const n2 = ridgeNoise(seed + 11, 11);
-  const n3 = ridgeNoise(seed + 23, 5);
+  const n2 = ridgeNoise(seed + 11, 7);
+  const n3 = ridgeNoise(seed + 23, 11);
   const n4 = ridgeNoise(seed + 37, 23);
   const n5 = ridgeNoise(seed + 53, 31);
 
@@ -501,13 +501,13 @@ function buildRidges(b, opts) {
     let d = a - notchAz;
     while (d > Math.PI) d -= TAU;
     while (d < -Math.PI) d += TAU;
-    const notch = 1 - 0.78 * Math.exp(-((d / 0.17) ** 2));
+    const notch = 1 - 0.62 * Math.exp(-((d / 0.12) ** 2));
     // crumpled slopes: noise that shifts with radius, so the range is not a
     // smooth ring but a real ridgeline with spurs and saddles
-    const rough = 3.4 * (n4(a + r * 0.011) - 0.5) + 1.9 * (n5(a - r * 0.017) - 0.5);
-    const peak = 7 * band(r, 118, 52) * Math.pow(Math.max(0, n5(a) - 0.42) * 1.9, 2);
-    let ridge = (17 * band(r, 88, 26) * (0.6 + 0.4 * n3(a))
-      + 34 * band(r, 144, 46) * (0.55 + 0.45 * n2(a))
+    const rough = 5.2 * (n4(a + r * 0.012) - 0.5) + 2.6 * (n5(a - r * 0.018) - 0.5);
+    const peak = 9 * band(r, 118, 46) * Math.pow(Math.max(0, n5(a) - 0.4) * 1.8, 1.8);
+    let ridge = (16 * band(r, 88, 26) * (0.42 + 1.0 * n3(a))
+      + 32 * band(r, 144, 46) * (0.38 + 0.95 * n2(a))
       + peak + rough
       + 1.6 * (band(r, 54, 22) + band(r, 88, 26)) * (n4(a) - 0.5)) * notch;
     // keep the chapel and the grotto clear of hills
@@ -622,7 +622,7 @@ function buildForest(b, heightAt, opts) {
   const okSpot = (x, z) => {
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) return false;
     if (inside(x, z, chapel)) return false;
-    if (z > 17.5 && Math.abs(x) < 3.2) return false;
+    if (z > 21 && Math.abs(x) < 2.3) return false;
     return true;
   };
   for (let c = 0; c < clusters; c += 1) {
