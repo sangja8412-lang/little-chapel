@@ -1517,7 +1517,7 @@ export function buildCourtyard(scene, M, T) {
   const vestZ0 = frontZ - 0.95;
   const vestZ1 = frontZ - 7.8;
   const vestD = vestZ0 - vestZ1;
-  b.box(3.9, 0.2, vestD, M.stoneFloor(3, 9, 0xbfb6a6), 0, -0.1, (vestZ0 + vestZ1) / 2, { cast: false });
+  b.box(3.9, 0.2, vestD, M.stoneFloor(3, 9, 0xbfb6a6), 0, -0.06, (vestZ0 + vestZ1) / 2, { cast: false });
   for (const side of [-1, 1]) {
     b.box(0.24, 5.95, vestD, M.stone(8, 12, 0xd5cab6), side * 1.86, 2.97, (vestZ0 + vestZ1) / 2);
     // 벽 하단 석재 걸레받이
@@ -1534,6 +1534,7 @@ export function buildCourtyard(scene, M, T) {
   // 문 너머로 보이는 장의자 한 줄 — 열린 문이 '빈 허공'으로 보이지 않게 한다.
   const pewSil = M.wood(2, 1, 0x4d3220);
   b.box(3.4, 0.14, 0.62, pewSil, 0, 0.52, vestZ1 + 2.2, { cast: false });
+  b.box(3.4, 0.45, 0.09, pewSil, 0, 0.23, vestZ1 + 1.94, { cast: false });
   b.box(3.4, 0.86, 0.12, pewSil, 0, 0.99, vestZ1 + 2.52, { cast: false });
   for (const side of [-1, 1]) {
     b.box(0.12, 1.15, 0.7, pewSil, side * 1.67, 0.58, vestZ1 + 2.2, { cast: false });
