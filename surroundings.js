@@ -1,4 +1,4 @@
-import THREE from './three-loader.js';
+import THREE from './three-loader.js?v=261201000201';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 담장 너머의 밤 풍경
