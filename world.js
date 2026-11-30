@@ -1,6 +1,7 @@
-import THREE from './three-loader.js?v=261130215710';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130215710';
-import { createTextures } from './textures.js?v=261130215710';
+import THREE from './three-loader.js?v=261130215945';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130215945';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130215945';
+import { createTextures } from './textures.js?v=261130215945';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -21,219 +22,28 @@ function bowCurve(t) {
 
 /* ------------------------------- character ------------------------------- */
 
+/**
+ * 내 캐릭터. 귀여운 예배복 리그는 `avatar.js`가 만들고, 여기서는 씨앗만 정한다.
+ * 씨앗은 처음 한 번 뽑아 저장해 두어 다시 들어와도 같은 모습(미사포·머리색·
+ * 리본 포인트)이 이어진다.
+ */
+function livingSeed() {
+  try {
+    const saved = window.localStorage.getItem('chapel-avatar-seed');
+    if (saved !== null && Number.isFinite(Number(saved))) return Number(saved);
+    const seed = Math.floor(Math.random() * 9973);
+    window.localStorage.setItem('chapel-avatar-seed', String(seed));
+    return seed;
+  } catch (error) {
+    return Math.floor(Math.random() * 9973);
+  }
+}
+
 function buildCharacter(T, options = {}) {
-  const palette = Object.assign({
-    coat: 0x3f6480,
-    sleeve: 0x33546b,
-    coatDark: 0x28404f,
-    trouser: 0x39424f,
-    skin: 0xefcba7,
-    hair: 0x2f2420,
-    scarf: 0xe4d3b2,
-    shoe: 0x3a2d24,
-    eye: 0x241b18,
-    simple: false,
-    light: true,
-    cast: true,
-  }, options);
-  const simple = palette.simple;
-  const mats = {
-    coat: new THREE.MeshStandardMaterial({ color: palette.coat, roughness: 0.8 }),
-    sleeve: new THREE.MeshStandardMaterial({ color: palette.sleeve, roughness: 0.84 }),
-    coatDark: new THREE.MeshStandardMaterial({ color: palette.coatDark, roughness: 0.85 }),
-    trouser: new THREE.MeshStandardMaterial({ color: palette.trouser, roughness: 0.88 }),
-    skin: new THREE.MeshStandardMaterial({ color: palette.skin, roughness: 0.7 }),
-    hair: new THREE.MeshStandardMaterial({ color: palette.hair, roughness: 0.82 }),
-    scarf: new THREE.MeshStandardMaterial({ color: palette.scarf, roughness: 0.92 }),
-    shoe: new THREE.MeshStandardMaterial({ color: palette.shoe, roughness: 0.7 }),
-    eye: new THREE.MeshStandardMaterial({ color: palette.eye, roughness: 0.4 }),
-  };
-  const root = new THREE.Group();
-  const rig = new THREE.Group();
-  root.add(rig);
-
-  const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.9, 0.9),
-    new THREE.MeshBasicMaterial({ map: T.shadow, transparent: true, opacity: 0.38, depthWrite: false, color: 0x000000 }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.02;
-  shadow.renderOrder = 1;
-  root.add(shadow);
-
-  const hips = new THREE.Group();
-  hips.position.y = 0.9;
-  rig.add(hips);
-
-  const spine = new THREE.Group();
-  hips.add(spine);
-
-  // One smooth coat body: flared hem, soft waist, chest, gently sloping shoulders.
-  const coatProfile = [
-    [0.0, -0.04], [0.156, -0.04], [0.172, -0.005], [0.174, 0.05],
-    [0.166, 0.11], [0.157, 0.16], [0.155, 0.21], [0.160, 0.27],
-    [0.169, 0.33], [0.174, 0.38], [0.170, 0.425], [0.154, 0.462],
-    [0.116, 0.487], [0.066, 0.499], [0.0, 0.502],
-  ];
-  const torso = new THREE.Mesh(
-    new THREE.LatheGeometry(coatProfile.map(([r, y]) => new THREE.Vector2(r, y)), 28),
-    mats.coat,
-  );
-  torso.scale.set(1.15, 1, 0.88);
-  torso.castShadow = true;
-  torso.receiveShadow = true;
-  spine.add(torso);
-
-  // soft ribbed hem (no hard ring edge)
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.166, 0.013, 8, 30), mats.coatDark);
-  hem.rotation.x = Math.PI / 2;
-  hem.position.y = -0.028;
-  hem.scale.set(1.15, 0.88, 1);
-  spine.add(hem);
-
-  // crew neckline: a thin edging so the neck reads as skin, not as a collar
-  const neckline = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.011, 8, 26), mats.coatDark);
-  neckline.rotation.x = Math.PI / 2;
-  neckline.position.y = 0.498;
-  spine.add(neckline);
-
-  // rounded shoulder yoke blending torso into the arms
-  for (const side of [-1, 1]) {
-    const yoke = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 12), mats.coat);
-    yoke.scale.set(1.32, 0.72, 0.95);
-    yoke.position.set(side * 0.108, 0.432, 0);
-    yoke.castShadow = true;
-    spine.add(yoke);
-  }
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.06, 0.108, 14), mats.skin);
-  neck.position.y = 0.552;
-  neck.castShadow = true;
-  spine.add(neck);
-
-  const headPivot = new THREE.Group();
-  headPivot.position.y = 0.605;
-  spine.add(headPivot);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.132, 18, 14), mats.skin);
-  head.scale.set(0.95, 1.04, 0.95);
-  head.position.y = 0.125;
-  head.castShadow = true;
-  headPivot.add(head);
-
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.132, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.44), mats.hair);
-  hair.position.y = 0.145;
-  hair.scale.set(0.98, 1.06, 1.0);
-  hair.castShadow = true;
-  headPivot.add(hair);
-  const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.2), mats.hair);
-  fringe.position.set(0, 0.145, -0.02);
-  fringe.rotation.x = -0.5;
-  headPivot.add(fringe);
-
-  // A visitor's face is only read from afar, so their character skips the
-  // tiny features that cost draw calls without ever showing.
-  if (!simple) {
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), mats.skin);
-    nose.position.set(0, 0.112, -0.128);
-    nose.scale.set(1, 0.85, 0.8);
-    headPivot.add(nose);
-    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 6, 12, Math.PI), mats.eye);
-    smile.position.set(0, 0.085, -0.122);
-    smile.rotation.set(0.15, 0, Math.PI);
-    headPivot.add(smile);
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), mats.skin);
-      ear.position.set(side * 0.125, 0.12, 0);
-      headPivot.add(ear);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), mats.eye);
-      eye.position.set(side * 0.047, 0.135, -0.116);
-      eye.scale.set(1, 1.15, 0.6);
-      headPivot.add(eye);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.01), mats.hair);
-      brow.position.set(side * 0.047, 0.163, -0.116);
-      headPivot.add(brow);
-    }
-  }
-
-  const arms = {};
-  const legs = {};
-  for (const side of [-1, 1]) {
-    const key = side < 0 ? 'L' : 'R';
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.196, 0.418, 0);
-    spine.add(shoulder);
-    const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 10), mats.sleeve);
-    deltoid.scale.set(1, 0.96, 1);
-    deltoid.position.y = -0.012;
-    deltoid.castShadow = true;
-    shoulder.add(deltoid);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.2, 6, 12), mats.sleeve);
-    upper.position.y = -0.132;
-    upper.castShadow = true;
-    shoulder.add(upper);
-    const elbow = new THREE.Group();
-    elbow.position.y = -0.272;
-    shoulder.add(elbow);
-    const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.051, 12, 10), mats.sleeve);
-    elbowJoint.position.y = 0.004;
-    elbowJoint.castShadow = true;
-    elbow.add(elbowJoint);
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.18, 6, 12), mats.sleeve);
-    fore.position.y = -0.118;
-    fore.castShadow = true;
-    elbow.add(fore);
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.011, 8, 20), mats.coatDark);
-    cuff.rotation.x = Math.PI / 2;
-    cuff.position.y = -0.238;
-    elbow.add(cuff);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mats.skin);
-    hand.position.y = -0.275;
-    hand.scale.set(0.85, 1.15, 0.7);
-    hand.castShadow = true;
-    elbow.add(hand);
-    arms[key] = { shoulder, elbow, hand };
-
-    const hip = new THREE.Group();
-    hip.position.set(side * 0.085, 0, 0);
-    hips.add(hip);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.28, 6, 12), mats.trouser);
-    thigh.position.y = -0.21;
-    thigh.castShadow = true;
-    hip.add(thigh);
-    const knee = new THREE.Group();
-    knee.position.y = -0.44;
-    hip.add(knee);
-    const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(0.063, 12, 10), mats.trouser);
-    kneeJoint.position.y = 0.0;
-    kneeJoint.castShadow = true;
-    knee.add(kneeJoint);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.3, 6, 12), mats.trouser);
-    shin.position.y = -0.19;
-    shin.castShadow = true;
-    knee.add(shin);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.082, 0.235), mats.shoe);
-    shoe.position.set(0, -0.401, -0.045);
-    shoe.castShadow = true;
-    knee.add(shoe);
-    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.053, 10, 8), mats.shoe);
-    toe.scale.set(1, 0.72, 1.2);
-    toe.position.set(0, -0.406, -0.158);
-    knee.add(toe);
-    legs[key] = { hip, knee, shoe };
-  }
-
-  if (palette.light) {
-    const fill = new THREE.PointLight(0xffe6c4, 3.4, 5.2, 2);
-    fill.position.set(0, 2.4, 0.6);
-    root.add(fill);
-  }
-  if (!palette.cast) {
-    // A crowd of characters does not each need to be drawn into the shadow map.
-    root.traverse((node) => { if (node.isMesh && node !== shadow) node.castShadow = false; });
-  }
-
-  return { root, rig, hips, spine, torso, headPivot, arms, legs, shadow, mats };
+  const rig = createChapelAvatar(T, options.seed === undefined ? { ...options, seed: livingSeed() } : options);
+  rig.standHipY = AVATAR_METRICS.standHipY;
+  rig.sitHipY = AVATAR_METRICS.sitHipY;
+  return rig;
 }
 
 /* ------------------------------- rosary fx ------------------------------- */
@@ -263,27 +73,18 @@ function makeRingTexture() {
 
 /* ----------------------------- visitor labels ---------------------------- */
 
-/** Visitors wear a slightly different colour so the crowd reads as people. */
-const VISITOR_COATS = [
-  [0x6a7f9c, 0x5b7089, 0x4a5c72],
-  [0x8c7a63, 0x7b6a55, 0x635545],
-  [0x6f8a76, 0x5f7865, 0x4d6354],
-  [0x8a6f86, 0x776074, 0x5f4c5c],
-  [0x9a7f6a, 0x876d5a, 0x6d5746],
-  [0x5f7f8c, 0x526f7b, 0x405862],
-  [0x7d6f8f, 0x6c5f7d, 0x554b63],
-  [0x8f6d69, 0x7c5e5a, 0x634b48],
-];
-
+/**
+ * 다른 사람이 입는 옷. 모두 같은 아이보리 예배복이되 씨앗에 따라 미사포·
+ * 머리색·리본 포인트가 조금씩 달라, 멀리서도 서로 구분된다.
+ */
 export function visitorPalette(seed = 0) {
-  const [coat, sleeve, coatDark] = VISITOR_COATS[Math.abs(seed) % VISITOR_COATS.length];
+  const look = avatarLook(seed);
   return {
-    coat,
-    sleeve,
-    coatDark,
-    trouser: 0x39424f,
-    hair: seed % 3 === 0 ? 0x3b2c24 : seed % 3 === 1 ? 0x2f2420 : 0x413229,
-    scarf: seed % 2 ? 0xe4d3b2 : 0xd8c6a6,
+    seed,
+    hair: look.hair,
+    skin: look.skin,
+    accent: look.accent,
+    veil: look.veil,
   };
 }
 
@@ -326,7 +127,7 @@ function makeNameLabel(text) {
     map: texture, transparent: true, depthWrite: false, toneMapped: false, opacity: 0,
   });
   const sprite = new THREE.Sprite(material);
-  const h = 0.185;
+  const h = 0.125;
   sprite.scale.set(h * (width / height), h, 1);
   sprite.renderOrder = 4;
   return sprite;
@@ -387,7 +188,7 @@ export class ChapelWorld {
     this.puffs = [];
     // One reusable warm light that each bead briefly lifts around the feet.
     this.glow = new THREE.PointLight(0xffcf92, 0, 6.0, 2);
-    this.glow.position.set(0, 0.55, 0);
+    this.glow.position.set(0, 0.36, 0);
     this.fx.add(this.glow);
 
     this.resize();
@@ -421,7 +222,7 @@ export class ChapelWorld {
       cast: false,
     });
     const label = makeNameLabel(name || '지나가는 이');
-    label.position.set(0, 1.92, 0);
+    label.position.set(0, AVATAR_METRICS.labelY, 0);
     character.root.add(label);
     const floorY = this.room && this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
     character.root.position.set(x, floorY, z);
@@ -605,7 +406,7 @@ export class ChapelWorld {
 
   /** A brief warm glow around the feet, as if each bead lit the stone. */
   beadGlow(x, z, strength = 1) {
-    this.glow.position.set(x, this.fxFloor(x, z) + 0.55, z);
+    this.glow.position.set(x, this.fxFloor(x, z) + 0.36, z);
     this.glow.intensity = Math.max(this.glow.intensity, 2.4 * strength);
   }
 
@@ -615,7 +416,7 @@ export class ChapelWorld {
     this.ripple(x, z, { size: 3.8, strength: 1.0, life: 2.2 });
     this.ripple(x, z, { size: 5.4, strength: 0.7, delay: 0.16, life: 2.5 });
     this.ripple(x, z, { size: 6.8, strength: 0.45, delay: 0.34, life: 2.8 });
-    this.glow.position.set(x, floor + 0.95, z);
+    this.glow.position.set(x, floor + 0.62, z);
     this.glow.intensity = Math.max(this.glow.intensity, 8.5);
 
     // a warm halo rising from the feet, then widening and fading
@@ -628,13 +429,13 @@ export class ChapelWorld {
       depthWrite: false,
       toneMapped: false,
     }));
-    halo.position.set(x, floor + 1.0, z);
+    halo.position.set(x, floor + 0.66, z);
     halo.scale.set(1.1, 1.1, 1);
     this.puff(halo, 3.1, (t) => {
       const e = 1 - Math.pow(1 - t, 2.2);
       const s = 1.1 + 4.6 * e;
       halo.scale.set(s, s, 1);
-      halo.position.y = floor + 1.0 + e * 1.15;
+      halo.position.y = floor + 0.66 + e * 0.85;
       halo.material.opacity = Math.sin(Math.PI * Math.min(1, t * 1.04)) * 0.72;
     });
 
@@ -802,7 +603,9 @@ export class ChapelWorld {
     const swing = Math.sin(phase) * 0.62 * walk * (1 - sit);
     const swing2 = Math.sin(phase + Math.PI) * 0.62 * walk * (1 - sit);
 
-    c.hips.position.y = THREE.MathUtils.lerp(0.9, 0.5, sit) + Math.sin(phase * 2) * 0.018 * walk * (1 - sit);
+    const standHip = c.standHipY || 0.36;
+    const sitHip = c.sitHipY || 0.47;
+    c.hips.position.y = THREE.MathUtils.lerp(standHip, sitHip, sit) + Math.sin(phase * 2) * 0.014 * walk * (1 - sit);
     c.spine.rotation.x = -0.03 + sit * 0.03 - pray * 0.03 - rosary * 0.02 - bow * 0.13;
     c.spine.rotation.y = Math.sin(phase) * 0.06 * walk * (1 - sit) + rosary * Math.sin(this.time * 0.9) * 0.022;
     // Each rosary bead: a small bow of the head, then the head lifts again.
@@ -812,8 +615,8 @@ export class ChapelWorld {
     for (const [key, sign] of [['L', 1], ['R', -1]]) {
       const leg = c.legs[key];
       const base = sign > 0 ? swing : swing2;
-      const hipX = base * (1 - sit) + sit * 1.45;
-      const kneeX = -(Math.max(0, -base) * 0.9) * (1 - sit) - sit * 1.42;
+      const hipX = base * (1 - sit) + sit * 1.5;
+      const kneeX = -(Math.max(0, -base) * 0.9) * (1 - sit) - sit * 1.62;
       leg.hip.rotation.x = hipX;
       leg.knee.rotation.x = kneeX;
       leg.hip.rotation.z = sign * 0.02 * (1 - sit);
@@ -841,14 +644,14 @@ export class ChapelWorld {
 
   snapCamera(x, z, facing) {
     const floor = this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
-    const dist = 5.6;
-    const pitch = 0.3;
+    const dist = 3.45;
+    const pitch = 0.28;
     this.cameraPos.set(
       x + Math.sin(facing) * dist * Math.cos(pitch),
-      floor + 1.12 + Math.sin(pitch) * dist + 0.15,
+      floor + AVATAR_METRICS.eyeY + Math.sin(pitch) * dist + 0.12,
       z + Math.cos(facing) * dist * Math.cos(pitch),
     );
-    this.lookTarget.set(x, floor + 1.12, z);
+    this.lookTarget.set(x, floor + AVATAR_METRICS.eyeY, z);
     this.camera.position.copy(this.cameraPos);
     this.camera.lookAt(this.lookTarget);
   }
@@ -860,13 +663,13 @@ export class ChapelWorld {
     const tilt = state.camTilt || 0;
     // The rosary keeps a wider, slightly higher view so the hands and the gold
     // ring on the stone around the feet stay in frame above the panel.
-    const dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(4.9, 2.9, prayCam), 4.05, rosaryCam);
-    const pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.3, 0.1, prayCam), 0.44, rosaryCam);
-    const eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.12, 1.18, prayCam), 1.28, rosaryCam);
+    const dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(3.45, 2.05, prayCam), 3.55, rosaryCam);
+    const pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.28, 0.1, prayCam), 0.48, rosaryCam);
+    const eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.72, 0.78, prayCam), 0.86, rosaryCam);
     const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
     // Tilting raises the gaze without lifting the camera, so the ceiling and the
     // pediment window come into view while walking through the nave.
-    const lookY = eyeY + tilt * 2.4 - rosaryCam * 0.5;
+    const lookY = eyeY + tilt * 1.7 - rosaryCam * 0.18;
     const target = new THREE.Vector3(state.x, floorY + lookY, state.z);
     const camYaw = state.camYaw + prayCam * 2.15 + rosaryCam * 2.15;
     const desired = new THREE.Vector3(
@@ -876,7 +679,7 @@ export class ChapelWorld {
     );
     if ((state.sit || 0) > 0.4 && prayCam > 0.01) {
       // seated prayer: look from just behind the pew so the pose and the altar beyond both read
-      const aisle = new THREE.Vector3((state.x || 0) * 0.6, target.y + 0.85, state.z + 2.15);
+      const aisle = new THREE.Vector3((state.x || 0) * 0.6, target.y + 0.42, state.z + 1.75);
       desired.lerp(aisle, prayCam);
       target.y -= prayCam * 0.12;
     }
@@ -886,7 +689,7 @@ export class ChapelWorld {
       desired.z = clamp(desired.z, b.minZ, b.maxZ);
     }
     const floor = this.room.floorHeight ? this.room.floorHeight(desired.x, desired.z) : 0;
-    desired.y = Math.max(desired.y, floor + 0.75);
+    desired.y = Math.max(desired.y, floor + 0.55);
     const k = 1 - Math.exp(-6.5 * dt);
     this.cameraPos.lerp(desired, k);
     this.lookTarget.lerp(target, 1 - Math.exp(-8 * dt));
