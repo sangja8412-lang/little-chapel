@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261130221452';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130221452';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130221452';
-import { createTextures } from './textures.js?v=261130221452';
+import THREE from './three-loader.js?v=261130221610';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130221610';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130221610';
+import { createTextures } from './textures.js?v=261130221610';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -686,6 +686,12 @@ export class ChapelWorld {
       floorY + eyeY + Math.sin(pitch) * dist + 0.15,
       target.z + Math.cos(camYaw) * dist * Math.cos(pitch),
     );
+    if (seated > 0.01) {
+      // 앉은 모습은 등받이 너머로 살짝 내려다봐야 보인다.
+      const k = seated * 0.92;
+      target.y = THREE.MathUtils.lerp(target.y, floorY + 0.62, k);
+      desired.y = THREE.MathUtils.lerp(desired.y, floorY + 2.0, k);
+    }
     const b = this.room.cameraBounds;
     if (b) {
       desired.x = clamp(desired.x, b.minX, b.maxX);
