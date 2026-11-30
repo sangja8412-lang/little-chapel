@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130222309';
+import THREE from './three-loader.js?v=261130222349';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -98,7 +98,7 @@ export function avatarLook(seed = 0) {
     skin: pick(rand, SKIN_TONES),
     accent: pick(rand, ACCENT_TONES),
     robe: pick(rand, ROBE_TONES),
-    veil: rand() < 0.6,
+    veil: rand() < 0.45,
     bun: rand() < 0.28,
     pins: rand() < 0.35,
     trims: rand() < 0.7,
