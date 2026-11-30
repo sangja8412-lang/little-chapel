@@ -1519,11 +1519,13 @@ export function buildCourtyard(scene, M, T) {
   const vestD = vestZ0 - vestZ1;
   b.box(3.9, 0.2, vestD, M.stoneFloor(3, 9, 0xbfb6a6), 0, -0.1, (vestZ0 + vestZ1) / 2, { cast: false });
   for (const side of [-1, 1]) {
-    b.box(0.24, 5.95, vestD, M.stone(3, 4, 0x8f8677), side * 1.86, 2.97, (vestZ0 + vestZ1) / 2);
+    b.box(0.24, 5.95, vestD, M.plaster(3, 6, 0xe6dcc6), side * 1.86, 2.97, (vestZ0 + vestZ1) / 2);
+    // 벽 하단 석재 걸레받이
+    b.box(0.26, 1.1, vestD, M.stone(4, 2, 0xc9bda8), side * 1.85, 0.55, (vestZ0 + vestZ1) / 2);
   }
-  b.box(3.98, 0.24, vestD, M.stone(3, 4, 0x7d7468), 0, 5.95, (vestZ0 + vestZ1) / 2, { cast: false });
+  b.box(3.98, 0.24, vestD, M.plaster(3, 8, 0xefe6d2), 0, 5.95, (vestZ0 + vestZ1) / 2, { cast: false });
   // 안쪽 들머리: 성전 안의 빛이 새어 나오는 벽과 그 앞에 놓인 장의자 실루엣
-  b.box(3.9, 5.95, 0.24, M.stone(3, 3, 0xb9af9d), 0, 2.97, vestZ1 - 0.12);
+  b.box(3.9, 5.95, 0.24, M.plaster(3, 4, 0xefe6d2), 0, 2.97, vestZ1 - 0.12);
   const glowMat = new THREE.MeshBasicMaterial({
     map: T.poolWarm, color: 0xffd8a2, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false,
   });
