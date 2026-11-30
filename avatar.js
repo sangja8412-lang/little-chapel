@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130223045';
+import THREE from './three-loader.js?v=261130223221';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -326,6 +326,16 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     crown.scale.set(1.02, 1.0, 1.03);
     crown.castShadow = false;
     headPivot.add(crown);
+
+    // 앞쪽을 비워 둔 베일은 정수리 한가운데가 트여 머리카락이 보인다. 작은 덮개로 마저 덮는다.
+    const topCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.213, 20, 6, 0, Math.PI * 2, 0, Math.PI * 0.16),
+      mats.veil,
+    );
+    topCap.position.copy(crown.position);
+    topCap.scale.copy(crown.scale);
+    topCap.castShadow = false;
+    headPivot.add(topCap);
 
     const drape = new THREE.Mesh(
       new THREE.CylinderGeometry(0.152, 0.212, 0.34, 22, 1, true, Math.PI + 1.75, Math.PI * 2 - 3.5),
