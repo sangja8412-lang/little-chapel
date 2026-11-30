@@ -335,6 +335,47 @@ export class ChapelAudio {
     this.strike([1, 2, 3.02], 1318.51, 0.042, 2.0, [1, 0.2, 0.06], 0.16);
   }
 
+  /** 성수에 손을 담그는 소리 — 물그릇을 스치는 짧은 물결과 물방울 몇 방울. */
+  water() {
+    if (!this.ctx || !this.enabled) return;
+    const ctx = this.ctx;
+    if (ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(0.6);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1500, now);
+    bp.frequency.exponentialRampToValueAtTime(680, now + 0.42);
+    bp.Q.value = 1.1;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.05, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.master);
+    g.connect(this.send);
+    src.start(now);
+    src.stop(now + 0.55);
+    [0, 0.09, 0.17].forEach((offset, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      const base = 1150 - i * 130;
+      osc.frequency.setValueAtTime(base, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.55, now + offset + 0.09);
+      const dg = ctx.createGain();
+      dg.gain.setValueAtTime(0.0001, now + offset);
+      dg.gain.linearRampToValueAtTime(0.028 - i * 0.006, now + offset + 0.008);
+      dg.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.12);
+      osc.connect(dg);
+      dg.connect(this.master);
+      dg.connect(this.send);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.14);
+    });
+  }
+
   candle() {
     if (!this.ctx || !this.enabled) return;
     const ctx = this.ctx;

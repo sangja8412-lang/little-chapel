@@ -57,8 +57,10 @@
   "featureList": [
     "성당 마당·성당 안·성모동산 3D 산책",
     "장의자에 앉아 바치는 기도",
+    "입구 성수대에서 성수 찍고 성호 긋기",
+    "옆 통로 십자가의 길 묵상(제1·제5·제11·제14처)",
+    "봉헌한 초가 다음 방문에도 같은 자리에 남음",
     "성모동산 묵주기도(한 단)",
-    "촛불 봉헌과 종소리",
     "기도 기록 저장"
   ],
   "author": {
@@ -71,7 +73,7 @@
   }
 }
 </script>
-<link rel="stylesheet" href="style.css?v=261201005704">
+<link rel="stylesheet" href="style.css?v=261201025613">
 <!-- Google Analytics (GA4) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-1D3CYNETT8"></script>
 <script>
@@ -111,6 +113,14 @@ gtag('config', 'G-1D3CYNETT8');
     <div id="prayerCard" class="glass prayer-card" hidden>
       <span class="prayer-cross" aria-hidden="true">✝</span>
       <p id="prayerText"></p>
+    </div>
+
+    <div id="mediCard" class="glass medi-card" hidden>
+      <button id="mediClose" class="medi-close" aria-label="묵상 닫기">✕</button>
+      <span class="medi-cross" aria-hidden="true">✝</span>
+      <h3 id="mediTitle" class="medi-title"></h3>
+      <p id="mediText" class="medi-text"></p>
+      <span class="medi-foot">옆 통로를 따라 걸으면 다음 처가 보여요</span>
     </div>
 
     <button id="chip" class="glass chip" hidden>
@@ -172,6 +182,6 @@ gtag('config', 'G-1D3CYNETT8');
     </div>
   </div>
 </div>
-<script type="module" src="app.js?v=261201005704"></script>
+<script type="module" src="app.js?v=261201025613"></script>
 </body>
 </html>

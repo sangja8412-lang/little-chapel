@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201002417';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201002417';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201002417';
-import { createTextures } from './textures.js?v=261201002417';
+import THREE from './three-loader.js?v=261201025613';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201025613';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201025613';
+import { createTextures } from './textures.js?v=261201025613';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -18,6 +18,53 @@ function bowCurve(t) {
   if (u < 0.3) return smooth(u / 0.3);
   if (u < 0.62) return 1;
   return 1 - smooth((u - 0.62) / 0.38);
+}
+
+/* --------------------- 성수 · 성호 긋기 · 묵상 자세 ---------------------- */
+
+/** 성수에 손을 담그는 자세 — 오른팔을 내밀고 몸을 살짝 숙인다. */
+const DIP_POSE = { shX: 0.42, shZ: -0.5, elX: 0.5, spine: 0.16, head: 0.24, roll: 0, turn: 0.06 };
+
+/**
+ * 성호 긋기: 이마 → 가슴 → 왼어깨 → 오른어깨 → 제자리.
+ * 각 줄은 [진행도, 어깨 x, 어깨 z, 팔꿈치 x, 허리, 고개, 몸 기우림, 고개 돌림].
+ * 팔이 짧은 치비라 손은 몸통 앞 가운데까지 밖에 닿지 않는다 — 몸과 고개가 따라가
+ * 동작이 또렷하게 읽히도록 각도를 맞췄다(손 위치를 실제로 재어서 정한 값).
+ */
+const BLESS_KEYS = [
+  [0.0, 0.0, -0.04, 0.08, 0.0, 0.0, 0.0, 0.0],
+  [0.1, 2.49, -0.24, 0.02, -0.02, 0.3, -0.03, 0.1],
+  [0.22, 2.46, -0.26, 0.05, -0.02, 0.3, -0.03, 0.1],
+  [0.3, 1.72, -0.78, 0.04, 0.03, 0.1, 0.0, 0.0],
+  [0.42, 1.7, -0.8, 0.06, 0.03, 0.1, 0.0, 0.0],
+  [0.5, 1.58, -0.92, 0.3, 0.0, 0.06, 0.1, -0.12],
+  [0.62, 1.56, -0.94, 0.32, 0.0, 0.06, 0.1, -0.12],
+  [0.7, 0.52, -0.3, 1.7, -0.02, 0.06, -0.06, 0.12],
+  [0.82, 0.5, -0.3, 1.72, -0.02, 0.06, -0.06, 0.12],
+  [1.0, 0.0, -0.04, 0.08, 0.0, 0.0, 0.0, 0.0],
+];
+
+/** 성호 긋기의 진행도(0~1)에 해당하는 오른팔·몸통 각도. */
+function blessPose(p) {
+  const t = clamp(p, 0, 1);
+  for (let i = 0; i < BLESS_KEYS.length - 1; i += 1) {
+    const a = BLESS_KEYS[i];
+    const b = BLESS_KEYS[i + 1];
+    if (t <= b[0]) {
+      const u = smooth(clamp((t - a[0]) / Math.max(0.0001, b[0] - a[0]), 0, 1));
+      return {
+        shX: a[1] + (b[1] - a[1]) * u,
+        shZ: a[2] + (b[2] - a[2]) * u,
+        elX: a[3] + (b[3] - a[3]) * u,
+        spine: a[4] + (b[4] - a[4]) * u,
+        head: a[5] + (b[5] - a[5]) * u,
+        roll: a[6] + (b[6] - a[6]) * u,
+        turn: a[7] + (b[7] - a[7]) * u,
+      };
+    }
+  }
+  const last = BLESS_KEYS[BLESS_KEYS.length - 1];
+  return { shX: last[1], shZ: last[2], elX: last[3], spine: last[4], head: last[5], roll: last[6], turn: last[7] };
 }
 
 /**
@@ -191,7 +238,7 @@ export class ChapelWorld {
     this.M = createMaterials(T);
     this.rooms = [
       buildCourtyard(new THREE.Scene(), this.M, T),
-      buildInterior(new THREE.Scene(), this.M, T, options.candles || 0),
+      buildInterior(new THREE.Scene(), this.M, T, options.candles || []),
       buildGarden(new THREE.Scene(), this.M, T),
     ];
     this.character = buildCharacter(T);
@@ -211,7 +258,6 @@ export class ChapelWorld {
     this.roomIndex = 0;
     this.scene = null;
     this.room = null;
-    this.candleCount = Math.min(12, options.candles || 0);
     this.time = 0;
     // 카메라가 장애물을 만나면 굽히는 거리·각도. 부드럽게 되돌아오도록 따로 둔다.
     this.camDist = 3.7;
@@ -345,8 +391,8 @@ export class ChapelWorld {
       ...character,
       label,
       walkPhase: Math.random() * 6.28,
-      sim: { x, z, facing, sit: 0, pray: 0, rosary: 0, reach: 0, wave: 0 },
-      want: { x, z, facing, sit: 0, pray: 0, rosary: 0, reach: 0 },
+      sim: { x, z, facing, sit: 0, pray: 0, rosary: 0, reach: 0, dip: 0, bless: 0, medi: 0, wave: 0 },
+      want: { x, z, facing, sit: 0, pray: 0, rosary: 0, reach: 0, dip: 0, bless: 0, medi: 0 },
       speed: 0,
       walking: false,
       wave: 0,
@@ -410,7 +456,7 @@ export class ChapelWorld {
   updateLocalLabel(dt, state) {
     if (!this.localLabel) return;
     const mat = this.localLabel.material;
-    const close = Math.max(state.prayCam || 0, state.rosaryCam || 0);
+    const close = Math.max(state.prayCam || 0, state.rosaryCam || 0, state.blessCam || 0);
     const want = 0.9 * (1 - Math.min(1, close * 1.3));
     mat.opacity += (want - mat.opacity) * Math.min(1, dt * 5);
     this.localLabel.visible = mat.opacity > 0.02;
@@ -445,6 +491,9 @@ export class ChapelWorld {
       remote.want.pray = peer.pray || 0;
       remote.want.rosary = peer.rosary || 0;
       remote.want.reach = peer.reach || 0;
+      remote.want.dip = peer.dip || 0;
+      remote.want.bless = peer.bless || 0;
+      remote.want.medi = peer.medi || 0;
       if (typeof peer.beads === 'number' && peer.beads !== remote.beads) {
         if (remote.beads >= 0 && peer.beads > remote.beads) remote.bowTime = 0;
         remote.beads = peer.beads;
@@ -462,6 +511,12 @@ export class ChapelWorld {
       remote.sim.pray += (remote.want.pray - remote.sim.pray) * kSlow;
       remote.sim.rosary += (remote.want.rosary - remote.sim.rosary) * kSlow;
       remote.sim.reach += (remote.want.reach - remote.sim.reach) * kSlow;
+      remote.sim.dip += (remote.want.dip - remote.sim.dip) * kSlow;
+      remote.sim.medi += (remote.want.medi - remote.sim.medi) * kSlow;
+      // 성호 동작은 진행도(0~1)를 그대로 따라가야 손이 제자리로 돌아온다.
+      remote.sim.bless = remote.want.bless > 0.0001 || remote.sim.bless > 0.0001
+        ? remote.sim.bless + (remote.want.bless - remote.sim.bless) * Math.min(1, dt * 14)
+        : 0;
       remote.speed = remote.speed * 0.82 + (moved / Math.max(dt, 0.001)) * 0.18;
       remote.walking = remote.speed > 0.35;
       remote.walkPhase += dt * (remote.walking ? 7.2 : 0);
@@ -480,6 +535,9 @@ export class ChapelWorld {
         pray: clamp(remote.sim.pray, 0, 1),
         rosary: clamp(remote.sim.rosary, 0, 1),
         reach: clamp(remote.sim.reach, 0, 1),
+        dip: clamp(remote.sim.dip, 0, 1),
+        bless: clamp(remote.sim.bless, 0, 1),
+        medi: clamp(remote.sim.medi, 0, 1),
         bow,
         wave: remote.wave,
       }, remote.walkPhase);
@@ -689,28 +747,112 @@ export class ChapelWorld {
     return { x: point.x, z: point.z };
   }
 
-  addCandle() {
-    const room = this.rooms[1];
-    if (!room.candleSlots) return false;
-    const spot = room.candleSlots[this.candleCount];
-    if (!spot) return false;
-    const group = new THREE.Group();
-    group.position.set(spot.x, spot.y + 0.06, spot.z);
-    const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.13, 8), this.M.wax(0xf3e3c6));
-    wax.position.y = 0;
-    group.add(wax);
-    room.scene.add(group);
-    // reuse the builder's flame creation through a tiny local helper
-    const mat = new THREE.SpriteMaterial({
-      map: this.T.flame, color: 0xffc06a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95,
-    });
-    const sprite = new THREE.Sprite(mat);
-    sprite.position.set(spot.x, spot.y + 0.16, spot.z);
-    sprite.scale.set(0.095, 0.18, 1);
-    room.scene.add(sprite);
-    room.flames.push({ sprite, light: null, seed: Math.random() * 100, base: sprite.scale.clone(), lightBase: 0 });
-    this.candleCount += 1;
+  /** 누를 수 있는 물건(성수대·십자가의 길 액자)을 화면에서 직접 찾는다. */
+  pickStation(clientX, clientY) {
+    if (!this.room || !this.room.tappables || !this.room.tappables.length) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.camera);
+    const hits = ray.intersectObjects(this.room.tappables, true);
+    for (const hit of hits) {
+      if (hit.distance > 16) break;
+      let node = hit.object;
+      while (node) {
+        if (node.userData && node.userData.stationId) return node.userData.stationId;
+        node = node.parent;
+      }
+    }
+    return null;
+  }
+
+  /* ------------------------------ candles ------------------------------- */
+
+  /** 촛대에 비어 있는 첫 자리. 열두 자리가 모두 차면 null. */
+  nextCandleSlot() {
+    const units = (this.rooms[1] && this.rooms[1].candleUnits) || [];
+    for (let i = 0; i < units.length; i += 1) {
+      if (!units[i].group.visible) return i;
+    }
+    return null;
+  }
+
+  /** 이미 켜져 있는 초에 '내 초' 표시만 다시 덧붙인다. */
+  markCandle(slot) {
+    const unit = this.rooms[1] && this.rooms[1].candleUnits && this.rooms[1].candleUnits[slot];
+    if (!unit) return false;
+    unit.ring.visible = true;
+    unit.glow.visible = true;
     return true;
+  }
+
+  /** 한 자리의 초를 밝힌다. 이미 불이 붙어 있으면 false. */
+  lightCandleSlot(slot, { mine = true } = {}) {
+    const unit = this.rooms[1] && this.rooms[1].candleUnits && this.rooms[1].candleUnits[slot];
+    if (!unit) return false;
+    if (!unit.group.visible) unit.group.visible = true;
+    if (mine) this.markCandle(slot);
+    this.lastCandleSlot = slot;
+    return true;
+  }
+
+  /** 예전 이름 — 다음 빈 자리에 내 초를 밝힌다. */
+  addCandle(slot) {
+    const target = typeof slot === 'number' ? slot : this.nextCandleSlot();
+    if (target === null || target === undefined) return false;
+    return this.lightCandleSlot(target, { mine: true });
+  }
+
+  /** 성수에 손을 담갔을 때의 잔물결과 물방울. */
+  waterDip(x, z, y = 0.6) {
+    const floor = this.fxFloor(x, z);
+    this.ripple(x, z, { size: 1.15, strength: 0.5, life: 1.4 });
+    this.waterDrops(x, y, z, { count: 14, spread: 0.34, up: 0.55, color: 0xdff0ff });
+    this.glow.position.set(x, floor + 0.7, z);
+    this.glow.intensity = Math.max(this.glow.intensity, 1.6);
+  }
+
+  /** 손끝에서 떨어지는 물방울 — 성호를 그을 때 손에 남은 성수. */
+  waterDrops(x, y, z, { count = 12, spread = 0.3, up = 0.4, color = 0xcfe6ff } = {}) {
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+    const seeds = [];
+    for (let i = 0; i < count; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * spread;
+      positions[i * 3] = Math.cos(a) * r;
+      positions[i * 3 + 1] = 0;
+      positions[i * 3 + 2] = Math.sin(a) * r;
+      seeds.push({ vy: 0.5 + Math.random() * up, delay: Math.random() * 0.35, drift: 0.1 + Math.random() * 0.16 });
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.05,
+      map: this.T.glow,
+      color,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+      toneMapped: false,
+    });
+    const points = new THREE.Points(geo, mat);
+    points.position.set(x, y, z);
+    this.puff(points, 1.5, (t, dt) => {
+      const arr = geo.attributes.position.array;
+      for (let i = 0; i < count; i += 1) {
+        const s = seeds[i];
+        if (t * 1.5 < s.delay) continue;
+        arr[i * 3 + 1] -= s.vy * dt;
+        arr[i * 3] += Math.sin(t * 8 + i) * s.drift * dt;
+      }
+      geo.attributes.position.needsUpdate = true;
+      mat.opacity = 0.85 * (1 - t);
+    });
   }
 
   updateCharacter(dt, state) {
@@ -742,6 +884,12 @@ export class ChapelWorld {
     const bow = state.bow || 0;
     const reach = state.reach || 0;
     const wave = state.wave || 0;
+    const dip = clamp(state.dip || 0, 0, 1);
+    const blessP = clamp(state.bless || 0, 0, 1);
+    const blessOn = blessP > 0.0001;
+    const medi = clamp(state.medi || 0, 0, 1);
+    const ritual = blessOn ? blessPose(blessP) : (dip > 0.001 ? DIP_POSE : null);
+    const ritualW = blessOn ? 1 : dip;
     const devot = Math.min(1, pray + rosary);
     const breath = Math.sin(this.time * 1.6) * 0.5 + 0.5;
 
@@ -758,6 +906,18 @@ export class ChapelWorld {
     // Each rosary bead: a small bow of the head, then the head lifts again.
     c.headPivot.rotation.x = pray * 0.3 - rosary * 0.05 - bow * 0.44 + Math.sin(this.time * 1.1) * 0.012;
     c.headPivot.rotation.y = Math.sin(this.time * 0.4) * 0.05 * (1 - devot);
+    // 성수에 손을 담그거나 성호를 그을 때는 몸통과 고개가 함께 따라간다.
+    if (ritual) {
+      c.spine.rotation.x += ritual.spine * ritualW;
+      c.spine.rotation.z = ritual.roll * ritualW;
+      c.headPivot.rotation.x += ritual.head * ritualW;
+      c.headPivot.rotation.y += ritual.turn * ritualW;
+    } else {
+      c.spine.rotation.z = 0;
+    }
+    // 십자가의 길 앞에서 묵상할 때는 고개를 조용히 숙인다.
+    c.headPivot.rotation.x -= medi * 0.32;
+    c.spine.rotation.x -= medi * 0.05;
 
     for (const [key, sign] of [['L', 1], ['R', -1]]) {
       const leg = c.legs[key];
@@ -785,6 +945,16 @@ export class ChapelWorld {
       arm.elbow.rotation.y = sign * clasp * -0.26;
       arm.hand.rotation.x = devot * 0.25 + bow * 0.2;
       arm.hand.rotation.z = greet * Math.sin(this.time * 9) * 0.3;
+      // 성수·성호 동작: 오른팔만 따로 목표 자세로 보간한다.
+      if (key === 'R' && ritual) {
+        const w = clamp(ritualW, 0, 1);
+        arm.shoulder.rotation.x += (ritual.shX - arm.shoulder.rotation.x) * w;
+        arm.shoulder.rotation.z += (ritual.shZ - arm.shoulder.rotation.z) * w;
+        arm.elbow.rotation.x += (ritual.elX - arm.elbow.rotation.x) * w;
+        arm.elbow.rotation.y += (0 - arm.elbow.rotation.y) * w;
+        arm.hand.rotation.x += (0.12 - arm.hand.rotation.x) * w;
+        arm.hand.rotation.z += (0 - arm.hand.rotation.z) * w;
+      }
     }
     c.torso.scale.y = 1 + breath * 0.012 + devot * 0.01;
     // 앉으면 치마가 골반을 축으로 무릎 위로 접혀 앞으로 펼쳐진다.
@@ -823,6 +993,20 @@ export class ChapelWorld {
     let dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(3.7, 2.2, prayCam), 3.6, rosaryCam);
     let pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.22, 0.1, prayCam), 0.38, rosaryCam);
     let eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.96, 0.98, prayCam), 1.02, rosaryCam);
+    // 성수·성호 동작은 손이 보이도록 앞에서 조금 높이 내려다본다.
+    const blessCam = clamp(state.blessCam || 0, 0, 1);
+    if (blessCam > 0.001) {
+      dist = THREE.MathUtils.lerp(dist, 3.15, blessCam);
+      pitch = THREE.MathUtils.lerp(pitch, 0.44, blessCam);
+      eyeY = THREE.MathUtils.lerp(eyeY, 0.98, blessCam);
+    }
+    // 십자가의 길 묵상: 장의자 너머 성전 안쪽에서, 벽의 액자까지 함께 담는다.
+    const mediCam = clamp(state.medi || 0, 0, 1);
+    if (mediCam > 0.001) {
+      dist = THREE.MathUtils.lerp(dist, 3.35, mediCam);
+      pitch = THREE.MathUtils.lerp(pitch, 0.55, mediCam);
+      eyeY = THREE.MathUtils.lerp(eyeY, 0.95, mediCam);
+    }
     // 앉으면 무릎과 모은 손이 함께 담기도록 시선을 조금 내리고 카메라를 당긴다.
     const seated = clamp(state.sit || 0, 0, 1);
     if (seated > 0.01) {
@@ -862,7 +1046,8 @@ export class ChapelWorld {
     const b = this.room.cameraBounds;
     const blockers = this.room.blockers || [];
     // 장애물에 막히면 각도를 조금씩 비켜 가며 가장 잘 보이는 자리를 고른다.
-    const swing = seated > 0.01 ? 1 : 1 - Math.max(prayCam, rosaryCam) * 0.6;
+    // 묵상할 때는 액자를 정면에 두도록 비켜 서기를 멈춘다.
+    const swing = seated > 0.01 ? 1 : (1 - Math.max(prayCam, rosaryCam) * 0.6) * (1 - mediCam);
     const offsets = [0, 0.32, -0.32, 0.66, -0.66, 1.05, -1.05, 1.55, -1.55];
     const cos = Math.cos(pitch);
     const sin = Math.sin(pitch);

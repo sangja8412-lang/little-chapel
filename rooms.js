@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201002417';
-import { repeat } from './textures.js?v=261201002417';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201002417';
-import { buildSurroundings } from './surroundings.js?v=261201002417';
+import THREE from './three-loader.js?v=261201025613';
+import { repeat } from './textures.js?v=261201025613';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201025613';
+import { buildSurroundings } from './surroundings.js?v=261201025613';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -278,6 +278,7 @@ class Builder {
     this.flames = [];
     this.anim = [];
     this.markers = [];
+    this.tappables = [];
   }
 
   add(geo, mat, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast = true, receive = true, parent = null, name = '' } = {}) {
@@ -317,6 +318,14 @@ class Builder {
 
   station(id, label, kind, x, z, radius, extra = {}) {
     this.stations.push({ id, label, kind, x, z, radius, ...extra });
+  }
+
+  /** 화면에서 직접 눌러 찾아갈 수 있는 물건 (성수대·십자가의 길 액자). */
+  tapable(object, stationId) {
+    object.userData.stationId = stationId;
+    object.traverse((node) => { node.userData.stationId = stationId; });
+    this.tappables.push(object);
+    return object;
   }
 
   flame(x, y, z, { scale = 1, light = null, seed = Math.random() * 100, color = 0xffc06a } = {}) {
@@ -1255,6 +1264,9 @@ function buildChandeliers(b, spots, ceilY) {
 
 /* 성수대 — 대리석 받침과 물그릇, 놋쇠 십자 */
 function holyWaterFont(b, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  b.group.add(g);
   const marble = b.M.marbleWhite(1, 1);
   const profile = [
     [0.0, 0.0], [0.2, 0.0], [0.24, 0.04], [0.22, 0.1], [0.14, 0.12],
@@ -1262,20 +1274,233 @@ function holyWaterFont(b, x, z) {
     [0.36, 0.74], [0.3, 0.72], [0.26, 0.66], [0.24, 0.6],
   ].map(([r, y]) => new THREE.Vector2(r, y));
   const bowl = new THREE.Mesh(new THREE.LatheGeometry(profile, 26), marble);
-  bowl.position.set(x, 0, z);
   bowl.castShadow = true;
   bowl.receiveShadow = true;
-  b.group.add(bowl);
+  g.add(bowl);
   const water = new THREE.Mesh(new THREE.CircleGeometry(0.28, 20), b.M.water());
   water.rotation.x = -Math.PI / 2;
-  water.position.set(x, 0.6, z);
-  b.group.add(water);
+  water.position.y = 0.6;
+  g.add(water);
+  // 물빛이 은은하게 도는 자리
+  const sheen = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: b.T.glow, color: 0xbfe4ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.3,
+  }));
+  sheen.position.set(0, 0.66, 0);
+  sheen.scale.set(0.62, 0.62, 1);
+  g.add(sheen);
+  b.anim.push((t) => { sheen.material.opacity = 0.22 + 0.1 * Math.sin(t * 1.3); });
   // 놋쇠 십자
-  b.box(0.03, 0.26, 0.03, b.M.brass(0xe0bb74), x, 0.9, z);
-  b.box(0.16, 0.03, 0.03, b.M.brass(0xe0bb74), x, 0.97, z);
-  b.cyl(0.06, 0.08, 0.04, 10, b.M.brass(0xd0a85f), x, 0.76, z);
+  const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.03), b.M.brass(0xe0bb74));
+  crossV.position.y = 0.9;
+  g.add(crossV);
+  const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.03), b.M.brass(0xe0bb74));
+  crossH.position.y = 0.97;
+  g.add(crossH);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.04, 10), b.M.brass(0xd0a85f));
+  collar.position.y = 0.76;
+  g.add(collar);
   b.circle(x, z, 0.5);
+  return g;
 }
+
+/* --------------------- 십자가의 길 (Way of the Cross) --------------------- */
+
+/** 옆 통로 기둥에 거는 네 처 — 제목과 짧은 묵상. */
+export const WAY_OF_CROSS = [
+  {
+    num: 1,
+    roman: 'I',
+    title: '예수님께서 사형 선고를 받으심',
+    side: -1,
+    z: 6.0,
+    text: '아무 잘못도 없으신 분이 사람들의 목소리 앞에 서셨습니다.\n오늘 나도 누군가를 너무 쉽게 판단하지는 않았는지 조용히 돌아봅니다.',
+  },
+  {
+    num: 5,
+    roman: 'V',
+    title: '시몬이 예수님의 십자가를 대신 지심',
+    side: -1,
+    z: -4.0,
+    text: '지나가던 시몬이 억지로 진 십자가는 끝내 그를 바꾸어 놓았습니다.\n누군가의 무거운 하루를 조금 덜어 주는 일은 이렇게 뜻밖에 시작됩니다.',
+  },
+  {
+    num: 11,
+    roman: 'XI',
+    title: '예수님께서 십자가에 못 박히심',
+    side: 1,
+    z: -4.0,
+    text: '두 팔을 벌리신 채 마지막까지 사랑을 내어 주셨습니다.\n미처 다 하지 못한 사랑을 떠올리며, 오늘 남은 한 걸음을 조용히 봉헌합니다.',
+  },
+  {
+    num: 14,
+    roman: 'XIV',
+    title: '예수님께서 무덤에 묻히심',
+    side: 1,
+    z: 6.0,
+    text: '돌이 닫히고 모든 것이 끝난 것처럼 보인 순간에도, 그 자리는 끝이 아니었습니다.\n내 마음의 닫힌 돌 하나가 열리는 기다림을 청합니다.',
+  },
+];
+
+/** 처의 그림 — 따뜻한 저녁빛 위에 십자가(제14처는 무덤)와 로마 숫자를 그린다. */
+function wayOfCrossPicture(num, roman) {
+  const w = 512;
+  const h = 700;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const rand = mulberryLocal(71 + num * 13);
+
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#d3dae4');
+  sky.addColorStop(0.34, '#e9d9b8');
+  sky.addColorStop(0.68, '#d3b083');
+  sky.addColorStop(1, '#8d6a45');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // 언덕 실루엣
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.8);
+  for (let i = 0; i <= 10; i += 1) {
+    ctx.lineTo((i / 10) * w, h * 0.8 - Math.sin(i * 1.7 + num) * 26 - rand() * 12);
+  }
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(116, 90, 62, 0.62)';
+  ctx.fill();
+
+  // 십자가(무덤) 뒤의 따뜻한 빛
+  const halo = ctx.createRadialGradient(w * 0.5, h * 0.4, 14, w * 0.5, h * 0.4, w * 0.8);
+  halo.addColorStop(0, 'rgba(255, 249, 226, 0.92)');
+  halo.addColorStop(0.42, 'rgba(255, 226, 172, 0.34)');
+  halo.addColorStop(1, 'rgba(255, 208, 150, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, w, h);
+
+  if (num === 14) {
+    // 무덤: 바위에 뚫린 아치와 옆으로 누인 십자가
+    ctx.fillStyle = 'rgba(126, 102, 78, 0.9)';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.32, h * 0.78);
+    ctx.lineTo(w * 0.32, h * 0.5);
+    ctx.quadraticCurveTo(w * 0.5, h * 0.33, w * 0.68, h * 0.5);
+    ctx.lineTo(w * 0.68, h * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(116, 84, 42, 0.85)';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(58, 44, 34, 0.92)';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.37, h * 0.78);
+    ctx.lineTo(w * 0.37, h * 0.55);
+    ctx.quadraticCurveTo(w * 0.5, h * 0.42, w * 0.63, h * 0.55);
+    ctx.lineTo(w * 0.63, h * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.save();
+    ctx.translate(w * 0.52, h * 0.86);
+    ctx.rotate(-0.42);
+    ctx.fillStyle = 'rgba(96, 62, 36, 0.95)';
+    ctx.fillRect(-7, -120, 14, 200);
+    ctx.fillRect(-48, -74, 96, 13);
+    ctx.restore();
+  } else {
+    // 십자가: 진한 목재, 가장자리에 가는 금빛
+    const cx = w * 0.5 + (num === 5 ? 26 : 0);
+    const top = h * 0.2;
+    const base = h * 0.8;
+    ctx.fillStyle = 'rgba(86, 56, 34, 0.95)';
+    ctx.fillRect(cx - 12, top, 24, base - top);
+    ctx.fillRect(cx - 92, top + h * 0.19, 184, 22);
+    ctx.strokeStyle = 'rgba(150, 104, 48, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(cx - 12, top, 24, base - top);
+    ctx.strokeRect(cx - 92, top + h * 0.19, 184, 22);
+    // 십자가 아래 무릎 꿇은 이의 작은 모습
+    ctx.fillStyle = 'rgba(252, 244, 224, 0.92)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 56, base - 18, 20, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx - 56, base - 56, 13, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 가장자리 어둡게
+  const vig = ctx.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.8);
+  vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vig.addColorStop(1, 'rgba(96, 72, 44, 0.34)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+
+  // 로마 숫자 — 밝은 카르투슈 위에
+  ctx.fillStyle = 'rgba(252, 245, 228, 0.8)';
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h - 78, 78, 44, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(108, 74, 34, 0.95)';
+  ctx.font = '600 58px ui-serif, Georgia, "Nanum Myeongjo", serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(roman, w / 2, h - 58);
+  ctx.strokeStyle = 'rgba(150, 108, 52, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.38, h - 40);
+  ctx.lineTo(w * 0.62, h - 40);
+  ctx.stroke();
+
+  // 종이 결 같은 작은 점들
+  for (let i = 0; i < 420; i += 1) {
+    ctx.fillStyle = `rgba(255, 240, 214, ${0.02 + rand() * 0.05})`;
+    ctx.fillRect(rand() * w, rand() * h, 2, 2);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** 기둥 안쪽 면에 거는 작은 금테 액자. */
+function wayOfCrossFrame(b, { side, z, num, roman, y = 1.95 }) {
+  const g = new THREE.Group();
+  g.position.set(side * 7.79, y, z);
+  g.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+  b.group.add(g);
+  const W = 0.6;
+  const H = 0.84;
+  // 금테는 액자 전체를 덮는 얇은 패널 — 그림이 그 가운데를 가려 테두리만 남는다.
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.05), b.M.gold());
+  frame.position.z = 0.025;
+  frame.castShadow = true;
+  g.add(frame);
+  const tex = wayOfCrossPicture(num, roman);
+  const picture = new THREE.Mesh(
+    new THREE.PlaneGeometry(W - 0.14, H - 0.14),
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: 0xffffff,
+      emissiveMap: tex,
+      emissiveIntensity: 0.22,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+  );
+  picture.position.z = 0.052;
+  g.add(picture);
+  // 액자에서 흘러나오는 은은한 빛
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: b.T.halo, color: 0xffd9a4, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.12,
+  }));
+  glow.position.z = 0.22;
+  glow.scale.set(1.15, 1.5, 1);
+  g.add(glow);
+  return g;
+}
+
 
 /* 독서대(앰보) — 계단 위에 세운 목조 경사면과 펼친 복음서 */
 function ambo(b, x, z, ry = 0, y = 0) {
@@ -1906,7 +2131,7 @@ export function buildCourtyard(scene, M, T) {
 
 /* -------------------------------- interior ------------------------------- */
 
-export function buildInterior(scene, M, T, candleCount = 0) {
+export function buildInterior(scene, M, T, savedCandles = []) {
   const b = new Builder(scene, M, T);
   const W = 9;
   const Z0 = -15;
@@ -2050,16 +2275,35 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     motes.geometry.attributes.position.needsUpdate = true;
   });
 
-  // white square piers along the nave
+  // white square piers along the nave — 벽에 붙은 기둥처럼 살짝 밖으로 물려
+  // 장의자와 기둥 사이에 사람이 걸어 다닐 수 있는 옆 통로를 낸다.
   for (const z of [-9.0, -4.0, 1.0, 6.0, 11.0]) {
     for (const side of [-1, 1]) {
-      const x = side * 7.75;
+      const x = side * 8.18;
       b.box(0.72, 8.9, 0.72, M.plaster(1, 8, 0xf8f4ea), x, 4.45, z);
       b.box(0.94, 0.22, 0.94, M.plaster(1, 1, 0xf8f4ea), x, 0.11, z);
       b.box(0.88, 0.28, 0.88, M.plaster(1, 1, 0xfbf8f0), x, 8.74, z);
       b.box(1.0, 0.12, 1.0, M.plaster(1, 1, 0xfbf8f0), x, 8.94, z);
-      b.circle(x, z, 0.52);
+      b.circle(x, z, 0.5);
     }
+  }
+
+  /* --- 옆 통로 기둥에 거는 십자가의 길 액자 네 점 --- */
+  for (const station of WAY_OF_CROSS) {
+    const id = `way-${station.num}`;
+    const frame = wayOfCrossFrame(b, { side: station.side, z: station.z, num: station.num, roman: station.roman });
+    b.tapable(frame, id);
+    const sx = station.side * 7.0;
+    b.station(id, `제${station.num}처 · 묵상 보기`, 'way', sx, station.z, 2.0, {
+      icon: '✝️',
+      num: station.num,
+      roman: station.roman,
+      title: station.title,
+      text: station.text,
+      frameX: station.side * 7.79,
+      frameZ: station.z,
+    });
+    b.ring(sx, station.z, 0.74, 0xffdca4, 0.26);
   }
 
   // bright cream gabled ceiling with a white ridge beam
@@ -2397,7 +2641,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   }
   isc.flush(b.group, { cast: false, receive: true });
   // a pair of candle racks at the front right
-  const rackX = 6.35;
+  const rackX = 6.05;
   const rackZ = -6.9;
   const rack = new THREE.Group();
   rack.position.set(rackX, 0, rackZ);
@@ -2430,8 +2674,8 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   candleRackLight.position.set(rackX, 1.35, rackZ);
   scene.add(candleRackLight);
   b.anim.push((t) => { candleRackLight.intensity = 7.4 + Math.sin(t * 3.1) * 0.7 + Math.sin(t * 7.7) * 0.3; });
-  b.station('candle', '초 봉헌', 'candle', rackX - 1.1, rackZ, 2.6, { icon: '🕯️' });
-  b.ring(rackX - 1.2, rackZ, 0.85, 0xffc98a, 0.36);
+  b.station('candle', '초 봉헌', 'candle', rackX - 1.8, rackZ, 2.9, { icon: '🕯️' });
+  b.ring(rackX - 1.9, rackZ, 0.85, 0xffc98a, 0.36);
 
   // confessional (back left)
   const confX = -6.6;
@@ -2468,17 +2712,67 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   b.flame(confX + 1.1, 2.3, confZ + 0.8, { scale: 0.8 });
 
   // holy water font near the door
-  holyWaterFont(b, 3.7, 12.2);
+  const font = holyWaterFont(b, 3.7, 12.2);
+  b.tapable(font, 'holy-water');
+  b.station('holy-water', '성수 찍고 성호 긋기', 'holywater', 3.7, 11.35, 2.1, { icon: '💧' });
+  b.ring(3.7, 11.35, 0.7, 0xbfdcff, 0.24);
   b.station('exit', '마당으로 나가기', 'door', 0, 13.2, 2.4, { to: 0, auto: true, icon: '🚪' });
   b.ring(0, 13.1, 0.95, 0xffe0a8, 0.3);
 
-  // candles from saved prayers
-  const lit = Math.min(candleSpots.length, candleCount);
-  for (let i = 0; i < lit; i += 1) {
-    const spot = candleSpots[i];
-    b.cyl(0.026, 0.03, 0.13, 8, M.wax(0xf3e3c6), spot.x, spot.y + 0.06, spot.z);
-    b.flame(spot.x, spot.y + 0.16, spot.z, { scale: 0.95 });
+  /* --- 촛대의 초 12자리 — 한 번 켜면 꺼지지 않고, 내 초에는 금빛 고리를 둔다 --- */
+  const candleUnits = candleSpots.map((spot) => {
+    const g = new THREE.Group();
+    g.position.set(spot.x, spot.y, spot.z);
+    g.visible = false;
+    b.group.add(g);
+    const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.13, 8), M.wax(0xf3e3c6));
+    wax.position.y = 0.06;
+    wax.castShadow = false;
+    g.add(wax);
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: T.flame, color: 0xffc06a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95,
+    }));
+    flame.position.y = 0.16;
+    flame.scale.set(0.095, 0.18, 1);
+    g.add(flame);
+    // 내가 봉헌한 초 표시 — 작은 금빛 고리와 은은한 빛
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffe8bc, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.009, 6, 20), ringMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.075;
+    ring.visible = false;
+    g.add(ring);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: T.glow, color: 0xffe1a6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.3,
+    }));
+    glow.position.y = 0.2;
+    glow.scale.set(0.62, 0.62, 1);
+    glow.visible = false;
+    g.add(glow);
+    b.flames.push({ sprite: flame, light: null, seed: Math.random() * 100, base: flame.scale.clone(), lightBase: 0 });
+    return { group: g, flame, ring, glow, spot };
+  });
+  const saved = (Array.isArray(savedCandles) ? savedCandles : [])
+    .map((entry) => (typeof entry === 'number' ? { slot: entry, mine: false } : entry))
+    .filter((entry) => entry && candleUnits[entry.slot]);
+  for (const entry of saved) {
+    const unit = candleUnits[entry.slot];
+    unit.group.visible = true;
+    if (entry.mine !== false) {
+      unit.ring.visible = true;
+      unit.glow.visible = true;
+    }
   }
+  b.anim.push((t) => {
+    const k = 0.5 + 0.5 * Math.sin(t * 1.5);
+    for (const unit of candleUnits) {
+      if (!unit.ring.visible) continue;
+      unit.ring.material.opacity = 0.6 + 0.4 * k;
+      unit.glow.material.opacity = 0.24 + 0.18 * k;
+    }
+  });
   b.candleSlots = candleSpots;
 
   // dust motes
@@ -2537,10 +2831,10 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   scene.add(altarSpot);
   scene.add(altarSpot.target);
 
-  // wall sconces — 놋쇠 벽등이 네이브를 따라 이어지다
-  for (const z of [-4.5, 1.0, 6.5]) {
+  // wall sconces — 놋쇠 벽등이 네이브를 따라 이어지다 (기둥 사이나 창과 겹치지 않게)
+  for (const z of [-4.5, 1.9, 6.5]) {
     for (const side of [-1, 1]) {
-      sconce(b, { side, z, y: 3.55, withLight: z === 1.0 });
+      sconce(b, { side, z, y: 3.55, withLight: z === 1.9 });
     }
   }
   // 황동 촛불 샹들리에 세 기 — 네이브 천장을 따라
@@ -2582,6 +2876,10 @@ export function buildInterior(scene, M, T, candleCount = 0) {
     cameraBounds: { minX: -8.3, maxX: 8.3, minZ: -14.4, maxZ: 14.45 },
     sky: T.skyInterior,
     candleSlots: candleSpots,
+    candleUnits,
+    holyWater: { x: 3.7, z: 12.2 },
+    tappables: b.tappables,
+    wayOfCross: WAY_OF_CROSS,
     exposure: 1.22,
   };
 }

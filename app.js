@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261201002417';
-import { ChapelAudio } from './audio.js?v=261201002417';
+import { ChapelWorld } from './world.js?v=261201025613';
+import { ChapelAudio } from './audio.js?v=261201025613';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -12,6 +12,9 @@ window.addEventListener('unhandledrejection', (event) => window.__CHAPEL_ERRORS_
 
 const PRAYER_TEXT = '주님, 이 고요한 시간에 제 마음을 열어 주시고, 오늘 만나는 이들을 사랑으로 대하게 해 주소서. 아멘.';
 const RECORD_KEY = 'chapel-prayers';
+const CANDLE_KEY = 'chapel-candles';
+const CANDLE_LIMIT = 12;
+const CANDLE_DAYS = 30;
 const ROSARY_BEADS = 10;
 const BOW_LEN = 1.45;        // seconds a single bead's bow takes to rise and settle
 const ROSARY_CAM = 1;        // the rosary camera settles to a wider 3/4 view
@@ -34,6 +37,47 @@ function savePrayer(label) {
     return true;
   } catch (error) {
     return false;
+  }
+}
+
+/* ------------------------- 내가 봉헌한 초 (다음 방문) ------------------------- */
+
+/** 저장해 둔 초 목록. 없으면 예전 기도 기록에서 한 번 옮겨 온다. */
+function readCandles() {
+  let list = [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CANDLE_KEY) || 'null');
+    if (Array.isArray(parsed)) list = parsed;
+  } catch (error) {
+    list = [];
+  }
+  if (!list.length && candleCount) {
+    for (let i = 0; i < candleCount; i += 1) {
+      const record = prayers[i] || {};
+      list.push({ slot: i, mine: true, label: '', date: record.date || '', ts: Date.now() - (candleCount - i) * 1000 });
+    }
+  }
+  const cutoff = Date.now() - CANDLE_DAYS * 24 * 60 * 60 * 1000;
+  const seen = new Set();
+  const out = [];
+  for (const entry of [...list].sort((a, b) => (b.ts || 0) - (a.ts || 0))) {
+    if (!entry || typeof entry.slot !== 'number') continue;
+    if (entry.ts && entry.ts < cutoff) continue;
+    if (seen.has(entry.slot)) continue;
+    seen.add(entry.slot);
+    out.push(entry);
+    if (out.length >= CANDLE_LIMIT) break;
+  }
+  return out;
+}
+
+let myCandles = readCandles();
+
+function writeCandles() {
+  try {
+    localStorage.setItem(CANDLE_KEY, JSON.stringify(myCandles));
+  } catch (error) {
+    /* 저장이 막혀도 이번 방문의 불빛은 그대로 */
   }
 }
 
@@ -85,6 +129,20 @@ const S = {
   insideWalk: null,   // 성당 안에서 몇 걸음 더 들어가는 연출
   doorLift: 0,        // 문턱 계단을 오를 때의 발높이
   exitOpening: false,
+  // 성수대 · 성호 긋기
+  blessing: false,
+  blessClock: 0,
+  bless: 0,
+  dip: 0,
+  blessCam: 0,
+  dipped: false,
+  turned: false,
+  // 십자가의 길 묵상
+  medi: 0,
+  mediTarget: 0,
+  mediStation: null,
+  mediHidden: {},
+  mediLock: 0,
 };
 
 const stick = { x: 0, y: 0, mag: 0 };
@@ -95,6 +153,7 @@ let lastPeers = new Set();
 let peersReady = false;
 let lastArrivalToast = 0;
 let liveBadgeSig = '';
+let candleGreeted = false;
 
 /* --------------------------------- helpers -------------------------------- */
 
@@ -318,6 +377,25 @@ function walkTo(point) {
   return true;
 }
 
+/* ---------------------------- 자동 이동 멈추기 ---------------------------- */
+
+/** 지금 자동으로 걸어가고 있는 행동의 종류 (앉기·기도·초·묵주·성수·묵상). */
+function autoWalkType() {
+  return S.pending && S.path.length ? S.pending.type : '';
+}
+
+/** 같은 버튼을 한 번 더 누르면 걸음을 멈추고 그 자리에 선다. */
+function stopAutoWalk(message) {
+  if (!S.pending && !S.path.length) return false;
+  S.pending = null;
+  S.path = [];
+  S.walking = false;
+  S.stepTimer = 0.4;
+  updateActionBar();
+  if (message) toast(message, 1900);
+  return true;
+}
+
 /* -------------------------------- stations -------------------------------- */
 
 function roomData() {
@@ -410,6 +488,7 @@ function standUp() {
 }
 
 function requestSit() {
+  if (autoWalkType() === 'seat') { stopAutoWalk('앉으러 가던 길을 멈췄어요.'); return; }
   if (S.praying) stopPrayer(false);
   closeRosary(true);
   if (S.sitOn || S.sit > 0.35) { standUp(); return; }
@@ -458,6 +537,7 @@ function stopPrayer(save = true) {
 
 function requestPray() {
   if (S.praying) { stopPrayer(true); return; }
+  if (S.pending && S.pending.type === 'pray') { stopAutoWalk('기도하러 가던 길을 멈췄어요.'); return; }
   if (S.sitOn) { startPrayer('앉아서 기도'); return; }
   const station = roomData().stations
     .filter((item) => item.kind === 'prayer')
@@ -473,6 +553,7 @@ function requestPray() {
 }
 
 function requestCandle() {
+  if (S.pending && S.pending.type === 'candle') { stopAutoWalk('초 봉헌하러 가던 길을 멈췄어요.'); return; }
   closeRosary(true);
   if (S.room !== 1) {
     toast('성당 안의 촛대에서 초를 밝힐 수 있어요.');
@@ -489,9 +570,14 @@ function requestCandle() {
 }
 
 function openCandleSheet() {
+  const past = myCandles.slice(0, 3)
+    .map((entry) => `<div class="record"><span>${escapeHtml(entry.date || '지난번')}</span><span>${escapeHtml(entry.label || '촛불 하나')}</span></div>`)
+    .join('');
   openSheet({
     title: '초 봉헌',
-    body: '기억하고 싶은 사람이나 마음에 품은 지향을 떠올리며 초를 밝혀 보세요.\n작은 불빛 하나가 이 성당의 기도가 됩니다.',
+    html: `<p class="sheet-lead">기억하고 싶은 사람이나 마음에 품은 지향을 떠올리며 초를 밝혀 보세요.<br>작은 불빛 하나가 이 성당의 기도가 됩니다.</p>${
+      past ? `<p class="sheet-lead candle-past">지난 방문에 밝힌 초가 아직 타오르고 있어요.</p>${past}` : ''
+    }<input id="candleIntention" class="candle-input" maxlength="24" placeholder="지향 (선택) · 예: 가족의 건강" autocomplete="off">`,
     actions: [
       { label: '초 밝히기', primary: true, onClick: lightCandle },
       { label: '조금 더 머물기', onClick: () => {} },
@@ -501,22 +587,45 @@ function openCandleSheet() {
 
 function lightCandle() {
   const station = stationById('candle');
+  const input = $('#candleIntention');
+  const intention = input && input.value ? input.value.trim().slice(0, 24) : '';
   S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
   S.reachTarget = 1;
   audio.chime();
   setTimeout(() => {
-    world.addCandle();
+    let slot = world.nextCandleSlot();
+    if (slot === null) {
+      // 자리가 다 찼으면 가장 오래된 내 초를 이어 받는다.
+      const oldest = myCandles[myCandles.length - 1];
+      slot = oldest ? oldest.slot : 0;
+      myCandles = myCandles.filter((entry) => entry.slot !== slot);
+      world.lightCandleSlot(slot, { mine: true });
+      world.markCandle(slot);
+    } else {
+      world.lightCandleSlot(slot, { mine: true });
+    }
+    const now = new Date();
+    myCandles.unshift({
+      slot,
+      mine: true,
+      label: intention,
+      date: now.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }),
+      ts: now.getTime(),
+    });
+    myCandles = myCandles.slice(0, CANDLE_LIMIT);
+    writeCandles();
     audio.candle();
     audio.bell(2.0, 0.09);
     savePrayer('기도 초 봉헌');
     updateBadge();
-    toast('초를 밝혔어요. 그 마음이 머물러 있기를.');
+    toast(intention ? `초를 밝혔어요 — ${intention}` : '초를 밝혔어요. 그 마음이 머물러 있기를.', 3000);
     setTimeout(() => { S.reachTarget = 0; }, 1100);
   }, 700);
 }
 
 function requestRosary() {
   if (S.rosaryOpen) { closeRosary(); return; }
+  if (S.pending && S.pending.type === 'rosary') { stopAutoWalk('묵주기도하러 가던 길을 멈췄어요.'); return; }
   if (S.room !== 2) {
     toast('성모동산으로 이동합니다.');
     enterRoom(2, null, () => requestRosary());
@@ -740,6 +849,169 @@ function openConfession() {
   });
 }
 
+/* ---------------------------- 성수대 · 성호 긋기 ---------------------------- */
+
+const BLESS_LEN = 6.7;   // 성수에 손을 담그고 성호를 긋는 데 걸리는 시간(초)
+
+function requestHolyWater(station) {
+  if (S.room !== 1 || S.transitioning) return;
+  const target = station || stationById('holy-water');
+  if (!target) return;
+  if (S.blessing) { endBlessing(false); return; }
+  if (S.pending && S.pending.type === 'holywater') { stopAutoWalk('성수대 쪽으로 가던 길을 멈췄어요.'); return; }
+  if (S.praying) stopPrayer(false);
+  closeRosary(true);
+  if (S.sitOn || S.sit > 0.2) standUp();
+  if (dist(S.x, S.z, target.x, target.z) < 1.5) { beginBlessing(); return; }
+  S.pending = { type: 'holywater', station: target };
+  if (!walkTo(target)) {
+    S.pending = null;
+    toast('성수대 앞으로 걸어갈 수 없어요.');
+  }
+}
+
+function beginBlessing() {
+  S.pending = null;
+  S.path = [];
+  if (S.mediStation) closeMeditation();
+  const font = (world.rooms[1] && world.rooms[1].holyWater) || { x: 3.7, z: 12.2 };
+  S.blessing = true;
+  S.blessClock = 0;
+  S.bless = 0;
+  S.dip = 0;
+  S.dipped = false;
+  S.facing = Math.atan2(-(font.x - S.x), -(font.z - S.z));
+  // 성수대 쪽을 켜다가, 성호를 그을 때는 성전을 바라보도록 돌아선다(updateRitual).
+  S.camYaw = S.facing + 0.55;
+  S.camTilt = 0;
+  S.turned = false;
+  audio.chime();
+  updateActionBar();
+}
+
+function endBlessing(save = true) {
+  if (!S.blessing) return;
+  S.blessing = false;
+  S.blessClock = 0;
+  S.dip = 0;
+  S.bless = 0;
+  S.dipped = false;
+  updateActionBar();
+  if (save) {
+    savePrayer('성수 찍고 성호경');
+    updateBadge();
+    audio.bell(1.2, 0.09);
+    toast('성호를 그었어요. 오늘 걸음에 주님의 도우심이 있기를.', 3200);
+  }
+}
+
+function updateRitual(dt) {
+  if (S.blessing) {
+    S.blessClock += dt;
+    const t = S.blessClock;
+    const dipIn = ease(clamp(t / 0.62, 0, 1));
+    const dipOut = t < 1.05 ? 0 : ease(clamp((t - 1.05) / 0.5, 0, 1));
+    S.dip = clamp(dipIn - dipOut, 0, 1);
+    if (!S.dipped && t >= 0.58) {
+      S.dipped = true;
+      const font = (world.rooms[1] && world.rooms[1].holyWater) || { x: S.x, z: S.z };
+      audio.water();
+      world.waterDip(font.x, font.z);
+      const forward = { x: -Math.sin(S.facing), z: -Math.cos(S.facing) };
+      world.waterDrops(S.x + forward.x * 0.26, 0.84, S.z + forward.z * 0.26, { count: 8, spread: 0.12, up: 0.28 });
+    }
+    S.bless = clamp((t - 1.62) / 5.0, 0, 1);
+    // 손을 물에서 덜 때 몸을 돌려 성전을 보고 성호를 긋는다.
+    if (!S.turned && t >= 1.12) {
+      S.turned = true;
+      const font = (world.rooms[1] && world.rooms[1].holyWater) || { x: S.x, z: S.z };
+      S.facing = Math.atan2(-(S.x - font.x), -(S.z - font.z));
+    }
+    S.blessCam += ((t > 0.1 ? 1 : 0) - S.blessCam) * Math.min(1, dt * 2.6);
+    if (t >= BLESS_LEN) endBlessing(true);
+  } else {
+    S.dip = Math.max(0, S.dip - dt * 4);
+    if (S.bless) S.bless = 0;
+    S.blessCam += (0 - S.blessCam) * Math.min(1, dt * 2.6);
+  }
+}
+
+/* ---------------------------- 십자가의 길 묵상 ---------------------------- */
+
+const MEDI_NEAR = 1.8;
+
+function wayStationNear(limit = MEDI_NEAR) {
+  let best = null;
+  let bestDistance = limit;
+  for (const station of roomData().stations) {
+    if (station.kind !== 'way') continue;
+    const d = dist(S.x, S.z, station.x, station.z);
+    if (d < bestDistance) { best = station; bestDistance = d; }
+  }
+  return best;
+}
+
+function requestWay(station) {
+  if (!station) return;
+  if (S.pending && S.pending.type === 'way' && S.pending.station.id === station.id) {
+    stopAutoWalk('묵상하러 가던 길을 멈췄어요.');
+    return;
+  }
+  if (dist(S.x, S.z, station.x, station.z) < 1.9) { openMeditation(station); return; }
+  S.pending = { type: 'way', station };
+  if (!walkTo(station)) { S.pending = null; toast('그 액자 앞으로 걸어갈 수 없어요.'); }
+}
+
+function openMeditation(station) {
+  if (!station) return;
+  if (S.mediStation && S.mediStation.id === station.id) return;
+  S.pending = null;
+  S.path = [];
+  if (S.sheetOpen) closeSheet(true);
+  if (S.praying) stopPrayer(false);
+  closeRosary(true);
+  if (S.sitOn) standUp();
+  S.mediStation = station;
+  S.mediTarget = 1;
+  S.mediLock = performance.now() + 1200;
+  S.facing = Math.atan2(-(station.frameX - S.x), -(station.frameZ - S.z));
+  // 통로가 좁아서, 카메라는 성전 안쪽(제대 쪽)으로 비켜 서서 액자와 함께 바라본다.
+  S.camYaw = S.facing + (station.frameX > 0 ? 0.4 : -0.4);
+  S.camTilt = 0.02;
+  $('#mediTitle').textContent = `제${station.num}처 · ${station.title}`;
+  $('#mediText').textContent = station.text || '';
+  const card = $('#mediCard');
+  card.hidden = false;
+  requestAnimationFrame(() => card.classList.add('on'));
+  $('#app').classList.add('is-medi');
+  if (audio.enabled) audio.bell(1.05, 0.07);
+}
+
+function closeMeditation(instant = false) {
+  if (S.mediStation) S.mediHidden[S.mediStation.id] = true;
+  S.mediStation = null;
+  S.mediTarget = 0;
+  const card = $('#mediCard');
+  card.classList.remove('on');
+  $('#app').classList.remove('is-medi');
+  if (instant) card.hidden = true;
+  else setTimeout(() => { if (!S.mediTarget) card.hidden = true; }, 460);
+}
+
+function updateMeditation(dt) {
+  S.medi += (S.mediTarget - S.medi) * Math.min(1, dt * 3);
+  const near = wayStationNear();
+  if (S.mediStation) {
+    if (dist(S.x, S.z, S.mediStation.x, S.mediStation.z) > 2.5) closeMeditation();
+  } else if (near && !S.mediHidden[near.id] && !S.sheetOpen && !S.praying && !S.rosaryOpen
+    && !S.blessing && !S.transitioning && !S.doorPhase && !S.pending && S.sit < 0.6
+    && performance.now() > S.mediLock) {
+    // 옆 통로를 걷다 액자 곁에 다가가면 글이 조용히 떠오른다.
+    openMeditation(near);
+  }
+  if (!near && Object.keys(S.mediHidden).length) S.mediHidden = {};
+}
+
 function triggerStation(station) {
   if (!station) return;
   if (S.sheetOpen) return;
@@ -781,6 +1053,8 @@ function triggerStation(station) {
   if (station.kind === 'candle') requestCandle();
   if (station.kind === 'rosary') requestRosary();
   if (station.kind === 'confession') openConfession();
+  if (station.kind === 'holywater') requestHolyWater(station);
+  if (station.kind === 'way') requestWay(station);
 }
 
 function finishPending() {
@@ -797,6 +1071,8 @@ function finishPending() {
   }
   if (pending.type === 'candle') openCandleSheet();
   if (pending.type === 'rosary') openRosary();
+  if (pending.type === 'holywater') beginBlessing();
+  if (pending.type === 'way') openMeditation(pending.station);
 }
 
 /* ------------------------------ 성당 문 열기 ------------------------------ */
@@ -806,6 +1082,7 @@ const DOOR_APPROACH = { x: 0, z: -7.35 };
 /** 마당 정문 가까이서 '성당 문 열기'를 눌렀을 때 — 문 앞으로 걸어가 문을 연다. */
 function requestEnterChapel(station) {
   if (S.transitioning || S.doorPhase) return;
+  if (S.pending && S.pending.type === 'door') { stopAutoWalk('문으로 가던 길을 멈췄어요.'); return; }
   if (S.praying) stopPrayer(false);
   closeRosary(true);
   closeSheet(true);
@@ -903,6 +1180,7 @@ function enterRoom(index, point, done) {
   S.transitioning = true;
   closeSheet(true);
   closeRosary(true);
+  if (S.mediStation) closeMeditation(true);
   if (S.praying) stopPrayer(false);
   S.sitOn = false;
   S.sit = 0;
@@ -937,6 +1215,13 @@ function enterRoom(index, point, done) {
     world.snapCamera(S.x, S.z, S.facing);
     updateSpaceLabel();
     audio.bell(index === 1 ? 1 : 0.82, 0.12);
+    // 지난 방문에 켜 둔 초가 그대로 타오르고 있으면 조용히 알려 준다.
+    if (index === 1 && !candleGreeted && myCandles.length) {
+      candleGreeted = true;
+      setTimeout(() => {
+        if (S.room === 1) toast('지난 방문에 켜 둔 초가 아직 타오르고 있어요.', 3600);
+      }, 1500);
+    }
     setTimeout(() => {
       $('#fade').classList.remove('on');
       S.transitioning = false;
@@ -1043,17 +1328,24 @@ function updateActionBar() {
   const sit = bar.querySelector('[data-action="sit"]');
   const candle = bar.querySelector('[data-action="candle"]');
   const rosary = bar.querySelector('[data-action="rosary"]');
-  pray.classList.toggle('active', S.praying);
-  pray.querySelector('.lbl').textContent = S.praying ? '기도 마치기' : '기도';
+  // 지금 자동으로 걸어가고 있는 행동의 버튼은 '멈추기'로 바뀐다.
+  const going = autoWalkType();
+  pray.classList.toggle('active', S.praying || going === 'pray');
+  pray.classList.toggle('going', going === 'pray');
+  pray.querySelector('.lbl').textContent = S.praying ? '기도 마치기' : going === 'pray' ? '멈추기' : '기도';
   pray.disabled = S.transitioning;
-  sit.querySelector('.lbl').textContent = S.sitOn ? '일어나기' : '앉기';
-  sit.classList.toggle('active', S.sitOn);
+  sit.querySelector('.lbl').textContent = S.sitOn ? '일어나기' : going === 'seat' ? '멈추기' : '앉기';
+  sit.classList.toggle('active', S.sitOn || going === 'seat');
+  sit.classList.toggle('going', going === 'seat');
   sit.disabled = S.transitioning;
   candle.disabled = S.transitioning;
   rosary.disabled = S.transitioning;
-  candle.classList.toggle('active', S.room === 1);
-  rosary.classList.toggle('active', S.rosaryOpen || S.room === 2);
-  rosary.querySelector('.lbl').textContent = S.rosaryOpen ? '묵주 마치기' : '묵주기도';
+  candle.classList.toggle('active', S.room === 1 || going === 'candle');
+  candle.classList.toggle('going', going === 'candle');
+  candle.querySelector('.lbl').textContent = going === 'candle' ? '멈추기' : '초 봉헌';
+  rosary.classList.toggle('active', S.rosaryOpen || S.room === 2 || going === 'rosary');
+  rosary.classList.toggle('going', going === 'rosary');
+  rosary.querySelector('.lbl').textContent = S.rosaryOpen ? '묵주 마치기' : going === 'rosary' ? '멈추기' : '묵주기도';
 }
 
 /* -------------------------------- joystick -------------------------------- */
@@ -1120,7 +1412,14 @@ function setupCanvas() {
     gesture = null;
     if (wasDrag) return;
     if (S.transitioning || S.praying || S.sheetOpen || S.rosaryOpen) return;
+    if (S.blessing) { endBlessing(false); }
     if (S.sitOn) standUp();
+    // 성수대·십자가의 길 액자를 직접 눌렀으면 그곳으로 안내한다.
+    const tapped = world.pickStation(event.clientX, event.clientY);
+    if (tapped) {
+      const station = stationById(tapped);
+      if (station) { triggerStation(station); return; }
+    }
     const point = world.screenToGround(event.clientX, event.clientY);
     if (!point) return;
     S.pending = null;
@@ -1172,10 +1471,12 @@ function update(dt) {
   const beforeZ = S.z;
   let moved = false;
 
-  const canMove = !S.praying && !S.sheetOpen && !S.rosaryOpen && !S.transitioning && S.sit < 0.15;
+  const canMove = !S.praying && !S.sheetOpen && !S.rosaryOpen && !S.transitioning && !S.blessing && S.sit < 0.15;
 
   // 문을 열고 들어가는 짧은 연출은 조이스틱을 잡으면 바로 물러난다.
   if (S.doorPhase && stick.mag > 0.12) cancelDoorSequence();
+  // 성호를 긋다가도 조이스틱을 잡으면 조용히 멈춘다.
+  if (S.blessing && stick.mag > 0.12) endBlessing(false);
 
   // Safety net: never let the character stay wedged inside a bench or pew box.
   if (S.sitOn === false && S.sit < 0.05 && !S.transitioning && !S.doorPhase && !walkable(S.x, S.z)) {
@@ -1296,6 +1597,10 @@ function update(dt) {
   // pending interaction when the route is finished
   if (!S.path.length && S.pending && canMove) finishPending();
 
+  // 성수 손 담그기·성호 긋기, 그리고 십자가의 길 묵상
+  updateRitual(dt);
+  updateMeditation(dt);
+
   // stations
   // 앉아 있으면 '이 자리에서 기도'가 가장 가까운 안내가 된다.
   S.nearStation = seatedStation() || nearestStation();
@@ -1320,15 +1625,17 @@ function updateHud() {
   const chip = $('#chip');
   const station = S.nearStation;
   const showChip = Boolean(station) && !S.sheetOpen && !S.transitioning && !S.praying && !S.rosaryOpen
-    && !S.doorPhase && (S.sit < 0.6 || station.kind === 'seatpray');
-  const overlay = `${S.praying}|${S.sheetOpen}|${S.rosaryOpen}`;
+    && !S.doorPhase && !S.blessing && S.medi < 0.25 && (S.sit < 0.6 || station.kind === 'seatpray');
+  const overlay = `${S.praying}|${S.sheetOpen}|${S.rosaryOpen}|${S.blessing}`;
   if (overlay !== lastOverlay) {
     lastOverlay = overlay;
     const app = $('#app');
     app.classList.toggle('is-praying', S.praying);
     app.classList.toggle('is-sheet', S.sheetOpen);
+    app.classList.toggle('is-blessing', S.blessing);
   }
-  const signature = `${showChip}|${station ? station.id : ''}`;
+  const going = autoWalkType();
+  const signature = `${showChip}|${station ? station.id : ''}|${going}`;
   if (signature !== lastHud) {
     lastHud = signature;
     if (station) {
@@ -1337,6 +1644,7 @@ function updateHud() {
     }
     chip.hidden = !showChip;
     requestAnimationFrame(() => chip.classList.toggle('on', showChip));
+    updateActionBar();
   }
 }
 
@@ -1347,7 +1655,7 @@ function boot() {
   canvas.width = Math.floor(window.innerWidth * Math.min(window.devicePixelRatio || 1, 2));
   canvas.height = Math.floor(window.innerHeight * Math.min(window.devicePixelRatio || 1, 2));
 
-  world = new ChapelWorld(canvas, { candles: candleCount });
+  world = new ChapelWorld(canvas, { candles: myCandles.map((entry) => ({ slot: entry.slot, mine: true })) });
   const spawn = world.rooms[0].spawn;
   S.x = spawn.x;
   S.z = spawn.z;
@@ -1387,6 +1695,7 @@ function boot() {
     }
   });
   $('#chip').addEventListener('click', () => triggerStation(S.nearStation));
+  $('#mediClose').addEventListener('click', () => closeMeditation());
   buildRosaryBeads();
   $('#rosaryNext').addEventListener('click', advanceRosary);
   $('#rosaryClose').addEventListener('click', closeRosary);
@@ -1396,6 +1705,7 @@ function boot() {
   document.querySelectorAll('#actionBar [data-action]').forEach((button) => {
     button.addEventListener('click', () => {
       if (S.transitioning) return;
+      if (S.blessing) endBlessing(false);
       const action = button.dataset.action;
       if (action === 'pray') {
         if (S.praying) { stopPrayer(true); return; }
@@ -1427,6 +1737,9 @@ function boot() {
         reach: clamp(S.reach, 0, 1),
         walking: S.walking,
         beads: S.rosaryBeads,
+        dip: clamp(S.dip, 0, 1),
+        bless: clamp(S.bless, 0, 1),
+        medi: clamp(S.medi, 0, 1),
       });
     }
     world.update(dt, {
@@ -1440,10 +1753,14 @@ function boot() {
       bow: S.bow,
       wave: S.wave,
       reach: clamp(S.reach, 0, 1),
+      dip: clamp(S.dip, 0, 1),
+      bless: clamp(S.bless, 0, 1),
+      medi: clamp(S.medi, 0, 1),
       camYaw: S.camYaw,
       camTilt: S.camTilt,
       prayCam: S.camPray,
       rosaryCam: S.rosaryCam,
+      blessCam: S.blessCam,
       lift: S.doorLift,
       doorCam: S.doorPhase ? 1 : 0,
       peers: live ? live.peers : null,
@@ -1464,6 +1781,14 @@ function boot() {
     requestSit,
     requestPray,
     requestCandle,
+    requestHolyWater,
+    requestWay,
+    beginBlessing,
+    endBlessing,
+    openMeditation,
+    closeMeditation,
+    wayStationNear,
+    stopAutoWalk,
     openRosary,
     advanceRosary,
     closeRosary,
@@ -1471,11 +1796,12 @@ function boot() {
     sitAt,
     nearestStation,
     prayers: () => prayers,
+    candles: () => myCandles,
     audio,
   };
 
   // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
-  import('./multiplayer.js?v=261201002417').then(({ startLive, localIdentity }) => {
+  import('./multiplayer.js?v=261201025613').then(({ startLive, localIdentity }) => {
     // 내 이름표: 이 탭의 별명을 머리 위에 띄운다.
     try { world.setLocalName(localIdentity().name); } catch (error) { /* 이름표는 있어도 좋고 없어도 좋다 */ }
     live = startLive({
