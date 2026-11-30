@@ -1,4 +1,4 @@
-import { ChapelWorld } from './world.js?v=2611302150';
+import { ChapelWorld } from './world.js?v=2611302230';
 import { ChapelAudio } from './audio.js?v=261130184239';
 
 /* ------------------------------------------------------------------ *
@@ -1311,7 +1311,7 @@ function boot() {
   };
 
   // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
-  import('./multiplayer.js?v=2611302150').then(({ startLive }) => {
+  import('./multiplayer.js?v=2611302230').then(({ startLive }) => {
     live = startLive({
       onPeers: handlePeers,
       onGreet: handleGreet,
