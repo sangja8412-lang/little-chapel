@@ -264,3 +264,8 @@ export function startLive(handlers) {
   const live = new ChapelLive(handlers);
   return live;
 }
+
+/** 이 탭의 방문자 이름표(연결이 안 되어도 같은 별명을 쓴다). */
+export function localIdentity() {
+  return identity();
+}

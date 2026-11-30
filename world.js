@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=2611302540';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=2611302540';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=2611302540';
-import { createTextures } from './textures.js?v=2611302540';
+import THREE from './three-loader.js?v=261130234227';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130234227';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261130234227';
+import { createTextures } from './textures.js?v=261130234227';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -270,6 +270,39 @@ export class ChapelWorld {
 
   clearRemotes() {
     for (const id of [...this.remotes.keys()]) this.removeRemote(id);
+  }
+
+  /* ------------------------------ my own label ---------------------------- */
+
+  /**
+   * 내 머리 위에도 이름표를 단다. 산사처럼 `나 : 고요한 촛불` 한 줄이 조용한
+   * 반투명 캡슐로 떠 있고, 가까이서 기도·묵주기도할 때는 부드럽게 사라진다.
+   */
+  setLocalName(name) {
+    const text = `나 : ${name || '순례자'}`;
+    if (this.localLabel) {
+      this.character.root.remove(this.localLabel);
+      if (this.localLabel.material.map) this.localLabel.material.map.dispose();
+      this.localLabel.material.dispose();
+    }
+    const label = makeNameLabel(text);
+    label.position.set(0, AVATAR_METRICS.labelY + 0.04, 0);
+    label.material.opacity = 0.9;
+    label.scale.multiplyScalar(0.85);
+    this.character.root.add(label);
+    this.localLabel = label;
+    this.localName = text;
+    return label;
+  }
+
+  /** 기도·묵주기도처럼 카메라가 가까이 붙을 때 이름표를 조용히 지운다. */
+  updateLocalLabel(dt, state) {
+    if (!this.localLabel) return;
+    const mat = this.localLabel.material;
+    const close = Math.max(state.prayCam || 0, state.rosaryCam || 0);
+    const want = 0.9 * (1 - Math.min(1, close * 1.3));
+    mat.opacity += (want - mat.opacity) * Math.min(1, dt * 5);
+    this.localLabel.visible = mat.opacity > 0.02;
   }
 
   /** A far-off person bobs their head toward me: a greeting with no words. */
@@ -603,9 +636,11 @@ export class ChapelWorld {
     const swing = Math.sin(phase) * 0.62 * walk * (1 - sit);
     const swing2 = Math.sin(phase + Math.PI) * 0.62 * walk * (1 - sit);
 
-    const standHip = c.standHipY || 0.36;
-    const sitHip = c.sitHipY || 0.47;
-    c.hips.position.y = THREE.MathUtils.lerp(standHip, sitHip, sit) + Math.sin(phase * 2) * 0.014 * walk * (1 - sit);
+    const standHip = c.standHipY || 0.5;
+    const sitHip = c.sitHipY || 0.53;
+    // 리그는 배율로 키운 상태라 골반 높이는 그 배율로 나눠 넣는다.
+    const hScale = c.heightScale || 1;
+    c.hips.position.y = (THREE.MathUtils.lerp(standHip, sitHip, sit) + Math.sin(phase * 2) * 0.014 * walk * (1 - sit)) / hScale;
     c.spine.rotation.x = -0.03 + sit * 0.03 - pray * 0.03 - rosary * 0.02 - bow * 0.13;
     c.spine.rotation.y = Math.sin(phase) * 0.06 * walk * (1 - sit) + rosary * Math.sin(this.time * 0.9) * 0.022;
     // Each rosary bead: a small bow of the head, then the head lifts again.
@@ -615,11 +650,13 @@ export class ChapelWorld {
     for (const [key, sign] of [['L', 1], ['R', -1]]) {
       const leg = c.legs[key];
       const base = sign > 0 ? swing : swing2;
-      const hipX = base * (1 - sit) + sit * 1.5;
-      const kneeX = -(Math.max(0, -base) * 0.9) * (1 - sit) - sit * 1.62;
+      // 앉을 때: 허벅지는 앞으로 90도(1.54rad), 종아리는 아래로 90도(-1.60rad) 굽혀
+      // 무릎이 치마 앞으로 나오고 발은 의자 앞에서 살짝 늘어지게 한다.
+      const hipX = base * (1 - sit) + sit * 1.54;
+      const kneeX = -(Math.max(0, -base) * 0.9) * (1 - sit) - sit * 1.60;
       leg.hip.rotation.x = hipX;
       leg.knee.rotation.x = kneeX;
-      leg.hip.rotation.z = sign * 0.02 * (1 - sit);
+      leg.hip.rotation.z = sign * 0.02 * (1 - sit) - sign * 0.11 * sit;
       leg.shoe.rotation.x = -kneeX * 0.18;
 
       const arm = c.arms[key];
@@ -629,26 +666,32 @@ export class ChapelWorld {
       const clasp = pray * 0.55 + rosary * 0.46;
       // a greeting is one hand raised, palm out, with a small wave
       const greet = key === 'R' ? wave : 0;
-      arm.shoulder.rotation.x = armSwing + lift + reach * (key === 'R' ? 0.95 : 0.05) + greet * 0.42;
-      arm.shoulder.rotation.z = sign * (0.04 + clasp + sit * 0.04) + greet * (1.62 + Math.sin(this.time * 9) * 0.12);
+      arm.shoulder.rotation.x = armSwing + lift + reach * (key === 'R' ? 0.95 : 0.05) + greet * 0.42 + sit * 0.32;
+      arm.shoulder.rotation.z = sign * (0.04 + clasp + sit * 0.1) + greet * (1.62 + Math.sin(this.time * 9) * 0.12);
       arm.elbow.rotation.x = 0.08 - Math.max(0, armSwing) * 0.25 + pray * 1.8 + rosary * 1.55 + bow * 0.14
-        - reach * (key === 'R' ? -0.15 : 0) + greet * 0.5;
+        - reach * (key === 'R' ? -0.15 : 0) + greet * 0.5 + sit * 0.52;
       arm.elbow.rotation.y = sign * clasp * -0.26;
       arm.hand.rotation.x = devot * 0.25 + bow * 0.2;
       arm.hand.rotation.z = greet * Math.sin(this.time * 9) * 0.3;
     }
     c.torso.scale.y = 1 + breath * 0.012 + devot * 0.01;
+    // 앉으면 치마가 골반을 축으로 무릎 위로 접혀 앞으로 펼쳐진다.
+    if (c.skirt) {
+      c.skirt.rotation.x = sit * 1.2;
+      c.skirt.position.y = sit * 0.012;
+      c.skirt.scale.set(1 + sit * 0.05, 1 - sit * 0.26, 1 + sit * 0.05);
+    }
     c.shadow.material.opacity = 0.55 - sit * 0.05;
     c.shadow.position.y = 0.02;
   }
 
   snapCamera(x, z, facing) {
     const floor = this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
-    const dist = 2.95;
-    const pitch = 0.27;
+    const dist = 3.7;
+    const pitch = 0.22;
     this.cameraPos.set(
       x + Math.sin(facing) * dist * Math.cos(pitch),
-      floor + AVATAR_METRICS.eyeY + Math.sin(pitch) * dist + 0.12,
+      floor + AVATAR_METRICS.eyeY + Math.sin(pitch) * dist + 0.14,
       z + Math.cos(facing) * dist * Math.cos(pitch),
     );
     this.lookTarget.set(x, floor + AVATAR_METRICS.eyeY, z);
@@ -663,37 +706,30 @@ export class ChapelWorld {
     const tilt = state.camTilt || 0;
     // The rosary keeps a wider, slightly higher view so the hands and the gold
     // ring on the stone around the feet stay in frame above the panel.
-    let dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(2.95, 1.8, prayCam), 3.05, rosaryCam);
-    let pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.28, 0.1, prayCam), 0.48, rosaryCam);
-    let eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.68, 0.74, prayCam), 0.8, rosaryCam);
-    // 앉으면 작은 몸이 장의자 등받이에 가린다. 카메라를 조금 당기고 높여
-    // 등받이 너머로 앉은 모습이 내려다보이게 한다.
+    let dist = THREE.MathUtils.lerp(THREE.MathUtils.lerp(3.7, 2.2, prayCam), 3.6, rosaryCam);
+    let pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.22, 0.1, prayCam), 0.38, rosaryCam);
+    let eyeY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.96, 0.98, prayCam), 1.02, rosaryCam);
+    // 앉으면 무릎과 발끝을 담도록 시선을 내리고, 앞 통로 쪽에서 사선으로 본다.
     const seated = clamp(state.sit || 0, 0, 1);
     if (seated > 0.01) {
-      const k = seated;
-      dist = THREE.MathUtils.lerp(dist, 2.0, k * 0.85);
-      pitch = THREE.MathUtils.lerp(pitch, 0.42, k * 0.9);
-      eyeY = THREE.MathUtils.lerp(eyeY, 0.9, k * 0.9);
+      const k = seated * 0.9;
+      dist = THREE.MathUtils.lerp(dist, 2.9, k);
+      pitch = THREE.MathUtils.lerp(pitch, 0.32, k);
+      eyeY = THREE.MathUtils.lerp(eyeY, 0.64, k);
     }
     const floorY = this.room.floorHeight ? this.room.floorHeight(state.x, state.z) : 0;
     // Tilting raises the gaze without lifting the camera, so the ceiling and the
     // pediment window come into view while walking through the nave.
-    const lookY = eyeY + tilt * 1.7 - rosaryCam * 0.18;
+    const lookY = eyeY + tilt * 1.9 - rosaryCam * 0.18;
     const target = new THREE.Vector3(state.x, floorY + lookY, state.z);
     let camYaw = state.camYaw + prayCam * 2.15 + rosaryCam * 2.15;
-    // 앉으면 등받이가 바로 뒤를 막는다. 통로 쪽으로 비켜 서서 옆에서 내려다본다.
-    if (seated > 0.01) camYaw += ((state.x || 0) >= 0 ? -1 : 1) * 1.25 * seated;
+    // 앉으면 등받이·팔걸이가 시야를 막는다. 앞쪽 통로로 비켜 서서 무릎이 보이게 본다.
+    if (seated > 0.01) camYaw += ((state.x || 0) >= 0 ? -1 : 1) * 2.4 * seated;
     const desired = new THREE.Vector3(
       target.x + Math.sin(camYaw) * dist * Math.cos(pitch),
       floorY + eyeY + Math.sin(pitch) * dist + 0.15,
       target.z + Math.cos(camYaw) * dist * Math.cos(pitch),
     );
-    if (seated > 0.01) {
-      // 앉은 모습은 등받이 너머로 살짝 내려다봐야 보인다.
-      const k = seated * 0.92;
-      target.y = THREE.MathUtils.lerp(target.y, floorY + 0.62, k);
-      desired.y = THREE.MathUtils.lerp(desired.y, floorY + 1.55, k);
-    }
     const b = this.room.cameraBounds;
     if (b) {
       desired.x = clamp(desired.x, b.minX, b.maxX);
@@ -712,6 +748,7 @@ export class ChapelWorld {
     this.time += dt;
     this.updateCharacter(dt, state);
     this.updateCamera(dt, state);
+    this.updateLocalLabel(dt, state);
     this.updateFx(dt);
     if (state.peers) this.updateRemotes(dt, state.peers, state);
     const room = this.room;
