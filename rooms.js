@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130222203';
-import { repeat } from './textures.js?v=261130222203';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130222203';
+import THREE from './three-loader.js?v=261130222309';
+import { repeat } from './textures.js?v=261130222309';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130222309';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -747,7 +747,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
   // windows + shafts + pools
   const windowZ = [-6.6, -1.6, 3.4, 8.4];
   const shaftColors = [0x8fb7ff, 0xffd79a, 0x9fd6c4, 0xffc2c2];
-  const windowStone = M.plaster(2, 2, 0xe3d7bc);
+  const windowStone = M.stoneUv(0.6, 0xdccbaa);
   windowZ.forEach((z, idx) => {
     for (const side of [-1, 1]) {
       buildLancetWindow(b, {
