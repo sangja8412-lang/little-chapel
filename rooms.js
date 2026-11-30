@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130234227';
-import { repeat } from './textures.js?v=261130234227';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130234227';
+import THREE from './three-loader.js?v=2611302355';
+import { repeat } from './textures.js?v=2611302355';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302355';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1483,15 +1483,6 @@ export function buildCourtyard(scene, M, T) {
         sx: 0.05, sy: 0.16, sz: 0.05, ry: drand() * TAU, rz: (drand() - 0.5) * 1.4,
       });
     }
-  }
-
-  // 이끼 난 화단 가장자리 돌 틈의 풀
-  for (let i = 0; i < 40; i += 1) {
-    const a = drand() * TAU;
-    sc.add('mossTuft', GEO.tuft, b.M.leaf(0x466a3c, true), {
-      x: Math.cos(a) * (2.6 + drand() * 8), y: -0.01, z: 2 + Math.sin(a) * 9,
-      sx: 0.13, sy: 0.12 + drand() * 0.14, sz: 0.13, ry: drand() * TAU,
-    });
   }
 
   sc.flush(b.group, { cast: false, receive: true });
