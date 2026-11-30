@@ -154,25 +154,25 @@ function moonSprite() {
   const rand = mulberry(77);
   const R = S * 0.5;
   const g = ctx.createRadialGradient(R, R, R * 0.1, R, R, R);
-  g.addColorStop(0, 'rgba(255,252,238,1)');
-  g.addColorStop(0.72, 'rgba(255,248,226,1)');
-  g.addColorStop(0.9, 'rgba(250,238,208,0.92)');
-  g.addColorStop(0.96, 'rgba(240,228,198,0.35)');
-  g.addColorStop(1, 'rgba(235,222,190,0)');
+  g.addColorStop(0, 'rgba(255,255,250,1)');
+  g.addColorStop(0.78, 'rgba(255,252,240,1)');
+  g.addColorStop(0.92, 'rgba(252,244,224,0.95)');
+  g.addColorStop(0.97, 'rgba(245,236,212,0.4)');
+  g.addColorStop(1, 'rgba(240,230,202,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(R, R, R, 0, TAU);
   ctx.fill();
   // maria — very soft, only a hint of texture at night
   ctx.globalCompositeOperation = 'multiply';
-  for (let i = 0; i < 22; i += 1) {
+  for (let i = 0; i < 18; i += 1) {
     const a = rand() * TAU;
-    const rr = rand() * R * 0.66;
+    const rr = rand() * R * 0.6;
     const x = R + Math.cos(a) * rr;
     const y = R + Math.sin(a) * rr;
-    const rad = R * (0.06 + rand() * 0.2);
+    const rad = R * (0.07 + rand() * 0.18);
     const mg = ctx.createRadialGradient(x, y, 1, x, y, rad);
-    mg.addColorStop(0, 'rgba(226,218,202,0.55)');
+    mg.addColorStop(0, 'rgba(236,232,222,0.3)');
     mg.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = mg;
     ctx.beginPath();
@@ -398,6 +398,39 @@ function buildSky(b, T, opts) {
   disc.renderOrder = -7;
   group.add(disc);
 
+  const bloom = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: T.halo, color: 0xfff0cf, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, opacity: 0.5, fog: false,
+  }));
+  bloom.position.copy(moonPos);
+  bloom.scale.setScalar(moonDist * 0.16);
+  bloom.renderOrder = -7;
+  group.add(bloom);
+
+  // 옅은 밤안개 — a pale band of air hugging the skyline, which is what makes
+  // the ridges sit behind one another instead of stacking flat
+  const mistCanvas = canvas(8, 128);
+  const mctx = mistCanvas.getContext('2d');
+  const mgr = mctx.createLinearGradient(0, 0, 0, 128);
+  mgr.addColorStop(0, 'rgba(150,170,205,0)');
+  mgr.addColorStop(0.55, 'rgba(150,170,205,0.16)');
+  mgr.addColorStop(0.86, 'rgba(160,178,210,0.42)');
+  mgr.addColorStop(1, 'rgba(160,178,210,0.05)');
+  mctx.fillStyle = mgr;
+  mctx.fillRect(0, 0, 8, 128);
+  const mist = new THREE.Mesh(
+    new THREE.CylinderGeometry(128, 128, 20, 64, 1, true),
+    new THREE.MeshBasicMaterial({
+      map: spriteTexture(mistCanvas, { clamp: false }), side: THREE.BackSide,
+      transparent: true, opacity: 0.75, depthWrite: false, fog: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  mist.position.y = 6.5;
+  mist.renderOrder = -6;
+  mist.frustumCulled = false;
+  group.add(mist);
+
   b.anim.push((t) => {
     starMats.forEach(({ mat, base, phase }) => {
       mat.opacity = base * (0.82 + 0.12 * Math.sin(t * 0.7 + phase) + 0.06 * Math.sin(t * 2.3 + phase * 1.7));
@@ -410,6 +443,34 @@ function buildSky(b, T, opts) {
 
 /* -------------------------------- terrain -------------------------------- */
 
+/** Mottled canopy texture: the distant hills read as wooded, not smooth. */
+function canopyTexture() {
+  const S = 256;
+  const c = canvas(S, S);
+  const ctx = theCtx(c);
+  const rand = mulberry(881);
+  ctx.fillStyle = '#e6e6e6';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2200; i += 1) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const r = 2 + rand() * 7;
+    const v = 150 + rand() * 105;
+    ctx.fillStyle = `rgba(${v},${v},${v},0.5)`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function theCtx(c) { return c.getContext('2d'); }
+
 function buildRidges(b, opts) {
   const { seed = 7, lawn, inner = 30, segments = 240 } = opts;
   const notchAz = ((opts.notchAz || 0) * Math.PI) / 180;
@@ -417,6 +478,7 @@ function buildRidges(b, opts) {
   const n2 = ridgeNoise(seed + 11, 11);
   const n3 = ridgeNoise(seed + 23, 5);
   const n4 = ridgeNoise(seed + 37, 23);
+  const n5 = ridgeNoise(seed + 53, 31);
 
   const chapel = { x0: -12.6, x1: 12.6, z0: -30, z1: -6.0 };
 
@@ -436,8 +498,13 @@ function buildRidges(b, opts) {
     while (d > Math.PI) d -= TAU;
     while (d < -Math.PI) d += TAU;
     const notch = 1 - 0.78 * Math.exp(-((d / 0.17) ** 2));
+    // crumpled slopes: noise that shifts with radius, so the range is not a
+    // smooth ring but a real ridgeline with spurs and saddles
+    const rough = 3.4 * (n4(a + r * 0.011) - 0.5) + 1.9 * (n5(a - r * 0.017) - 0.5);
+    const peak = 7 * band(r, 118, 52) * Math.pow(Math.max(0, n5(a) - 0.42) * 1.9, 2);
     let ridge = (17 * band(r, 88, 26) * (0.6 + 0.4 * n3(a))
-      + 36 * band(r, 144, 46) * (0.55 + 0.45 * n2(a))
+      + 34 * band(r, 144, 46) * (0.55 + 0.45 * n2(a))
+      + peak + rough
       + 1.6 * (band(r, 54, 22) + band(r, 88, 26)) * (n4(a) - 0.5)) * notch;
     // keep the chapel and the grotto clear of hills
     const clear = smoothstep(0, 5, outRect(x, z, chapel));
@@ -450,6 +517,7 @@ function buildRidges(b, opts) {
   const verts = rings.length * segments;
   const pos = new Float32Array((verts + 1) * 3);
   const col = new Float32Array((verts + 1) * 3);
+  const uvs = new Float32Array((verts + 1) * 2);
   const idx = [];
   const rand = mulberry(seed + 99);
   const cLow = new THREE.Color(0x1a2620);
@@ -460,6 +528,7 @@ function buildRidges(b, opts) {
 
   // centre vertex (under the yard, hidden)
   pos[0] = 0; pos[1] = -0.45; pos[2] = 0;
+  uvs[0] = 0; uvs[1] = 0;
   tmp.copy(cLow).multiplyScalar(0.7);
   col[0] = tmp.r; col[1] = tmp.g; col[2] = tmp.b;
 
@@ -472,6 +541,8 @@ function buildRidges(b, opts) {
       const z = Math.cos(a) * r;
       const y = heightAt(x, z);
       pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
+      uvs[v * 2] = (si / segments) * 26;
+      uvs[v * 2 + 1] = r / 9;
       const t = Math.max(0, Math.min(1, (y + 6) / 34));
       tmp.copy(cLow).lerp(cMid, smoothstep(0, 0.16, t));
       tmp.lerp(cHigh, smoothstep(0.1, 0.42, t));
@@ -500,10 +571,12 @@ function buildRidges(b, opts) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, v * 3), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col.subarray(0, v * 3), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs.subarray(0, v * 2), 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 1, metalness: 0, flatShading: false,
+    map: canopyTexture(),
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'far-ridges';
@@ -636,7 +709,7 @@ function buildForest(b, heightAt, opts) {
 /* ---------------------------- village lights ----------------------------- */
 
 function buildVillageLights(b, heightAt, opts) {
-  const { seed = 21, count = 46 } = opts;
+  const { seed = 21, count = 84 } = opts;
   const rand = mulberry(seed);
   const pos = [];
   const clusters = 7;
@@ -657,7 +730,7 @@ function buildVillageLights(b, heightAt, opts) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   const mat = new THREE.PointsMaterial({
-    size: 2.6, map: b.T.glow, color: 0xffb066, transparent: true, opacity: 0.85,
+    size: 3.2, map: b.T.glow, color: 0xffb066, transparent: true, opacity: 0.85,
     blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, fog: true,
   });
   const pts = new THREE.Points(geo, mat);
