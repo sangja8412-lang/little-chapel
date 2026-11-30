@@ -1704,7 +1704,7 @@ export function buildCourtyard(scene, M, T) {
   sc.flush(b.group, { cast: false, receive: true });
 
   // 담장 너머의 밤 풍경 — 산·숲·달·별과 먼 마을 불빛
-  buildSurroundings(b, { lawn: { x0: -32, x1: 32, z0: -29, z1: 35 }, inner: 30, seed: 7, moonAz: -16, moonEl: 8 });
+  buildSurroundings(b, { lawn: { x0: -32, x1: 32, z0: -29, z1: 35 }, inner: 30, seed: 7, moonAz: 0, moonEl: 4.6 });
 
   // 흘러가는 꽃잎
   petalDrift(b, { x0: -8, x1: 8, z0: -4, z1: 12, yTop: 4.6, count: 40, color: 0xf4ccd8, size: 0.028 });
@@ -2677,7 +2677,7 @@ export function buildGarden(scene, M, T) {
   gs.flush(b.group, { cast: false, receive: true });
 
   // 담장 너머의 밤 풍경 — 성모동산을 감싸는 산과 숲
-  buildSurroundings(b, { lawn: { x0: -26, x1: 26, z0: -23, z1: 29 }, inner: 26, seed: 19, moonAz: -16, moonEl: 8, treeDensity: 0.95 });
+  buildSurroundings(b, { lawn: { x0: -26, x1: 26, z0: -23, z1: 29 }, inner: 26, seed: 19, moonAz: 0, moonEl: 4.6, treeDensity: 0.95 });
 
   petalDrift(b, { x0: -4, x1: 4, z0: -8.5, z1: -3, yTop: 3.4, count: 26, color: 0xf7f1e2, seed: 19 });
 

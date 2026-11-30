@@ -412,6 +412,7 @@ function buildSky(b, T, opts) {
 
 function buildRidges(b, opts) {
   const { seed = 7, lawn, inner = 30, segments = 240 } = opts;
+  const notchAz = ((opts.notchAz || 0) * Math.PI) / 180;
   const n1 = ridgeNoise(seed, 7);
   const n2 = ridgeNoise(seed + 11, 11);
   const n3 = ridgeNoise(seed + 23, 5);
@@ -429,9 +430,15 @@ function buildRidges(b, opts) {
     const lift = smoothstep(inner, inner + 4, r) * 0.5;
     let h = -0.4 + lift;
     let valley = 7.0 * band(r, 54, 22) * (0.5 + 0.75 * n1(a));
-    let ridge = 17 * band(r, 88, 26) * (0.6 + 0.4 * n3(a))
+    // the range opens toward the notch azimuth: the valley the village sits in
+    // and the col the moon comes up through
+    let d = a - notchAz;
+    while (d > Math.PI) d -= TAU;
+    while (d < -Math.PI) d += TAU;
+    const notch = 1 - 0.78 * Math.exp(-((d / 0.17) ** 2));
+    let ridge = (17 * band(r, 88, 26) * (0.6 + 0.4 * n3(a))
       + 36 * band(r, 144, 46) * (0.55 + 0.45 * n2(a))
-      + 1.6 * (band(r, 54, 22) + band(r, 88, 26)) * (n4(a) - 0.5);
+      + 1.6 * (band(r, 54, 22) + band(r, 88, 26)) * (n4(a) - 0.5)) * notch;
     // keep the chapel and the grotto clear of hills
     const clear = smoothstep(0, 5, outRect(x, z, chapel));
     valley *= clear;
@@ -547,8 +554,8 @@ function buildForest(b, heightAt, opts) {
     // keep the yard, the chapel and the grotto clear
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) continue;
     if (inside(x, z, chapel)) continue;
-    // leave the very front gate open, so the rose arch still frames the sky
-    if (z > 26 && Math.abs(x) < 3.4) continue;
+    // leave the entrance axis open: the path, the valley mouth and the moon
+    if (z > 17.5 && Math.abs(x) < 3.2) continue;
     const y = inside(x, z, lawn) ? 0 : heightAt(x, z);
     if (y < -9) continue;
     const tall = treeHeight(r);
@@ -632,9 +639,10 @@ function buildVillageLights(b, heightAt, opts) {
   const { seed = 21, count = 46 } = opts;
   const rand = mulberry(seed);
   const pos = [];
-  const clusters = 6;
+  const clusters = 7;
+  const notchA = 0;
   for (let c = 0; c < clusters; c += 1) {
-    const a0 = (c / clusters) * TAU + rand() * 0.5;
+    const a0 = c === 0 ? notchA + (rand() - 0.5) * 0.06 : (c / clusters) * TAU + rand() * 0.5;
     const r0 = 46 + rand() * 26;
     const n = Math.round(count / clusters);
     for (let i = 0; i < n; i += 1) {
@@ -687,11 +695,11 @@ export function buildSurroundings(b, {
   lawn,
   seed = 7,
   inner = 30,
-  moonAz = 34,
-  moonEl = 26,
+  moonAz = 0,
+  moonEl = 5,
   treeDensity = 1,
 } = {}) {
-  const opts = { lawn, seed, inner };
+  const opts = { lawn, seed, inner, notchAz: moonAz };
   const heightAt = buildRidges(b, opts);
   // find the lowest col of the skyline near the chosen side, and let the moon
   // rise through it — a moon above a ridge gap instead of behind a peak
@@ -704,14 +712,9 @@ export function buildSurroundings(b, {
     }
     return crest;
   };
-  let bestAz = moonAz;
-  let best = Infinity;
-  for (let d = moonAz - 26; d <= moonAz + 26; d += 2) {
-    const score = crestAt(d) + Math.abs(d - moonAz) * 0.045;
-    if (score < best) { best = score; bestAz = d; }
-  }
+  const bestAz = moonAz;
   const crest = crestAt(bestAz);
-  const moonElFinal = Math.min(Math.max(moonEl, crest + 2.4), 12.5);
+  const moonElFinal = Math.min(Math.max(moonEl, crest + 2.2), 12.5);
   const moonDir = buildSky(b, b.T, { moonAz: bestAz, moonEl: moonElFinal });
   buildForest(b, heightAt, { ...opts, density: treeDensity });
   buildVillageLights(b, heightAt, { seed: seed + 14 });
