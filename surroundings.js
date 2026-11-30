@@ -1,0 +1,689 @@
+import THREE from './three-loader.js';
+
+/* ------------------------------------------------------------------ *
+ *  작은 성당 — 담장 너머의 밤 풍경
+ *  A 360° ring of wooded hills and distant ridges, a dense forest belt
+ *  right behind the boundary wall, and a deeper night sky (moon, halo,
+ *  stars, milky way, far-off village lights). Everything sits outside the
+ *  walkable yard, so the yard itself is untouched.
+ * ------------------------------------------------------------------ */
+
+const TAU = Math.PI * 2;
+
+/* --------------------------------- noise --------------------------------- */
+
+function mulberry(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/** Periodic 1D value noise over an angle (0..2π), smooth and endless. */
+function ridgeNoise(seed, cells) {
+  const rand = mulberry(seed);
+  const grid = new Float32Array(cells);
+  for (let i = 0; i < cells; i += 1) grid[i] = rand();
+  return (a) => {
+    const t = (((a / TAU) % 1) + 1) % 1 * cells;
+    const i0 = Math.floor(t);
+    const f = t - i0;
+    const s = f * f * (3 - 2 * f);
+    const v0 = grid[i0 % cells];
+    const v1 = grid[(i0 + 1) % cells];
+    return v0 * (1 - s) + v1 * s;
+  };
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Distance from a point to the outside of an axis-aligned rectangle. */
+function outRect(x, z, r) {
+  const dx = Math.max(r.x0 - x, 0, x - r.x1);
+  const dz = Math.max(r.z0 - z, 0, z - r.z1);
+  return Math.hypot(dx, dz);
+}
+
+/* ------------------------------- textures -------------------------------- */
+
+function canvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+/** Equirect night sky: deep indigo zenith, pale hazy band at the horizon. */
+function skyDomeTexture() {
+  const W = 1024;
+  const H = 512;
+  const c = canvas(W, H);
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  const stops = [
+    [0.0, [3, 5, 12]],
+    [0.22, [7, 12, 27]],
+    [0.4, [16, 26, 48]],
+    [0.47, [34, 47, 72]],
+    [0.5, [52, 66, 92]],   // horizon haze
+    [0.53, [24, 33, 50]],
+    [0.62, [12, 18, 30]],
+    [1.0, [6, 9, 16]],
+  ];
+  const sample = (t) => {
+    for (let i = 1; i < stops.length; i += 1) {
+      if (t <= stops[i][0]) {
+        const [t0, c0] = stops[i - 1];
+        const [t1, c1] = stops[i];
+        const k = (t - t0) / (t1 - t0);
+        return [
+          c0[0] + (c1[0] - c0[0]) * k,
+          c0[1] + (c1[1] - c0[1]) * k,
+          c0[2] + (c1[2] - c0[2]) * k,
+        ];
+      }
+    }
+    return stops[stops.length - 1][1];
+  };
+  const rand = mulberry(4131);
+  for (let y = 0; y < H; y += 1) {
+    const t = y / (H - 1);
+    const base = sample(t);
+    // a little vertical cloud banding so the gradient never looks like a ramp
+    const band = Math.sin(t * 42) * 1.4 + Math.sin(t * 17 + 1.2) * 2.1;
+    for (let x = 0; x < W; x += 1) {
+      const i = (y * W + x) * 4;
+      const dither = (rand() - 0.5) * 2.2;
+      img.data[i] = Math.max(0, base[0] + band + dither);
+      img.data[i + 1] = Math.max(0, base[1] + band + dither);
+      img.data[i + 2] = Math.max(0, base[2] + band * 1.2 + dither);
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  // faint high cloud streaks catching the moonlight
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 26; i += 1) {
+    const x = rand() * W;
+    const y = H * (0.18 + rand() * 0.26);
+    const rx = 90 + rand() * 220;
+    const ry = 4 + rand() * 12;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, rx);
+    g.addColorStop(0, 'rgba(120,140,180,0.075)');
+    g.addColorStop(1, 'rgba(90,110,160,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, (rand() - 0.5) * 0.22, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return c;
+}
+
+/** Tight star with a small cross-free bloom. */
+function starSprite() {
+  const S = 64;
+  const c = canvas(S, S);
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.14, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.28, 'rgba(230,240,255,0.38)');
+  g.addColorStop(0.55, 'rgba(190,215,255,0.10)');
+  g.addColorStop(1, 'rgba(180,210,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  return c;
+}
+
+/** The moon disc: warm ivory with the faintest maria, soft limb. */
+function moonSprite() {
+  const S = 256;
+  const c = canvas(S, S);
+  const ctx = c.getContext('2d');
+  const rand = mulberry(77);
+  const R = S * 0.5;
+  const g = ctx.createRadialGradient(R, R, R * 0.1, R, R, R);
+  g.addColorStop(0, 'rgba(255,252,238,1)');
+  g.addColorStop(0.72, 'rgba(255,248,226,1)');
+  g.addColorStop(0.9, 'rgba(250,238,208,0.92)');
+  g.addColorStop(0.96, 'rgba(240,228,198,0.35)');
+  g.addColorStop(1, 'rgba(235,222,190,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(R, R, R, 0, TAU);
+  ctx.fill();
+  // maria — very soft, only a hint of texture at night
+  ctx.globalCompositeOperation = 'multiply';
+  for (let i = 0; i < 22; i += 1) {
+    const a = rand() * TAU;
+    const rr = rand() * R * 0.66;
+    const x = R + Math.cos(a) * rr;
+    const y = R + Math.sin(a) * rr;
+    const rad = R * (0.06 + rand() * 0.2);
+    const mg = ctx.createRadialGradient(x, y, 1, x, y, rad);
+    mg.addColorStop(0, 'rgba(226,218,202,0.55)');
+    mg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return c;
+}
+
+function spriteTexture(cnv, { srgb = true, clamp = true } = {}) {
+  const tex = new THREE.CanvasTexture(cnv);
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  if (clamp) {
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/* --------------------------------- parts --------------------------------- */
+
+/** Bake a few small meshes into one vertex-coloured geometry (one draw call). */
+function mergeParts(parts) {
+  let total = 0;
+  const prepped = parts.map(({ geo, matrix, color }) => {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (matrix) g.applyMatrix4(matrix);
+    total += g.attributes.position.count;
+    return { g, color: new THREE.Color(color) };
+  });
+  const pos = new Float32Array(total * 3);
+  const nor = new Float32Array(total * 3);
+  const uv = new Float32Array(total * 2);
+  const col = new Float32Array(total * 3);
+  let o = 0;
+  for (const { g, color } of prepped) {
+    const p = g.attributes.position;
+    pos.set(p.array, o * 3);
+    if (g.attributes.normal) nor.set(g.attributes.normal.array, o * 3);
+    if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+    for (let i = 0; i < p.count; i += 1) {
+      col[(o + i) * 3] = color.r;
+      col[(o + i) * 3 + 1] = color.g;
+      col[(o + i) * 3 + 2] = color.b;
+    }
+    o += p.count;
+    g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+const TREE_GEO = {};
+
+function coniferGeometry() {
+  if (TREE_GEO.conifer) return TREE_GEO.conifer;
+  const parts = [];
+  const trunk = new THREE.CylinderGeometry(0.11, 0.2, 2.6, 5, 1);
+  parts.push({ geo: trunk, matrix: new THREE.Matrix4().makeTranslation(0, 1.3, 0), color: 0x241d17 });
+  const tiers = [
+    [1.0, 2.3, 1.5],
+    [0.82, 2.1, 2.9],
+    [0.6, 1.8, 4.15],
+    [0.36, 1.4, 5.2],
+  ];
+  tiers.forEach(([r, h, y], i) => {
+    const cone = new THREE.ConeGeometry(r, h, 6, 1, true);
+    parts.push({
+      geo: cone,
+      matrix: new THREE.Matrix4().makeTranslation(0, y + h / 2, 0),
+      color: [0x1d3024, 0x22382a, 0x1a2c20, 0x27402e][i],
+    });
+  });
+  TREE_GEO.conifer = mergeParts(parts);
+  return TREE_GEO.conifer;
+}
+
+function broadleafGeometry(detail = 0) {
+  const key = `broad${detail}`;
+  if (TREE_GEO[key]) return TREE_GEO[key];
+  const parts = [];
+  const trunk = new THREE.CylinderGeometry(0.1, 0.19, 2.1, 5, 1);
+  parts.push({ geo: trunk, matrix: new THREE.Matrix4().makeTranslation(0, 1.05, 0), color: 0x2a211a });
+  const blobs = detail ? [[0, 2.9, 0, 1.55], [-0.85, 2.5, 0.3, 1.05], [0.75, 2.6, -0.35, 0.95]]
+    : [[0, 2.85, 0, 1.6], [0.9, 2.35, 0.4, 1.0]];
+  const tones = detail ? [0x24382a, 0x2b4231, 0x1f3325] : [0x24382a, 0x2b4231];
+  blobs.forEach(([x, y, z, r], i) => {
+    const geo = new THREE.IcosahedronGeometry(r, detail);
+    const m = new THREE.Matrix4().makeTranslation(x, y, z);
+    m.multiply(new THREE.Matrix4().makeRotationY(i * 1.7));
+    m.multiply(new THREE.Matrix4().makeScale(1, 0.86, 1));
+    parts.push({ geo, matrix: m, color: tones[i % tones.length] });
+  });
+  TREE_GEO[key] = mergeParts(parts);
+  return TREE_GEO[key];
+}
+
+/* --------------------------------- sky ----------------------------------- */
+
+function buildSky(b, T, opts) {
+  const { moonAz = 34, moonEl = 26, moonDist = 168 } = opts;
+  const group = new THREE.Group();
+  group.name = 'night-sky';
+  b.group.add(group);
+
+  // dome — vertical gradient with a pale band at the horizon
+  const domeTex = spriteTexture(skyDomeTexture(), { clamp: false });
+  domeTex.wrapS = THREE.RepeatWrapping;
+  domeTex.wrapT = THREE.ClampToEdgeWrapping;
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(200, 40, 24),
+    new THREE.MeshBasicMaterial({
+      map: domeTex, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+    }),
+  );
+  dome.renderOrder = -10;
+  dome.frustumCulled = false;
+  group.add(dome);
+
+  // stars — three layers of different size and warmth
+  const rand = mulberry(20261130);
+  const starTex = spriteTexture(starSprite());
+  const layers = [
+    { count: 320, size: 1.05, color: 0xfff6e8, opacity: 0.95, el: [0.06, 1.35] },
+    { count: 900, size: 0.62, color: 0xdce8ff, opacity: 0.72, el: [0.04, 1.4] },
+    { count: 1600, size: 0.38, color: 0xbcd0f5, opacity: 0.42, el: [0.02, 1.45] },
+  ];
+  const starMats = [];
+  layers.forEach((layer, li) => {
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(layer.count * 3);
+    for (let i = 0; i < layer.count; i += 1) {
+      const a = rand() * TAU;
+      const el = layer.el[0] + Math.pow(rand(), 0.85) * (layer.el[1] - layer.el[0]);
+      const r = 176 + rand() * 10;
+      pos[i * 3] = Math.cos(a) * Math.cos(el) * r;
+      pos[i * 3 + 1] = Math.sin(el) * r;
+      pos[i * 3 + 2] = Math.sin(a) * Math.cos(el) * r;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      size: layer.size, map: starTex, color: layer.color, transparent: true,
+      opacity: layer.opacity, blending: THREE.AdditiveBlending, depthWrite: false,
+      sizeAttenuation: true, fog: false,
+    });
+    starMats.push({ mat, base: layer.opacity, phase: li * 1.9 });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    pts.renderOrder = -9;
+    group.add(pts);
+  });
+
+  // milky way — a faint band of dust along one great circle
+  {
+    const normal = new THREE.Vector3(0.55, 0.72, -0.42).normalize();
+    const u = new THREE.Vector3(0, 1, 0).cross(normal).normalize();
+    const v = normal.clone().cross(u).normalize();
+    const count = 1400;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      const a = rand() * TAU;
+      const spread = (rand() + rand() + rand() - 1.5) * 0.11;
+      const dir = u.clone().multiplyScalar(Math.cos(a))
+        .add(v.clone().multiplyScalar(Math.sin(a)))
+        .add(normal.clone().multiplyScalar(spread))
+        .normalize();
+      const r = 178 + rand() * 6;
+      pos[i * 3] = dir.x * r;
+      pos[i * 3 + 1] = Math.abs(dir.y) * r * (dir.y < 0 ? 0.2 : 1);
+      pos[i * 3 + 2] = dir.z * r;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.55, map: starTex, color: 0xc3d2ee, transparent: true, opacity: 0.28,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, fog: false,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    pts.renderOrder = -9;
+    group.add(pts);
+  }
+
+  // the moon and its halo
+  const az = (moonAz * Math.PI) / 180;
+  const el = (moonEl * Math.PI) / 180;
+  const moonPos = new THREE.Vector3(
+    Math.sin(az) * Math.cos(el) * moonDist,
+    Math.sin(el) * moonDist,
+    Math.cos(az) * Math.cos(el) * moonDist,
+  );
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: T.halo, color: 0xffe6bc, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, opacity: 0.62, fog: false,
+  }));
+  halo.position.copy(moonPos);
+  halo.scale.setScalar(moonDist * 0.5);
+  halo.renderOrder = -8;
+  group.add(halo);
+
+  const wideHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: T.halo, color: 0x9fb6e0, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, opacity: 0.22, fog: false,
+  }));
+  wideHalo.position.copy(moonPos);
+  wideHalo.scale.setScalar(moonDist * 1.15);
+  wideHalo.renderOrder = -8;
+  group.add(wideHalo);
+
+  const disc = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: spriteTexture(moonSprite()), color: 0xffffff, transparent: true,
+    blending: THREE.NormalBlending, depthWrite: false, fog: false, toneMapped: false,
+  }));
+  disc.position.copy(moonPos);
+  disc.scale.setScalar(moonDist * 0.075);
+  disc.renderOrder = -7;
+  group.add(disc);
+
+  b.anim.push((t) => {
+    starMats.forEach(({ mat, base, phase }) => {
+      mat.opacity = base * (0.82 + 0.12 * Math.sin(t * 0.7 + phase) + 0.06 * Math.sin(t * 2.3 + phase * 1.7));
+    });
+    halo.material.opacity = 0.58 + 0.05 * Math.sin(t * 0.42);
+  });
+
+  return moonPos.clone().normalize();
+}
+
+/* -------------------------------- terrain -------------------------------- */
+
+function buildRidges(b, opts) {
+  const {
+    seed = 7, lawn, inner = 30, segments = 240,
+    nearAmp = 6.5, midAmp = 30, farAmp = 52,
+  } = opts;
+  const n1 = ridgeNoise(seed, 7);
+  const n2 = ridgeNoise(seed + 11, 11);
+  const n3 = ridgeNoise(seed + 23, 5);
+  const n4 = ridgeNoise(seed + 37, 23);
+
+  const chapel = { x0: -12.6, x1: 12.6, z0: -30, z1: -6.0 };
+
+  const band = (r, c, w) => Math.exp(-(((r - c) / w) ** 2));
+
+  function heightAt(x, z) {
+    const r = Math.hypot(x, z);
+    const a = Math.atan2(x, z);
+    // outside the mown lawn the ground lifts into the hills
+    const lift = smoothstep(inner, inner + 6, r) * 0.5;
+    let h = -0.4 + lift;
+    if (r < inner - 1) return h;
+    // keep the chapel and the grotto clear of hills
+    const clear = Math.min(
+      smoothstep(0, 5, outRect(x, z, chapel)),
+      1,
+    );
+    const ridge = nearAmp * band(r, 46, 15) * (0.2 + n1(a))
+      + midAmp * band(r, 90, 27) * (0.16 + n3(a))
+      + farAmp * band(r, 146, 42) * (0.14 + n2(a))
+      + 3.2 * (band(r, 46, 15) + band(r, 90, 27)) * (n4(a) - 0.5);
+    return h + ridge * clear;
+  }
+
+  const rings = [inner - 2, inner + 1, inner + 4, 36, 40, 44, 49, 55, 62, 71, 82, 95, 110, 128, 148, 170];
+  const verts = rings.length * segments;
+  const pos = new Float32Array((verts + 1) * 3);
+  const col = new Float32Array((verts + 1) * 3);
+  const idx = [];
+  const rand = mulberry(seed + 99);
+  const cLow = new THREE.Color(0x1a2620);
+  const cMid = new THREE.Color(0x1b2833);
+  const cHigh = new THREE.Color(0x2b3a4f);
+  const cFar = new THREE.Color(0x33425d);
+  const tmp = new THREE.Color();
+
+  // centre vertex (under the yard, hidden)
+  pos[0] = 0; pos[1] = -0.45; pos[2] = 0;
+  tmp.copy(cLow).multiplyScalar(0.7);
+  col[0] = tmp.r; col[1] = tmp.g; col[2] = tmp.b;
+
+  let v = 1;
+  for (let ri = 0; ri < rings.length; ri += 1) {
+    const r = rings[ri];
+    for (let si = 0; si < segments; si += 1) {
+      const a = (si / segments) * TAU;
+      const x = Math.sin(a) * r;
+      const z = Math.cos(a) * r;
+      const y = heightAt(x, z);
+      pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
+      const t = Math.max(0, Math.min(1, (y + 0.4) / 46));
+      tmp.copy(cLow).lerp(cMid, smoothstep(0, 0.18, t));
+      tmp.lerp(cHigh, smoothstep(0.12, 0.5, t));
+      tmp.lerp(cFar, smoothstep(0.45, 0.95, t) * 0.75);
+      const grain = 0.94 + rand() * 0.12;
+      col[v * 3] = tmp.r * grain;
+      col[v * 3 + 1] = tmp.g * grain;
+      col[v * 3 + 2] = tmp.b * grain;
+      v += 1;
+    }
+  }
+  for (let si = 0; si < segments; si += 1) {
+    const s0 = 1 + si;
+    const s1 = 1 + ((si + 1) % segments);
+    idx.push(0, s0, s1);
+  }
+  for (let ri = 0; ri < rings.length - 1; ri += 1) {
+    const a0 = 1 + ri * segments;
+    const a1 = 1 + (ri + 1) * segments;
+    for (let si = 0; si < segments; si += 1) {
+      const s1 = (si + 1) % segments;
+      idx.push(a0 + si, a1 + si, a1 + s1);
+      idx.push(a0 + si, a1 + s1, a0 + s1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, v * 3), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col.subarray(0, v * 3), 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 1, metalness: 0, flatShading: false,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'far-ridges';
+  mesh.receiveShadow = false;
+  mesh.castShadow = false;
+  mesh.frustumCulled = false;
+  b.group.add(mesh);
+
+  return heightAt;
+}
+
+/* --------------------------------- forest -------------------------------- */
+
+function buildForest(b, heightAt, opts) {
+  const { lawn, seed = 3, density = 1, maxR = 62 } = opts;
+  const rand = mulberry(seed);
+  const near = [];   // detailed broadleaf
+  const far = [];    // cheap broadleaf
+  const pines = [];
+  const wallX = 13.4;
+  const wallZ0 = -6.5;
+  const wallZ1 = 18.8;
+  const chapel = { x0: -12.4, x1: 12.4, z0: -30.5, z1: -6.0 };
+
+  const inside = (x, z, r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
+
+  let tries = 0;
+  const target = Math.round(520 * density);
+  while (near.length + far.length + pines.length < target && tries < 6000) {
+    tries += 1;
+    const a = rand() * TAU;
+    const r = 14.6 + Math.pow(rand(), 0.62) * (maxR - 14.6);
+    const x = Math.sin(a) * r;
+    const z = Math.cos(a) * r;
+    // keep the yard, the chapel and the grotto clear
+    if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) continue;
+    if (inside(x, z, chapel)) continue;
+    // leave the very front gate open, so the rose arch still frames the sky
+    if (z > 26 && Math.abs(x) < 3.2) continue;
+    const y = inside(x, z, lawn) ? 0 : heightAt(x, z);
+    if (y < -0.6) continue;
+    // thin the belt out with distance so the near edge stays dense
+    if (r > 30 && rand() > 0.62) continue;
+    if (r > 44 && rand() > 0.5) continue;
+    const tall = 4.2 + rand() * 6.2 + smoothstep(14, 40, r) * 1.4;
+    const scale = tall / 6.6;
+    const rot = rand() * TAU;
+    const kind = rand();
+    const item = { x, y: y - 0.12, z, ry: rot, s: scale, tint: rand() };
+    if (kind < 0.34) pines.push(item);
+    else if (r < 26) near.push(item);
+    else far.push(item);
+  }
+
+  // a few bushes right at the fence, so the edge of the lawn is not a hard line
+  const bushes = [];
+  for (let i = 0; i < 150; i += 1) {
+    const a = rand() * TAU;
+    const r = 14.2 + rand() * 5.5;
+    const x = Math.sin(a) * r;
+    const z = Math.cos(a) * r;
+    if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) continue;
+    if (inside(x, z, chapel)) continue;
+    bushes.push({ x, y: inside(x, z, lawn) ? 0 : heightAt(x, z), z, s: 0.7 + rand() * 1.1, ry: rand() * TAU });
+  }
+
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 1, metalness: 0, flatShading: true,
+  });
+  const make = (geo, items, tints) => {
+    if (!items.length) return;
+    const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler(0, 0, 0, 'YXZ');
+    const p = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    const color = new THREE.Color();
+    items.forEach((it, i) => {
+      e.set(0, it.ry, 0);
+      q.setFromEuler(e);
+      p.set(it.x, it.y, it.z);
+      sc.set(it.s * (0.9 + (it.tint % 0.2)), it.s, it.s * (0.9 + (it.tint % 0.2)));
+      m.compose(p, q, sc);
+      mesh.setMatrixAt(i, m);
+      const tint = tints[Math.floor(it.tint * tints.length) % tints.length];
+      color.setHex(tint);
+      mesh.setColorAt(i, color);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
+    mesh.name = 'forest';
+    b.group.add(mesh);
+  };
+
+  make(coniferGeometry(), pines, [0xffffff, 0xb9c9b4, 0x9fb6a6, 0xd2dcc8]);
+  make(broadleafGeometry(1), near, [0xffffff, 0xc8d3b8, 0xaebfa4]);
+  make(broadleafGeometry(0), far, [0xffffff, 0xb4c2ae, 0x93a88f]);
+
+  // low scrub at the fence line
+  if (bushes.length) {
+    const geo = new THREE.IcosahedronGeometry(1, 0);
+    const bm = new THREE.MeshStandardMaterial({ color: 0x1e2f23, roughness: 1, flatShading: true });
+    const mesh = new THREE.InstancedMesh(geo, bm, bushes.length);
+    const m = new THREE.Matrix4();
+    bushes.forEach((it, i) => {
+      m.makeRotationY(it.ry);
+      m.scale(new THREE.Vector3(it.s, it.s * 0.62, it.s));
+      m.setPosition(it.x, it.y + it.s * 0.5, it.z);
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.frustumCulled = false;
+    b.group.add(mesh);
+  }
+}
+
+/* ---------------------------- village lights ----------------------------- */
+
+function buildVillageLights(b, heightAt, opts) {
+  const { seed = 21, count = 46 } = opts;
+  const rand = mulberry(seed);
+  const pos = [];
+  const clusters = 6;
+  for (let c = 0; c < clusters; c += 1) {
+    const a0 = (c / clusters) * TAU + rand() * 0.5;
+    const r0 = 58 + rand() * 26;
+    const n = Math.round(count / clusters);
+    for (let i = 0; i < n; i += 1) {
+      const a = a0 + (rand() - 0.5) * 0.16;
+      const r = r0 + (rand() - 0.5) * 12;
+      const x = Math.sin(a) * r;
+      const z = Math.cos(a) * r;
+      const y = heightAt(x, z) + 0.9 + rand() * 2.4;
+      pos.push(x, y, z);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  const mat = new THREE.PointsMaterial({
+    size: 2.6, map: b.T.glow, color: 0xffb066, transparent: true, opacity: 0.85,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, fog: true,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  b.group.add(pts);
+
+  // a soft amber bloom over each cluster
+  for (let c = 0; c < clusters; c += 1) {
+    const a0 = (c / clusters) * TAU + 0.21;
+    const r0 = 58 + ((c * 7) % 26);
+    const x = Math.sin(a0) * r0;
+    const z = Math.cos(a0) * r0;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: b.T.halo, color: 0xffa45c, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, opacity: 0.17, fog: true,
+    }));
+    sprite.position.set(x, heightAt(x, z) + 3.2, z);
+    sprite.scale.setScalar(26);
+    b.group.add(sprite);
+  }
+
+  b.anim.push((t) => {
+    mat.opacity = 0.78 + 0.14 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 3.1);
+  });
+}
+
+/* ---------------------------------- api ---------------------------------- */
+
+/**
+ * Fill everything outside the walkable yard: sky dome with stars and moon,
+ * a ring of wooded hills, the forest belt behind the wall, village lights.
+ * Returns the moon direction (unit vector) so a room can aim its moonlight.
+ */
+export function buildSurroundings(b, {
+  lawn,
+  seed = 7,
+  inner = 30,
+  moonAz = 34,
+  moonEl = 26,
+  treeDensity = 1,
+} = {}) {
+  const opts = { lawn, seed, inner };
+  const moonDir = buildSky(b, b.T, { moonAz, moonEl });
+  const heightAt = buildRidges(b, { ...opts, nearAmp: 6.5, midAmp: 30, farAmp: 52 });
+  buildForest(b, heightAt, { ...opts, density: treeDensity });
+  buildVillageLights(b, heightAt, { seed: seed + 14 });
+  return moonDir;
+}

@@ -1,6 +1,7 @@
 import THREE from './three-loader.js?v=261130235822';
 import { repeat } from './textures.js?v=261130235822';
 import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261130235822';
+import { buildSurroundings } from './surroundings.js';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -1697,9 +1698,10 @@ export function buildCourtyard(scene, M, T) {
 
   sc.flush(b.group, { cast: false, receive: true });
 
-  // 하늘의 별과 흘러가는 꽃잎
-  starField(b, { count: 170, radius: 80, seed: 11, size: 0.95 });
-  starField(b, { count: 90, radius: 60, seed: 27, size: 0.55, color: 0xdfe9ff, opacity: 0.6 });
+  // 담장 너머의 밤 풍경 — 산·숲·달·별과 먼 마을 불빛
+  buildSurroundings(b, { lawn: { x0: -32, x1: 32, z0: -29, z1: 35 }, inner: 30, seed: 7, moonAz: 8, moonEl: 30 });
+
+  // 흘러가는 꽃잎
   petalDrift(b, { x0: -8, x1: 8, z0: -4, z1: 12, yTop: 4.6, count: 40, color: 0xf4ccd8, size: 0.028 });
 
   // fireflies
@@ -1727,23 +1729,14 @@ export function buildCourtyard(scene, M, T) {
     fireflies.geometry.attributes.position.needsUpdate = true;
   });
 
-  // moon + halo
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(2.2, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff3d4 }));
-  moon.position.set(-26, 28, -46);
-  b.group.add(moon);
-  const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.halo, color: 0xffe7b8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85 }));
-  moonGlow.position.copy(moon.position);
-  moonGlow.scale.set(22, 22, 1);
-  b.group.add(moonGlow);
-
   scene.background = T.sky;
-  scene.fog = new THREE.FogExp2(0x131c2f, 0.011);
+  scene.fog = new THREE.FogExp2(0x131c2f, 0.0085);
   scene.environment = T.env;
   scene.environmentIntensity = 0.35;
 
   scene.add(new THREE.HemisphereLight(0x93aede, 0x3c3527, 1.25));
   const moonLight = new THREE.DirectionalLight(0xc8d5f5, 2.3);
-  moonLight.position.set(-16, 22, -14);
+  moonLight.position.set(7, 24, 42);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(2048, 2048);
   moonLight.shadow.camera.left = -20;
@@ -1759,7 +1752,7 @@ export function buildCourtyard(scene, M, T) {
   pathLight.position.set(0, 4.2, 3.0);
   scene.add(pathLight);
   const fillMoon = new THREE.DirectionalLight(0x8ea6d8, 0.5);
-  fillMoon.position.set(6, 9, 16);
+  fillMoon.position.set(-8, 9, -16);
   scene.add(fillMoon);
   const doorLight = new THREE.PointLight(0xffc27a, 22, 14, 2);
   doorLight.position.set(0, 4.6, frontZ + 1.8);
@@ -2678,7 +2671,9 @@ export function buildGarden(scene, M, T) {
 
   gs.flush(b.group, { cast: false, receive: true });
 
-  starField(b, { count: 150, radius: 76, seed: 5, size: 0.9 });
+  // 담장 너머의 밤 풍경 — 성모동산을 감싸는 산과 숲
+  buildSurroundings(b, { lawn: { x0: -26, x1: 26, z0: -23, z1: 29 }, inner: 26, seed: 19, moonAz: 8, moonEl: 30, treeDensity: 0.95 });
+
   petalDrift(b, { x0: -4, x1: 4, z0: -8.5, z1: -3, yTop: 3.4, count: 26, color: 0xf7f1e2, seed: 19 });
 
   // fireflies
@@ -2707,12 +2702,12 @@ export function buildGarden(scene, M, T) {
   });
 
   scene.background = T.sky;
-  scene.fog = new THREE.FogExp2(0x101a22, 0.016);
+  scene.fog = new THREE.FogExp2(0x101a22, 0.0105);
   scene.environment = T.env;
   scene.environmentIntensity = 0.3;
   scene.add(new THREE.HemisphereLight(0x9db6d8, 0x2f3a26, 1.0));
   const moonLight = new THREE.DirectionalLight(0xbed0ee, 2.1);
-  moonLight.position.set(10, 20, -12);
+  moonLight.position.set(7, 22, 40);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(2048, 2048);
   moonLight.shadow.camera.left = -16;
@@ -2734,13 +2729,6 @@ export function buildGarden(scene, M, T) {
   statueFill.position.set(0, 1.7, grottoZ + 2.6);
   scene.add(statueFill);
   b.anim.push((t) => { statueFill.intensity = 4.0 + Math.sin(t * 1.4) * 0.2; });
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(1.9, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff4d8 }));
-  moon.position.set(18, 26, -38);
-  b.group.add(moon);
-  const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.halo, color: 0xffe9c0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 }));
-  moonGlow.position.copy(moon.position);
-  moonGlow.scale.set(18, 18, 1);
-  b.group.add(moonGlow);
 
   return {
     id: 2,
