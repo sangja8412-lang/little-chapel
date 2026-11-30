@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130222819';
+import THREE from './three-loader.js?v=261130223045';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -334,21 +334,6 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     drape.position.set(0, HEAD_Y - 0.075, 0.026);
     drape.castShadow = false;
     headPivot.add(drape);
-
-    if (!simple) {
-      // 가장자리의 작은 레이스 알갱이
-      const count = 12;
-      for (let i = 0; i < count; i += 1) {
-        const a = Math.PI + 1.77 + (Math.PI * 2 - 3.54) * (i / (count - 1));
-        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 6, 5), mats.veil);
-        bead.position.set(
-          Math.sin(a) * 0.207,
-          HEAD_Y - 0.245 + Math.sin(i * 1.7) * 0.004,
-          Math.cos(a) * 0.207 + 0.028,
-        );
-        headPivot.add(bead);
-      }
-    }
   } else if (!simple) {
     // 미사포를 쓰지 않는 날에는 목덜미에 작은 리본 하나
     const bow = new THREE.Group();
