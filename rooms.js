@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=2611302345';
-import { repeat } from './textures.js?v=2611302345';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302345';
+import THREE from './three-loader.js?v=2611302355';
+import { repeat } from './textures.js?v=2611302355';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=2611302355';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -572,10 +572,10 @@ function grassTufts(b, s, rand, { x0, x1, z0, z1, count, skip }) {
     if (skip && skip(x, z)) continue;
     if (blockedAt(b, x, z, 0.1)) continue;
     const tint = greens[i % greens.length];
-    if (i % 4 === 0) {
-      const h = 0.16 + rand() * 0.22;
+    if (i % 6 === 0) {
+      const h = 0.14 + rand() * 0.16;
       s.add(`tuft${i % greens.length}`, GEO.tuft, b.M.leaf(tint, true), {
-        x, y: -0.01, z, sx: 0.13 + rand() * 0.09, sy: h, sz: 0.13 + rand() * 0.09, ry: rand() * TAU, rz: (rand() - 0.5) * 0.3,
+        x, y: -0.01, z, sx: 0.12 + rand() * 0.08, sy: h, sz: 0.12 + rand() * 0.08, ry: rand() * TAU, rz: (rand() - 0.5) * 0.3,
       });
     } else {
       s.add(`clump${i % greens.length}`, GEO.blob, b.M.leaf(tint, true), {
@@ -584,6 +584,22 @@ function grassTufts(b, s, rand, { x0, x1, z0, z1, count, skip }) {
         ry: rand() * TAU,
       });
     }
+  }
+}
+
+/* 잔디에 깔리는 큰 이끼 자리 — 평평한 잔디밭의 밋밋함을 덜어 준다 */
+function lawnMoss(b, s, rand, { x0, x1, z0, z1, count, skip }) {
+  const tones = [0x5a7448, 0x4c6440, 0x667f52, 0x42583a];
+  for (let i = 0; i < count; i += 1) {
+    const x = x0 + rand() * (x1 - x0);
+    const z = z0 + rand() * (z1 - z0);
+    if (skip && skip(x, z)) continue;
+    if (blockedAt(b, x, z, 0.05)) continue;
+    s.add(`moss${i % 4}`, GEO.blob, b.M.leaf(tones[i % 4], true), {
+      x, y: 0.0, z,
+      sx: 0.5 + rand() * 0.9, sy: 0.1, sz: 0.45 + rand() * 0.8,
+      ry: rand() * TAU,
+    });
   }
 }
 
@@ -719,7 +735,7 @@ function signPost(b, x, z, ry = 0) {
     cap.rotation.y = Math.PI / 4;
     g.add(cap);
   }
-  const board = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.94, 0.07), b.M.wood(1, 1, 0x9c6a41));
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.94, 0.07), b.M.wood(1, 1, 0xc08f5c));
   board.position.set(0, 1.06, 0.01);
   board.castShadow = true;
   board.receiveShadow = true;
@@ -1261,7 +1277,7 @@ export function buildCourtyard(scene, M, T) {
   const rand = mulberryLocal(2024);
 
   // ground
-  b.box(64, 0.4, 64, M.grass(22, 22, 0xd6dec4), 0, -0.2, 3, { cast: false });
+  b.box(64, 0.4, 64, M.grass(22, 22, 0xc4cfae), 0, -0.2, 3, { cast: false });
   // paved path to the chapel
   b.box(3.8, 0.06, 25, M.cobble(3, 14), 0, 0.02, 2.5, { cast: false });
   b.box(15, 0.06, 6.2, M.cobble(8, 4), 0, 0.02, -5.6, { cast: false });
@@ -1423,6 +1439,7 @@ export function buildCourtyard(scene, M, T) {
   }
 
   // 잔디 풀포기와 들꽃
+  lawnMoss(b, sc, drand, { x0: -11.4, x1: 11.4, z0: -8.4, z1: 14.8, count: 70, skip: offLawn });
   grassTufts(b, sc, drand, { x0: -11.4, x1: 11.4, z0: -8.4, z1: 14.8, count: 420, skip: offLawn });
   wildFlowers(b, sc, drand, {
     x0: -11.2, x1: 11.2, z0: -8.2, z1: 14.6, count: 240, skip: offLawn,
@@ -1457,7 +1474,7 @@ export function buildCourtyard(scene, M, T) {
   ironFence(b, sc, { x0: -12.2, z0: 17.2, x1: 12.2, z1: 17.2 });
 
   // 입구 팻말과 장미 아치
-  signPost(b, -3.1, 9.0, -0.3);
+  signPost(b, -2.85, 9.2, 0.5);
   roseArch(b, sc, { x: 0, z: 14.4, width: 4.3, height: 2.5 });
   for (const side of [-1, 1]) {
     for (let i = 0; i < 7; i += 1) {
@@ -1660,7 +1677,7 @@ export function buildInterior(scene, M, T, candleCount = 0) {
       lightCone(b, {
         x: side * 8.55, y: 5.2, z,
         dir: [-side * 0.42, -1, 0.12],
-        len: 7.4, rTop: 0.5, rBot: 1.85, color: shaftColors[idx], opacity: 0.13,
+        len: 7.4, rTop: 0.5, rBot: 1.85, color: shaftColors[idx], opacity: 0.17,
       });
     }
   });
@@ -2241,7 +2258,7 @@ export function buildGarden(scene, M, T) {
   const b = new Builder(scene, M, T);
   const rand = mulberryLocal(555);
 
-  b.box(52, 0.4, 52, M.grass(20, 20, 0xd2dcc2), 0, -0.2, 3, { cast: false });
+  b.box(52, 0.4, 52, M.grass(20, 20, 0xb4c2a0), 0, -0.2, 3, { cast: false });
   // winding path
   for (let i = 0; i < 12; i += 1) {
     const t = i / 11;
@@ -2458,6 +2475,7 @@ export function buildGarden(scene, M, T) {
     if (Math.abs(x - pathX(z)) < 1.75) return true;
     return false;
   };
+  lawnMoss(b, gs, grand, { x0: -11.2, x1: 11.2, z0: -8.6, z1: 14.6, count: 80, skip: openLawn });
   grassTufts(b, gs, grand, { x0: -11.2, x1: 11.2, z0: -8.6, z1: 14.6, count: 380, skip: openLawn });
   wildFlowers(b, gs, grand, {
     x0: -11.0, x1: 11.0, z0: -8.4, z1: 14.4, count: 210, skip: openLawn,

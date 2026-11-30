@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=2611302345';
+import THREE from './three-loader.js?v=2611302355';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — procedural canvas textures (no external image files)
@@ -955,7 +955,9 @@ function signBoard() {
   const c = canvas(W, H);
   const ctx = c.getContext('2d');
   ctx.drawImage(wood(61, [148, 104, 66]), 0, 0, W, H);
-  ctx.fillStyle = 'rgba(56,34,18,.16)';
+  ctx.fillStyle = 'rgba(255,233,196,.26)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(56,34,18,.12)';
   ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = 'rgba(66,40,22,.9)';
   ctx.lineWidth = 12;
