@@ -913,6 +913,106 @@ function environmentTexture() {
   return c;
 }
 
+/* ------------------------------- detail pass ----------------------------- */
+
+/* 마당 연못 — 달빛이 잔잔하게 흔들리는 물결. repeat로 이어 붙여도 티가 적게. */
+function waterSurface() {
+  const S = 512;
+  const c = canvas(S, S);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(311);
+  const g = ctx.createLinearGradient(0, 0, S, S);
+  g.addColorStop(0, '#173442');
+  g.addColorStop(0.45, '#1f4553');
+  g.addColorStop(1, '#112a35');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  // 잔물결 고리
+  for (let i = 0; i < 120; i += 1) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const r = 8 + rand() * 58;
+    ctx.strokeStyle = `rgba(${168 + rand() * 60},${208 + rand() * 40},${224 + rand() * 30},${0.04 + rand() * 0.12})`;
+    ctx.lineWidth = 1 + rand() * 1.6;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * (0.28 + rand() * 0.4), rand() * Math.PI, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // 달빛 반짝임
+  for (let i = 0; i < 340; i += 1) {
+    const x = rand() * S;
+    const y = rand() * S;
+    ctx.fillStyle = `rgba(226,244,255,${0.05 + rand() * 0.22})`;
+    ctx.fillRect(x, y, 1 + rand() * 3, 1);
+  }
+  return c;
+}
+
+/* 입구 나무 안내판 — 판에 새긴 듯한 글씨. */
+function signBoard() {
+  const W = 512;
+  const H = 320;
+  const c = canvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.drawImage(wood(61, [148, 104, 66]), 0, 0, W, H);
+  ctx.fillStyle = 'rgba(56,34,18,.16)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(66,40,22,.9)';
+  ctx.lineWidth = 12;
+  ctx.strokeRect(16, 16, W - 32, H - 32);
+  ctx.strokeStyle = 'rgba(238,214,168,.28)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(28, 28, W - 56, H - 56);
+  const font = (size, weight = 700) => `${weight} ${size}px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = font(92);
+  ctx.fillStyle = 'rgba(255,240,208,.45)';
+  ctx.fillText('작은 성당', W / 2, 118 + 3);
+  ctx.fillStyle = '#3b2311';
+  ctx.fillText('작은 성당', W / 2, 118);
+  ctx.font = font(35, 500);
+  ctx.fillStyle = 'rgba(255,242,214,.35)';
+  ctx.fillText('걸어서 만나는 기도의 공간', W / 2, 212 + 2);
+  ctx.fillStyle = 'rgba(58,34,18,.92)';
+  ctx.fillText('걸어서 만나는 기도의 공간', W / 2, 212);
+  // 작은 십자 표식
+  ctx.fillStyle = 'rgba(243,226,186,.5)';
+  ctx.fillRect(W / 2 - 3, 244, 6, 34);
+  ctx.fillRect(W / 2 - 17, 254, 34, 6);
+  return c;
+}
+
+/* 이끼·풀숲 바닥 — 화단 테두리와 바위 위에 얹는 초록. */
+function mossGround() {
+  const S = 256;
+  const c = canvas(S, S);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(404);
+  ctx.fillStyle = '#3c5330';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i += 1) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const r = 1 + rand() * 4;
+    const v = rand();
+    ctx.fillStyle = `rgba(${52 + v * 54},${84 + v * 62},${40 + v * 40},${0.18 + rand() * 0.5})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const n = noiseField(S, 4, 517);
+  const img = ctx.getImageData(0, 0, S, S);
+  for (let i = 0; i < S * S; i += 1) {
+    const v = 0.7 + n[i] * 0.6;
+    img.data[i * 4] *= v;
+    img.data[i * 4 + 1] *= 0.9 + n[i] * 0.4;
+    img.data[i * 4 + 2] *= v;
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
 /* --------------------------------- export -------------------------------- */
 
 export function createTextures(renderer) {
@@ -972,6 +1072,9 @@ export function createTextures(renderer) {
     sky: make(skyTexture(true)),
     skyInterior: make(skyTexture(false)),
     env: make(environmentTexture()),
+    water: make(waterSurface()),
+    signBoard: make(signBoard()),
+    moss: make(mossGround()),
   };
   T.env.mapping = THREE.EquirectangularReflectionMapping;
   T.sky.mapping = THREE.EquirectangularReflectionMapping;
