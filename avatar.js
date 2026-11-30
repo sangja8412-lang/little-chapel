@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261130220711';
+import THREE from './three-loader.js?v=261130220729';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -389,11 +389,11 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     const key = side < 0 ? 'L' : 'R';
 
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.176, SHOULDER_Y, 0);
+    shoulder.position.set(side * 0.192, SHOULDER_Y, 0);
     spine.add(shoulder);
 
     // 짧고 통통한 소매
-    const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), mats.mantle);
+    const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 12), mats.mantle);
     sleeve.scale.set(1, 1.02, 0.98);
     sleeve.position.y = -0.022;
     sleeve.castShadow = true;
@@ -418,7 +418,7 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     cuff.position.y = -0.072;
     elbow.add(cuff);
 
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), mats.skin);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), mats.skin);
     hand.position.y = -0.1;
     hand.scale.set(0.9, 1.05, 0.78);
     hand.castShadow = true;
