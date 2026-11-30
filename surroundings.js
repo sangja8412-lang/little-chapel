@@ -854,7 +854,7 @@ export function buildSurroundings(b, {
   const moonElFinal = Math.min(Math.max(moonEl, crest + 2.2), 12.5);
   const moonDir = buildSky(b, b.T, { moonAz: bestAz, moonEl: moonElFinal });
   buildForest(b, heightAt, { ...opts, density: treeDensity });
-  buildCanopyClumps(b, heightAt, { seed });
+  // buildCanopyClumps(b, heightAt, { seed });
   buildVillageLights(b, heightAt, { seed: seed + 14 });
   return moonDir;
 }
