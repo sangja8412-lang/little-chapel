@@ -251,7 +251,7 @@ function coniferGeometry() {
     parts.push({
       geo: cone,
       matrix: new THREE.Matrix4().makeTranslation(0, y + h / 2, 0),
-      color: [0x2b4433, 0x33503b, 0x27402f, 0x3a5a42, 0x2f4a37][i],
+      color: [0x22362a, 0x293f30, 0x1e3126, 0x2e4635, 0x263b2d][i],
     });
   });
   TREE_GEO.conifer = mergeParts(parts);
@@ -268,8 +268,8 @@ function broadleafGeometry(detail = 0) {
     ? [[0, 2.95, 0, 1.5], [-0.95, 2.35, 0.35, 1.15], [0.9, 2.5, -0.4, 1.05], [0.1, 3.65, 0.2, 0.95], [-0.35, 2.05, -0.8, 0.8]]
     : [[0, 2.9, 0, 1.55], [0.95, 2.4, 0.35, 1.05], [-0.8, 2.55, -0.3, 0.95]];
   const tones = detail
-    ? [0x2f4936, 0x37553e, 0x284030, 0x3c5c45, 0x2b4433]
-    : [0x2f4936, 0x37553e, 0x284030];
+    ? [0x263c2d, 0x2c4634, 0x203427, 0x314b38, 0x23382a]
+    : [0x263c2d, 0x2c4634, 0x203427];
   blobs.forEach(([x, y, z, r], i) => {
     const geo = new THREE.IcosahedronGeometry(r, detail);
     const m = new THREE.Matrix4().makeTranslation(x, y, z);
@@ -677,7 +677,7 @@ function buildForest(b, heightAt, opts) {
 
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 1, metalness: 0, flatShading: true,
-    emissive: 0x0a1310, emissiveIntensity: 1,
+    emissive: 0x070f0c, emissiveIntensity: 1,
   });
   const make = (geo, items, tints) => {
     if (!items.length) return;
@@ -708,7 +708,7 @@ function buildForest(b, heightAt, opts) {
     b.group.add(mesh);
   };
 
-  make(coniferGeometry(), pines, [0xffffff, 0xc2d2bb, 0x9fb6a6, 0xd8e2d0]);
+  make(coniferGeometry(), pines, [0xffffff, 0xc6d4c2, 0xa8bcaa, 0xdae4d2]);
   make(broadleafGeometry(1), near, [0xffffff, 0xd0dcc0, 0xb2c4a8]);
   make(broadleafGeometry(0), far, [0xffffff, 0xbac8b4, 0x9aae96]);
 
