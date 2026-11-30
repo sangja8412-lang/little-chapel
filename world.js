@@ -1,6 +1,6 @@
-import THREE from './three-loader.js?v=261130155259';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130155259';
-import { createTextures } from './textures.js?v=261130155259';
+import THREE from './three-loader.js?v=261130155738';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261130155738';
+import { createTextures } from './textures.js?v=261130155738';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -326,7 +326,7 @@ export class ChapelWorld {
     const geo = this.rippleGeo || (this.rippleGeo = new THREE.PlaneGeometry(1, 1));
     const mat = new THREE.MeshBasicMaterial({
       map: this.ringTex,
-      color: 0xffd9a2,
+      color: 0xffe0ab,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -438,7 +438,7 @@ export class ChapelWorld {
       }
       const e = 1 - Math.pow(1 - t, 2.4);
       ring.mesh.scale.setScalar(0.42 + (ring.size - 0.42) * e);
-      ring.mat.opacity = ring.strength * (1 - t) * (0.75 + 0.25 * Math.sin(t * 9.0));
+      ring.mat.opacity = ring.strength * (1 - t) * (0.9 + 0.1 * Math.sin(t * 9.0));
     }
     for (let i = this.puffs.length - 1; i >= 0; i -= 1) {
       const puff = this.puffs[i];

@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261130155259';
-import { ChapelAudio } from './audio.js?v=261130155259';
+import { ChapelWorld } from './world.js?v=261130155738';
+import { ChapelAudio } from './audio.js?v=261130155738';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -524,9 +524,11 @@ function openRosary() {
   if (S.rosaryOpen) return;
   if (S.sheetOpen) closeSheet(true);
   if (S.praying) stopPrayer(false);
-  // stand facing the Madonna in the grotto
-  const statue = { x: 0, z: -9.65 };
-  S.facing = Math.atan2(-(statue.x - S.x), -(statue.z - S.z));
+  // stand facing the Madonna in the grotto (a seated prayer keeps its own seat direction)
+  if (!S.sitOn) {
+    const statue = { x: 0, z: -9.65 };
+    S.facing = Math.atan2(-(statue.x - S.x), -(statue.z - S.z));
+  }
   S.path = [];
   S.pending = null;
   S.rosaryOpen = true;
