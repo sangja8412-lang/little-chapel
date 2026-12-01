@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201123645';
-import { repeat } from './textures.js?v=261201123645';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201123645';
-import { buildSurroundings } from './surroundings.js?v=261201123645';
+import THREE from './three-loader.js?v=261201142823';
+import { repeat } from './textures.js?v=261201142823';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201142823';
+import { buildSurroundings } from './surroundings.js?v=261201142823';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -3361,6 +3361,18 @@ export function buildGarden(scene, M, T) {
   }
   // 계단 아래 들머리 돌 — 맨 아랫단과 길바닥을 잇는다
   b.box(2.2, 0.06, 0.7, M.cobble(2, 2, 0xd7d0c2), 0, 0.03, 11.85, { cast: false });
+  /* --- 마당 쪽 1m 턱의 옹벽 ---
+   * 마당은 동산보다 1m 높고, 그 높이 차는 계단 양옆에서 그대로 끊겨 있었다. 계단
+   * 위에서 마당 쪽을 돌아보면 바닥이 끝난 자리로 검은 허공이 보여 '절벽'처럼 뚫려
+   * 보이던 곳이라, 계단 입구를 비워 둔 채 양옆으로 돌옹벽을 세워 턱을 막는다.
+   * 벽 꼭대기는 마당 바닥(1.07)과 같은 높이라 마당에서는 턱으로 보이지 않는다. */
+  const bankMat = M.stone(6, 3, 0xa89c8b);
+  const bankDepth = 1.4;          // z 13.45~14.85 — 바닥이 끝나는 자리(14.2)를 덮는다
+  for (const side of [-1, 1]) {
+    b.box(10.42, 1.47, bankDepth, bankMat, side * (0.98 + 10.42 / 2), 0.335, 14.15, { cast: false });
+    // 옹벽 앞 낮은 디딤돌 단 — 턱 아래로 시선이 떨어질 때 경계를 잡아 준다
+    b.box(10.42, 0.16, 0.5, M.stone(6, 1, 0xbfb3a0), side * (0.98 + 10.42 / 2), 0.08, 13.2, { cast: false });
+  }
   // winding path
   for (let i = 0; i < 12; i += 1) {
     const t = i / 11;

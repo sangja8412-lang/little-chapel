@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261201123645';
-import { ChapelAudio } from './audio.js?v=261201123645';
+import { ChapelWorld } from './world.js?v=261201142823';
+import { ChapelAudio } from './audio.js?v=261201142823';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -116,6 +116,7 @@ const S = {
   reach: 0,
   reachTarget: 0,
   pending: null,
+  stallTime: 0,       // 자동 이동이 장애물에 걸려 제자리인 시간(초)
   journey: null,      // 다른 공간까지 걸어가는 긴 동선 (문·아치를 거쳐 이어진다)
   nearStation: null,
   transitioning: false,
@@ -1830,6 +1831,41 @@ function update(dt) {
     S.camYaw += delta * Math.min(1, dt * 0.9);
   }
 
+  // 앉으러 가는 길: 장의자 끝에 거의 다 왔으면 남은 몇 걸음을 기다리지 않고
+  // 곧바로 그 자리에서 좌석으로 미끄러져 앉는다(장의자에 막혀 서 있는 일 방지).
+  if (S.pending && S.pending.type === 'seat' && canMove) {
+    const seat = S.pending.seat;
+    if (seat && dist(S.x, S.z, seat.x, seat.z) < 1.05) {
+      S.path = [];
+      sitAt(seat);
+    }
+  }
+
+  // 자동으로 걸어가는 중에 앞이 막혀 제자리라면 오래 기다리지 않는다: 앉기는
+  // 그 자리에서 앉고, 다른 일은 멈춘 뒤 알려 준다(버튼이 '멈추기'로 굳지 않게).
+  if (canMove && S.pending && S.path.length) {
+    const stepMoved = Math.abs(S.x - beforeX) + Math.abs(S.z - beforeZ);
+    if (stepMoved < 0.0012) {
+      S.stallTime += dt;
+      if (S.stallTime > 0.9) {
+        const stuck = S.pending;
+        S.stallTime = 0;
+        if (stuck.type === 'seat' && stuck.seat) { S.path = []; sitAt(stuck.seat); }
+        else {
+          S.pending = null;
+          S.path = [];
+          S.journey = null;
+          updateActionBar();
+          toast('앞이 막혀 여기서 멈췄어요.', 2000);
+        }
+      }
+    } else {
+      S.stallTime = 0;
+    }
+  } else {
+    S.stallTime = 0;
+  }
+
   // pending interaction when the route is finished
   if (!S.path.length && S.pending && canMove) finishPending();
 
@@ -2114,7 +2150,7 @@ function boot() {
   };
 
   // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
-  import('./multiplayer.js?v=261201123645').then(({ startLive, localIdentity }) => {
+  import('./multiplayer.js?v=261201142823').then(({ startLive, localIdentity }) => {
     // 내 이름표: 이 탭의 별명을 머리 위에 띄운다.
     try { world.setLocalName(localIdentity().name); } catch (error) { /* 이름표는 있어도 좋고 없어도 좋다 */ }
     live = startLive({

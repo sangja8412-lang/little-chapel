@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201123645';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201123645';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201123645';
-import { createTextures } from './textures.js?v=261201123645';
+import THREE from './three-loader.js?v=261201142823';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201142823';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201142823';
+import { createTextures } from './textures.js?v=261201142823';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -59,6 +59,21 @@ function bowCurve(t) {
   if (u < 0.3) return smooth(u / 0.3);
   if (u < 0.62) return 1;
   return 1 - smooth((u - 0.62) / 0.38);
+}
+
+/**
+ * 인사(목례): 손을 앞에 모은 채 상체와 고개를 공손히 숙였다가, 잠깐 머물고
+ * 천천히 일어선다. 파형이라 소리가 나지 않는 인사다 — 0.44s 숙임 · 0.30s 머묾 ·
+ * 0.68s 일어섬, 모두 1.42s. 손을 드는 대신 고개를 숙이므로 기도·앉기·걷기와
+ * 겹쳐도 자세가 서로 싸우지 않는다.
+ */
+const GREET_LEN = 1.42;
+function greetCurve(t) {
+  if (t >= GREET_LEN) return 0;
+  const u = t / GREET_LEN;
+  if (u < 0.31) return smooth(u / 0.31);
+  if (u < 0.52) return 1;
+  return 1 - smooth((u - 0.52) / 0.48);
 }
 
 /* --------------------- 성수 · 성호 긋기 · 묵상 자세 ---------------------- */
@@ -605,6 +620,8 @@ export class ChapelWorld {
       speed: 0,
       walking: false,
       wave: 0,
+      greetTime: 9,
+      greetPrev: 0,
       bowTime: 9,
       beads: -1,
       seen: 0,
@@ -750,7 +767,7 @@ export class ChapelWorld {
         medi: clamp(remote.sim.medi, 0, 1),
         bow,
         wave: remote.wave,
-      }, remote.walkPhase);
+      }, remote.walkPhase, dt);
       // The name fades out with distance so a distant crowd does not clutter the view.
       const d = Math.hypot(remote.sim.x - local.x, remote.sim.z - local.z);
       const want = d < 7 ? 1 : d > 11 ? 0 : (11 - d) / 4;
@@ -1078,15 +1095,15 @@ export class ChapelWorld {
     c.root.rotation.y += delta * Math.min(1, dt * 9);
 
     this.walkPhase = (this.walkPhase || 0) + dt * (state.walking ? 7.2 : 0);
-    this.poseRig(c, state, this.walkPhase);
+    this.poseRig(c, state, this.walkPhase, dt);
   }
 
   /**
    * The body language shared by my own character and everyone else's: walking,
    * sitting, praying, folding hands for the rosary, reaching for a candle,
-   * bowing over a bead and raising a hand in greeting.
+   * bowing over a bead and a polite bow in greeting.
    */
-  poseRig(c, state, phase) {
+  poseRig(c, state, phase, dt = 1 / 60) {
     const walk = state.walking ? 1 : 0;
     const sit = state.sit || 0;
     const pray = state.pray || 0;
@@ -1103,6 +1120,14 @@ export class ChapelWorld {
     const devot = Math.min(1, pray + rosary);
     const breath = Math.sin(this.time * 1.6) * 0.5 + 0.5;
 
+    // 인사는 신호(wave)의 크기가 아니라 '새로 들어온 순간'으로 시작한다. 내 쪽이든
+    // 방문자 쪽이든 wave가 1로 올라오면 목례를 처음부터 다시 틀고, 곡선이 끝나면
+    // 손과 고개가 저절로 제자리로 돌아온다. 기도·묵주기도 중에는 겹치지 않게 줄인다.
+    if (wave > (c.greetPrev || 0) + 0.35) c.greetTime = 0;
+    c.greetPrev = wave;
+    c.greetTime = Math.min(GREET_LEN + 1, (Number.isFinite(c.greetTime) ? c.greetTime : 9) + dt);
+    const greet = greetCurve(c.greetTime) * (1 - Math.min(1, devot));
+
     const swing = Math.sin(phase) * 0.62 * walk * (1 - sit);
     const swing2 = Math.sin(phase + Math.PI) * 0.62 * walk * (1 - sit);
 
@@ -1111,10 +1136,11 @@ export class ChapelWorld {
     // 리그는 배율로 키운 상태라 골반 높이는 그 배율로 나눠 넣는다.
     const hScale = c.heightScale || 1;
     c.hips.position.y = (THREE.MathUtils.lerp(standHip, sitHip, sit) + Math.sin(phase * 2) * 0.014 * walk * (1 - sit)) / hScale;
-    c.spine.rotation.x = -0.03 + sit * 0.03 - pray * 0.03 - rosary * 0.02 - bow * 0.13;
+    // 목례: 허리와 고개가 함께 앞으로 숙는다(각 -부호가 앞쪽 숙임).
+    c.spine.rotation.x = -0.03 + sit * 0.03 - pray * 0.03 - rosary * 0.02 - bow * 0.13 - greet * 0.27;
     c.spine.rotation.y = Math.sin(phase) * 0.06 * walk * (1 - sit) + rosary * Math.sin(this.time * 0.9) * 0.022;
     // Each rosary bead: a small bow of the head, then the head lifts again.
-    c.headPivot.rotation.x = pray * 0.3 - rosary * 0.05 - bow * 0.44 + Math.sin(this.time * 1.1) * 0.012;
+    c.headPivot.rotation.x = pray * 0.3 - rosary * 0.05 - bow * 0.44 - greet * 0.33 + Math.sin(this.time * 1.1) * 0.012 * (1 - greet);
     c.headPivot.rotation.y = Math.sin(this.time * 0.4) * 0.05 * (1 - devot);
     // 성수에 손을 담그거나 성호를 그을 때는 몸통과 고개가 함께 따라간다.
     if (ritual) {
@@ -1142,19 +1168,21 @@ export class ChapelWorld {
       leg.shoe.rotation.x = -kneeX * 0.18;
 
       const arm = c.arms[key];
-      const armSwing = (sign > 0 ? swing2 : swing) * 0.75 * (1 - sit);
+      // 인사할 때는 팔 흔들기를 거의 멈춰야 모은 손이 흔들리지 않는다.
+      const armSwing = (sign > 0 ? swing2 : swing) * 0.75 * (1 - sit) * (1 - greet * 0.8);
       // rosary keeps the hands gently folded in front of the chest
       const lift = pray * 0.85 + rosary * 0.66;
       const clasp = pray * 0.55 + rosary * 0.46;
-      // a greeting is one hand raised, palm out, with a small wave
-      const greet = key === 'R' ? wave : 0;
-      arm.shoulder.rotation.x = armSwing + lift + reach * (key === 'R' ? 0.95 : 0.05) + greet * 0.42 + sit * 0.32;
-      arm.shoulder.rotation.z = sign * (0.04 + clasp + sit * 0.1) + greet * (1.62 + Math.sin(this.time * 9) * 0.12);
+      // 인사는 손을 들지 않는다 — 양손을 배 앞에 가지런히 모으고 고개만 숙인다.
+      arm.shoulder.rotation.x = armSwing + lift + reach * (key === 'R' ? 0.95 : 0.05) + greet * 0.50 + sit * 0.32;
+      arm.shoulder.rotation.z = sign * (0.04 + clasp + sit * 0.1 + greet * 0.48);
       arm.elbow.rotation.x = 0.08 - Math.max(0, armSwing) * 0.25 + pray * 1.8 + rosary * 1.55 + bow * 0.14
-        - reach * (key === 'R' ? -0.15 : 0) + greet * 0.5 + sit * 0.52;
-      arm.elbow.rotation.y = sign * clasp * -0.26;
-      arm.hand.rotation.x = devot * 0.25 + bow * 0.2;
-      arm.hand.rotation.z = greet * Math.sin(this.time * 9) * 0.3;
+        - reach * (key === 'R' ? -0.15 : 0) + greet * 1.56 + sit * 0.52;
+      arm.elbow.rotation.y = sign * (clasp * -0.26 - greet * 0.2);
+      // 모은 손이 배 앞 가운데로 오도록 팔꿈치를 안쪽으로 살짝 접는다.
+      arm.elbow.rotation.z = sign * greet * 0.58;
+      arm.hand.rotation.x = devot * 0.25 + bow * 0.2 + greet * 0.18;
+      arm.hand.rotation.z = 0;
       // 성수·성호 동작: 오른팔만 따로 목표 자세로 보간한다.
       if (key === 'R' && ritual) {
         const w = clamp(ritualW, 0, 1);
@@ -1177,7 +1205,7 @@ export class ChapelWorld {
     c.shadow.position.y = 0.02;
     // 이름표는 머리를 따라 내려간다 — 앉거나 고개를 숙여도 머리 바로 위에 붙어 있게.
     if (c.label) {
-      c.label.position.y = AVATAR_METRICS.labelY - sit * 0.2 - bow * 0.05 - rosary * 0.03;
+      c.label.position.y = AVATAR_METRICS.labelY - sit * 0.2 - bow * 0.05 - rosary * 0.03 - greet * 0.06;
     }
   }
 
