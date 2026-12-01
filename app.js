@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261201120847';
-import { ChapelAudio } from './audio.js?v=261201120847';
+import { ChapelWorld } from './world.js?v=261201121643';
+import { ChapelAudio } from './audio.js?v=261201121643';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -2114,7 +2114,7 @@ function boot() {
   };
 
   // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
-  import('./multiplayer.js?v=261201120847').then(({ startLive, localIdentity }) => {
+  import('./multiplayer.js?v=261201121643').then(({ startLive, localIdentity }) => {
     // 내 이름표: 이 탭의 별명을 머리 위에 띄운다.
     try { world.setLocalName(localIdentity().name); } catch (error) { /* 이름표는 있어도 좋고 없어도 좋다 */ }
     live = startLive({

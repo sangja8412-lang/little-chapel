@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201120847';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201120847';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201120847';
-import { createTextures } from './textures.js?v=261201120847';
+import THREE from './three-loader.js?v=261201121643';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201121643';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201121643';
+import { createTextures } from './textures.js?v=261201121643';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -1397,7 +1397,9 @@ export class ChapelWorld {
       if (Math.abs(side) < 0.7) continue;
       // 카메라가 아직 문밖(반대편)에 있으면 그 공간이 카메라를 둘러싼 배경이다.
       const surround = side * Math.sign(playerSide) < 0;
-      if (!surround && portal.door && this.rooms[0].doors.open < 0.02) continue;
+      // 마당에서 문이 닫혀 있으면 성전 안은 문짝에 가려 보이지 않는다 — 그때만 건너뛴다.
+      // (성전 안에서는 문짝 자체가 마당 쪽에 있으므로 닫혀 있어도 마당을 그려야 한다)
+      if (!surround && portal.door && here === portal.a && this.rooms[0].doors.open < 0.02) continue;
       views.push({ room: portal.a === here ? portal.b : portal.a, portal, surround });
     }
     return views;
