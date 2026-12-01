@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261201090008';
-import { ChapelAudio } from './audio.js?v=261201090008';
+import { ChapelWorld } from './world.js?v=261201120847';
+import { ChapelAudio } from './audio.js?v=261201120847';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -127,8 +127,11 @@ const S = {
   // 성당 정문을 직접 열고 들어가는 동선
   doorPhase: '',      // '' | 'open' | 'walk'
   doorClock: 0,
-  insideWalk: null,   // 성당 안에서 몇 걸음 더 들어가는 연출
-  doorLift: 0,        // 문턱 계단을 오를 때의 발높이
+  doorCam: 0,         // 문을 여닫는 동안 카메라가 물러섰다가 따라오는 정도
+  passCam: 0,         // 문턱을 지나는 동안 카메라가 문틈을 따라 붙는 정도
+  exitPhase: '',      // '' | 'approach' | 'open' | 'walk'
+  cross: null,        // 문턱·계단을 넘는 짧은 구간 { target, speed, done }
+  doorLift: 0,        // (예전 문턱 연출 — 이제 발높이는 각 공간의 floorHeight가 맡는다)
   exitOpening: false,
   // 성수대 · 성호 긋기
   blessing: false,
@@ -210,6 +213,8 @@ function walkable(x, z) {
   const b = room.bounds;
   const radius = 0.3;
   if (x < b.minX + 0.25 || x > b.maxX - 0.25 || z < b.minZ + 0.25 || z > b.maxZ - 0.25) return false;
+  // 문이 닫혀 있으면 문틈으로는 지나갈 수 없다(마당 쪽 정문).
+  if (S.room === 0 && world.rooms[0].doors.open < 0.55 && x > -1.75 && x < 1.75 && z < -8.4) return false;
   const obstacles = room.obstacles;
   for (let i = 0; i < obstacles.length; i += 1) {
     const o = obstacles[i];
@@ -400,20 +405,29 @@ function walkTo(point) {
 
 /* ------------------------ 여러 공간을 잇는 걸음 ------------------------ */
 // 마당에서 초를 밝히거나 앉으려면 성당 문까지 걸어가 문을 열고 들어가야
-// 하고, 성모동산과 성당 안도 마당을 거쳐 이어진다. 화면이 바뀌는 순간에도
-// 가던 목적을 기억해 마당 → 문 → 촛대/장의자까지 한 번에 걸어간다.
+// 하고, 성모동산과 성당 안도 마당을 거쳐 이어진다. 세 공간은 문·계단 자리에서
+// 실제로 맞물려 있으므로, 문턱을 넘는 구간만 세계 좌표의 직선을 따라 걸어서
+// 지나간다(화면이 가라앉는 컷 없이 그대로 이어진다).
 
-const GARDEN_ARCH = { x: 11.3, z: 9.4 };        // 마당에서 성모동산으로 넘어가는 아치
-const GARDEN_BACK = { x: 0, z: 13.1 };          // 성모동산에서 마당으로 돌아가는 길
-const CHAPEL_OUT = { x: 0, z: 12.1 };           // 성당 안에서 마당으로 나가는 길
+const DOOR_WORLD_Z = -9.2;      // 성당 문턱(세계 좌표)
+const GATE_WORLD_X = 12.15;     // 성모동산 계단 어귀(세계 좌표)
+const CHAPEL_IN_WORLD_Z = -15.0; // 성전 안으로 몇 걸음 들어선 자리(카메라까지 문 안으로 들어오게)
+const YARD_OUT_WORLD_Z = -5.9;   // 문 밖으로 나선 자리
+const GARDEN_FOOT_WORLD_X = 14.6; // 계단을 다 내려선 자리
+const YARD_GATE_WORLD_X = 10.4;   // 계단을 다 올라온 자리
 
-/** 지금 공간에서 목적 공간으로 가는 첫 구간. 같은 공간이면 빈 배열. */
+const DOOR_APPROACH = { x: 0, z: -7.35 };   // 마당 쪽 정문 앞
+const CHAPEL_DOORSPOT = { x: 0, z: 13.5 };  // 성전 안 문 앞
+const GATE_APPROACH = { x: 11.0, z: 9.2 };  // 마당 쪽 동산 문 앞
+const GARDEN_DOORSPOT = { x: 0, z: 13.2 };  // 성모동산 계단 위
+
+/** 지금 공간에서 목적 공간으로 가는 첫 구간. 같은 공간이면 null. */
 function journeyStep(from, to) {
   if (from === to) return null;
-  if (from === 0 && to === 1) return { walk: { x: 0, z: -7.35 }, act: 'chapel-door' };
-  if (from === 1 && to === 0) return { walk: CHAPEL_OUT, act: 'leave-chapel' };
-  if (from === 0 && to === 2) return { walk: GARDEN_ARCH, act: 'arch' };
-  if (from === 2 && to === 0) return { walk: GARDEN_BACK, act: 'leave-garden' };
+  if (from === 0 && to === 1) return { walk: DOOR_APPROACH, act: 'chapel-door' };
+  if (from === 1 && to === 0) return { walk: CHAPEL_DOORSPOT, act: 'leave-chapel' };
+  if (from === 0 && to === 2) return { walk: GATE_APPROACH, act: 'gate-down' };
+  if (from === 2 && to === 0) return { walk: GARDEN_DOORSPOT, act: 'gate-up' };
   if (from === 1 && to === 2) return journeyStep(1, 0);   // 성당 → 마당 → 성모동산
   if (from === 2 && to === 1) return journeyStep(2, 0);   // 성모동산 → 마당 → 성당 문
   return null;
@@ -452,15 +466,9 @@ function stepJourney() {
 function runJourneyStep(step) {
   if (!step) return;
   if (step.act === 'chapel-door') { beginDoorSequence(); return; }
-  if (step.act === 'arch') { enterRoom(2); return; }
-  if (step.act === 'leave-garden') { enterRoom(0); return; }
-  if (step.act === 'leave-chapel') {
-    // 등 뒤의 문이 먼저 열리고, 문턱을 넘어 마당으로 나간다.
-    S.exitOpening = true;
-    world.setDoor('entry', 1);
-    audio.door(true);
-    setTimeout(() => { S.exitOpening = false; enterRoom(0); }, 620);
-  }
+  if (step.act === 'leave-chapel') { openAndWalkOut(); return; }
+  if (step.act === 'gate-down') { startCross({ x: GARDEN_FOOT_WORLD_X, z: 9.2 }, 1.6); return; }
+  if (step.act === 'gate-up') { startCross({ x: YARD_GATE_WORLD_X, z: 9.2 }, 1.55); return; }
 }
 
 /* ---------------------------- 자동 이동 멈추기 ---------------------------- */
@@ -470,17 +478,21 @@ function autoWalkType() {
   if (S.pending && S.path.length) return S.pending.type;
   // 공간을 넘어가는 중에는 길이 비어 있어도 가던 목적을 알려 준다.
   if (S.journey) return S.journey.label || 'journey';
+  if (S.cross && S.journey) return S.journey.label || 'journey';
   return '';
 }
 
 /** 같은 버튼을 한 번 더 누르면 걸음을 멈추고 그 자리에 선다. */
 function stopAutoWalk(message) {
-  if (!S.pending && !S.path.length && !S.journey) return false;
+  if (!S.pending && !S.path.length && !S.journey && !S.cross && !S.doorPhase && !S.exitPhase) return false;
   S.pending = null;
   S.journey = null;
   S.path = [];
+  S.cross = null;
   S.walking = false;
   S.stepTimer = 0.4;
+  if (S.doorPhase) cancelDoorSequence();
+  S.exitPhase = '';
   updateActionBar();
   if (message) toast(message, 1900);
   return true;
@@ -500,7 +512,7 @@ function nearestStation(radiusOverride) {
   let best = null;
   let bestDistance = Infinity;
   for (const station of roomData().stations) {
-    if (station.kind === 'door' && (S.sit > 0.2 || S.insideWalk)) continue;
+    if (station.kind === 'door' && (S.sit > 0.2 || S.cross)) continue;
     const d = dist(S.x, S.z, station.x, station.z);
     const limit = radiusOverride || station.radius;
     if (d < limit && d < bestDistance) { best = station; bestDistance = d; }
@@ -1115,16 +1127,11 @@ function triggerStation(station) {
   if (!station) return;
   if (S.sheetOpen) return;
   if (station.kind === 'doorway') { requestEnterChapel(station); return; }
+  if (station.kind === 'gate') { beginGateWalk(); return; }
   if (station.kind === 'door') {
-    // 성당 안에서 나갈 때는 문이 먼저 열린다.
-    if (S.room === 1 && !S.exitOpening) {
-      S.exitOpening = true;
-      world.setDoor('entry', 1);
-      audio.door(true);
-      setTimeout(() => { S.exitOpening = false; enterRoom(station.to); }, 620);
-      return;
-    }
-    if (!S.exitOpening) enterRoom(station.to);
+    // 성전 안에서는 문이 먼저 열리고 문밖으로 걸어 나간다.
+    if (S.room === 1) { beginExitSequence(); return; }
+    if (S.room === 2) { beginGardenExit(); return; }
     return;
   }
   if (station.kind === 'seatpray') {
@@ -1162,6 +1169,9 @@ function finishPending() {
   S.pending = null;
   if (pending.journey) { runJourneyStep(pending.step); return; }
   if (pending.type === 'door') { beginDoorSequence(); return; }
+  if (pending.type === 'exit') { openAndWalkOut(); return; }
+  if (pending.type === 'gate') { startCross({ x: GARDEN_FOOT_WORLD_X, z: 9.2 }, 1.6); return; }
+  if (pending.type === 'gate-out') { startCross({ x: YARD_GATE_WORLD_X, z: 9.2 }, 1.55); return; }
   if (pending.type === 'seat') { sitAt(pending.seat); return; }
   if (pending.type === 'pray') {
     const station = pending.station;
@@ -1176,8 +1186,6 @@ function finishPending() {
 }
 
 /* ------------------------------ 성당 문 열기 ------------------------------ */
-
-const DOOR_APPROACH = { x: 0, z: -7.35 };
 
 /** 마당 정문 가까이서 '성당 문 열기'를 눌렀을 때 — 문 앞으로 걸어가 문을 연다. */
 function requestEnterChapel(station) {
@@ -1198,52 +1206,140 @@ function requestEnterChapel(station) {
   beginDoorSequence();
 }
 
-/** 양쪽 문이 묵직하게 안쪽으로 열리고, 잠시 뒤 문턱을 넘어 간다. */
+/**
+ * 양쪽 문이 묵직하게 안쪽으로 열리고, 열리는 만큼 문 너머 성전 안이 넓게 보인다.
+ * 그다음 문턱을 넘어 중앙 통로로 몇 걸음 들어간다 — 화면이 가라앉지 않고 카메라도
+ * 문틈을 따라 함께 들어온다.
+ */
 function beginDoorSequence() {
-  if (S.doorPhase) return;
+  if (S.doorPhase || S.cross) return;
   S.pending = null;
   S.path = [];
+  S.journeyStepWalk = false;
   S.doorPhase = 'open';
   S.doorClock = 0;
-  S.doorLift = 0;
   S.facing = 0;
   S.camYaw = 0;
   S.camTilt = 0;
   world.setDoor('chapel', 1);
   audio.door(true);
+  updateActionBar();
 }
 
 function cancelDoorSequence() {
   if (!S.doorPhase) return;
   S.doorPhase = '';
   S.doorClock = 0;
-  S.doorLift = 0;
   world.setDoor('chapel', 0);
+  updateActionBar();
 }
 
-/** 문턱을 넘어 성당 안으로 — 안쪽 문이 열린 채 몇 걸음 더 들어간다. */
-function enterThroughDoor() {
-  S.doorPhase = '';
-  S.insideWalk = null;
-  enterRoom(1, { x: 0, z: 11.7, facing: 0 }, () => {
-    world.setDoor('entry', 1);
-    S.insideWalk = { targetZ: 10.1 };
-  });
-}
-
-/** 성당 안에 들어와 걸음을 멈추면 가까운 앞쪽 장의자를 권한다. */
+/** 성당 안으로 문턱을 넘어 몇 걸음 들어간 뒤 — 등 뒤에서 문이 닫힌다. */
 function arriveInside() {
-  S.insideWalk = null;
+  S.doorPhase = '';
+  S.cross = null;
   S.camYaw = 0;
   seedFrontPew();
-  // 등 뒤에서 문이 조용히 닫힌다.
   setTimeout(() => {
     if (S.room !== 1) return;
-    world.setDoor('entry', 0);
+    world.setDoor('chapel', 0);
     audio.door(false);
   }, 2400);
   // 촛대·장의자까지 이어서 걸어가던 길이 있으면 그대로 잇는다.
-  if (S.journey) setTimeout(() => stepJourney(), 320);
+  if (S.journey) setTimeout(() => stepJourney(), 340);
+  updateActionBar();
+}
+
+/** 성전 안에서 문을 열고 밖으로 걸어 나간다. */
+function beginExitSequence() {
+  if (S.doorPhase || S.cross || S.exitPhase) return;
+  if (S.praying) stopPrayer(false);
+  closeRosary(true);
+  closeSheet(true);
+  if (S.sitOn || S.sit > 0.2) standUp();
+  if (dist(S.x, S.z, CHAPEL_DOORSPOT.x, CHAPEL_DOORSPOT.z) > 0.9) {
+    S.exitPhase = 'approach';
+    S.pending = { type: 'exit' };
+    if (!walkTo(CHAPEL_DOORSPOT)) { S.exitPhase = ''; S.pending = null; openAndWalkOut(); }
+    return;
+  }
+  openAndWalkOut();
+}
+
+/** 문짝이 먼저 열리고, 문밖으로 걸어 나간다. */
+function openAndWalkOut() {
+  if (S.doorPhase) return;
+  S.pending = null;
+  S.path = [];
+  S.exitPhase = 'open';
+  S.doorClock = 0;
+  S.facing = Math.PI;
+  S.camYaw = Math.PI;
+  S.camTilt = 0;
+  world.setDoor('chapel', 1);
+  audio.door(true);
+  updateActionBar();
+}
+
+/** 문 밖으로 나선 뒤 — 마당에 서서 성모동산 쪽으로 걸어 방향을 틀어 둔다. */
+function arriveOutside() {
+  S.exitPhase = '';
+  S.cross = null;
+  updateActionBar();
+  if (S.journey) { setTimeout(() => stepJourney(), 300); return; }
+  if (S.room !== 0) return;
+  const spot = { x: 1.6, z: 1.0 };
+  S.pending = { type: 'exitwalk' };
+  if (!walkTo(spot)) S.pending = null;
+}
+
+/* --------------------- 문턱을 넘는 짧은 구간 (세계 좌표) --------------------- */
+
+/** 문·계단을 지나는 동안은 방 경계 대신 두 공간에 걸친 직선을 따라 걸어간다. */
+function startCross(target, speed = 1.5, done = null) {
+  S.pending = null;
+  S.path = [];
+  S.doorPhase = '';
+  S.exitPhase = '';
+  S.cross = { target, speed, done, clock: 0 };
+}
+
+function finishCross() {
+  const cross = S.cross;
+  S.cross = null;
+  updateActionBar();
+  if (cross && cross.done) { cross.done(); return; }
+  if (S.journey) setTimeout(() => stepJourney(), 300);
+}
+
+/** 마당 쪽 동산 문 앞으로 걸어가 계단을 내려간다. */
+function beginGateWalk() {
+  if (S.cross || S.transitioning) return;
+  if (S.praying) stopPrayer(false);
+  closeRosary(true);
+  closeSheet(true);
+  if (S.sitOn || S.sit > 0.2) standUp();
+  if (dist(S.x, S.z, GATE_APPROACH.x, GATE_APPROACH.z) > 0.7) {
+    S.pending = { type: 'gate' };
+    if (!walkTo(GATE_APPROACH)) { S.pending = null; toast('동산 문 앞으로 걸어갈 수 없어요.'); }
+    return;
+  }
+  startCross({ x: GARDEN_FOOT_WORLD_X, z: 9.2 }, 1.6);
+}
+
+/** 성모동산에서 계단을 올라 마당으로 나온다. */
+function beginGardenExit() {
+  if (S.cross || S.transitioning) return;
+  if (S.praying) stopPrayer(false);
+  closeRosary(true);
+  closeSheet(true);
+  if (S.sitOn || S.sit > 0.2) standUp();
+  if (dist(S.x, S.z, GARDEN_DOORSPOT.x, GARDEN_DOORSPOT.z) > 0.9) {
+    S.pending = { type: 'gate-out' };
+    if (!walkTo(GARDEN_DOORSPOT)) { S.pending = null; startCross({ x: YARD_GATE_WORLD_X, z: 9.2 }, 1.55); }
+    return;
+  }
+  startCross({ x: YARD_GATE_WORLD_X, z: 9.2 }, 1.55);
 }
 
 function seedFrontPew() {
@@ -1297,11 +1393,12 @@ function enterRoom(index, point, done) {
     // 문 상태도 함께 맞춘다. 성당 안으로 들어올 때는 문이 열린 채 시작한다.
     S.doorPhase = '';
     S.doorClock = 0;
+    S.doorCam = 0;
+    S.exitPhase = '';
+    S.cross = null;
     S.doorLift = 0;
-    S.insideWalk = null;
     S.exitOpening = false;
-    if (index === 1) world.setDoor('entry', 0);
-    if (index === 0) { world.setDoor('entry', 0); world.setDoor('chapel', 0); }
+    world.setDoor('chapel', 0);
     if (live) live.setRoom(index);
     S.x = spawn.x;
     S.z = spawn.z;
@@ -1332,7 +1429,7 @@ function enterRoom(index, point, done) {
       updateActionBar();
       if (done) done();
       // 공간을 넘어가던 중이면, 여기서부터 다시 목적지까지 걸어간다.
-      if (S.journey && !S.insideWalk) setTimeout(() => stepJourney(), 420);
+      if (S.journey) setTimeout(() => stepJourney(), 420);
     }, 240);
   }, 330);
 }
@@ -1586,11 +1683,13 @@ function update(dt) {
 
   // 문을 열고 들어가는 짧은 연출은 조이스틱을 잡으면 바로 물러난다.
   if (S.doorPhase && stick.mag > 0.12) cancelDoorSequence();
+  if (S.cross && stick.mag > 0.12) { S.cross = null; updateActionBar(); }
+  if (S.exitPhase && stick.mag > 0.12) { S.exitPhase = ''; }
   // 성호를 긋다가도 조이스틱을 잡으면 조용히 멈춘다.
   if (S.blessing && stick.mag > 0.12) endBlessing(false);
 
   // Safety net: never let the character stay wedged inside a bench or pew box.
-  if (S.sitOn === false && S.sit < 0.05 && !S.transitioning && !S.doorPhase && !walkable(S.x, S.z)) {
+  if (S.sitOn === false && S.sit < 0.05 && !S.transitioning && !S.doorPhase && !S.cross && !walkable(S.x, S.z)) {
     const spot = clearSpot(S.x, S.z);
     if (spot) { S.x = spot.x; S.z = spot.z; }
   }
@@ -1636,37 +1735,54 @@ function update(dt) {
   if (S.doorPhase) {
     if (S.doorPhase === 'open') {
       S.doorClock += dt;
-      if (S.doorClock > 0.82) { S.doorPhase = 'walk'; S.doorClock = 0; }
-    } else if (S.doorPhase === 'walk') {
-      const targetZ = -10.75;
-      if (S.z > targetZ + 0.001) {
-        S.z -= Math.min(1.45 * dt, S.z - targetZ);
-        S.x += (0 - S.x) * Math.min(1, dt * 6);
-        S.facing = 0;
-        S.camYaw = 0;
-        // 문턱 돌계단 높이에 맞춰 몸을 살짝 들어 올린다.
-        S.doorLift = clamp((-S.z - 7.25) * 0.34, 0, 0.46);
-        moved = true;
-        S.stepTimer += dt;
-        if (S.stepTimer > 0.52) { S.stepTimer = 0; audio.step(S.room); }
-      } else {
-        S.doorLift = 0;
-        enterThroughDoor();
+      // 문짝이 충분히 열려 성전 안이 보이면 그때 걸음을 뗀다.
+      if (S.doorClock > 1.05) {
+        S.doorPhase = 'walk';
+        S.doorClock = 0;
+        S.cross = { target: { x: 0, z: CHAPEL_IN_WORLD_Z }, speed: 1.62, done: arriveInside, clock: 0 };
       }
     }
-  } else if (S.insideWalk) {
-    // 성당 안에서도 몇 걸음 더 안으로 들어가 멈춘다.
-    const targetZ = S.insideWalk.targetZ;
-    if (S.z > targetZ + 0.001) {
-      S.z -= Math.min(1.5 * dt, S.z - targetZ);
-      S.facing = 0;
+  } else if (S.exitPhase) {
+    S.doorClock += dt;
+    if (S.exitPhase === 'approach') {
+      S.exitPhase = '';
+    } else if (S.exitPhase === 'open') {
+      // 문이 열리는 것을 보고 나서 걸어 나간다.
+      if (S.doorClock > 0.95) {
+        S.exitPhase = 'walk';
+        S.doorClock = 0;
+        startCross({ x: 0, z: YARD_OUT_WORLD_Z }, 1.5, arriveOutside);
+      }
+    }
+  }
+
+  // 문턱·계단을 넘는 짧은 구간 — 두 공간에 걸친 직선을 따라 걸어간다.
+  if (S.cross) {
+    const local = world.toLocal(S.room, S.cross.target.x, S.cross.target.z);
+    const dx = local.x - S.x;
+    const dz = local.z - S.z;
+    const length = Math.hypot(dx, dz);
+    if (length < 0.06) {
+      finishCross();
+    } else {
+      const step = Math.min(length, S.cross.speed * dt);
+      const nx = dx / length;
+      const nz = dz / length;
+      S.x += nx * step;
+      S.z += nz * step;
+      S.facing = Math.atan2(-nx, -nz);
       moved = true;
       S.stepTimer += dt;
       if (S.stepTimer > 0.52) { S.stepTimer = 0; audio.step(S.room); }
-    } else {
-      arriveInside();
     }
   }
+
+  // 문턱·계단 자리를 지나면 공간이 바뀐다 — 화면을 가라앉히지 않고 그대로 잇는다.
+  if (!S.transitioning) {
+    const next = zoneTarget();
+    if (next >= 0 && next !== S.room) switchRoomTo(next);
+  }
+
 
   if (moved) {
     S.stepTimer += dt;
@@ -1698,6 +1814,14 @@ function update(dt) {
   const bow = bowCurve(S.bowTime);
   S.bow = bow;
 
+  // 문을 여닫는 동안만 카메라가 물러서서 문 너머를 넓게 담고, 걸음을 떼면 따라온다.
+  const wantDoorCam = (S.doorPhase === 'open' || S.exitPhase === 'open') ? 1 : 0;
+  S.doorCam += (wantDoorCam - S.doorCam) * Math.min(1, dt * (wantDoorCam ? 2.8 : 1.4));
+  // 문턱 가까이에서는 카메라도 문틈을 따라 함께 지나가게 한다.
+  const wpos = world.toWorld(S.room, S.x, S.z);
+  const wantPass = Math.abs(wpos.z - DOOR_WORLD_Z) < 3.2 ? 1 : 0;
+  S.passCam += (wantPass - S.passCam) * Math.min(1, dt * (wantPass ? 3.4 : 1.6));
+
   // camera gently settles behind the walking direction
   if (moved && performance.now() - S.lastDrag > 2400) {
     let delta = S.facing - S.camYaw;
@@ -1716,13 +1840,58 @@ function update(dt) {
   // stations
   // 앉아 있으면 '이 자리에서 기도'가 가장 가까운 안내가 된다.
   S.nearStation = seatedStation() || nearestStation();
-  if (S.nearStation && S.nearStation.kind === 'door' && canMove && S.doorCooldown <= 0) {
+  // 마당에서 문 앞까지 걸어 들어가면 정문이 스스로 열린다(성전 안·계단 문은 안내 칩으로).
+  if (S.nearStation && S.nearStation.kind === 'doorway' && canMove && S.doorCooldown <= 0
+    && !S.cross && !S.exitPhase && !S.doorPhase) {
     const d = dist(S.x, S.z, S.nearStation.x, S.nearStation.z);
-    if (d < 0.8) triggerStation(S.nearStation);
+    if (d < 0.75) triggerStation(S.nearStation);
   }
   updateHud();
   S.walking = moved;
   if (Math.abs(S.x - beforeX) + Math.abs(S.z - beforeZ) < 0.0002) S.walking = false;
+}
+
+/** 지금 세계 좌표가 다른 공간으로 넘어갔는지 본다 — 문턱·계단 너머면 그 방 번호. */
+function zoneTarget() {
+  if (!world) return -1;
+  const w = world.toWorld(S.room, S.x, S.z);
+  if (S.room === 1) return w.z > DOOR_WORLD_Z ? 0 : -1;
+  if (S.room === 2) return w.x < GATE_WORLD_X ? 0 : -1;
+  if (w.z < DOOR_WORLD_Z) return 1;
+  if (w.x > GATE_WORLD_X) return 2;
+  return -1;
+}
+
+/**
+ * 문턱을 걸어 넘어 공간이 바뀔 때 — 화면을 가라앉히지 않고 좌표만 갈아 끼운다.
+ * 카메라는 세계 좌표 자세를 그대로 이어받으므로 시점이 튀지 않는다.
+ */
+function switchRoomTo(index) {
+  if (index === S.room || S.transitioning) return;
+  const from = S.room;
+  const w = world.toWorld(from, S.x, S.z);
+  const p = world.toLocal(index, w.x, w.z);
+  const dRy = world.frameOf(index).ry - world.frameOf(from).ry;
+  S.room = index;
+  world.setRoom(index, false, true);
+  S.x = p.x;
+  S.z = p.z;
+  S.facing -= dRy;
+  S.camYaw -= dRy;
+  S.path = [];
+  S.nearStation = null;
+  S.doorCooldown = 0.35;
+  updateSpaceLabel();
+  updateActionBar();
+  if (live) live.setRoom(index);
+  audio.setSpace(index);
+  audio.step(index);
+  if (index === 1 && !candleGreeted && myCandles.length) {
+    candleGreeted = true;
+    setTimeout(() => {
+      if (S.room === 1) toast('지난 방문에 켜 둔 초가 아직 타오르고 있어요.', 3600);
+    }, 1200);
+  }
 }
 
 function tryMove(dx, dz) {
@@ -1838,6 +2007,32 @@ function boot() {
   window.addEventListener('orientationchange', () => setTimeout(() => world.resize(), 250));
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
+  const worldPayload = () => ({
+    x: S.x,
+    z: S.z,
+    facing: S.facing,
+    walking: S.walking,
+    sit: clamp(S.sit, 0, 1),
+    pray: clamp(S.pray, 0, 1),
+    rosary: clamp(S.rosaryHold, 0, 1),
+    bow: S.bow,
+    wave: S.wave,
+    reach: clamp(S.reach, 0, 1),
+    dip: clamp(S.dip, 0, 1),
+    bless: clamp(S.bless, 0, 1),
+    medi: clamp(S.medi, 0, 1),
+    camYaw: S.camYaw,
+    camTilt: S.camTilt,
+    prayCam: S.camPray,
+    rosaryCam: S.rosaryCam,
+    blessCam: S.blessCam,
+    lift: 0,
+    doorCam: S.doorCam,
+    passCam: S.passCam,
+    guide: S.path,
+    peers: live ? live.peers : null,
+  });
+
   requestAnimationFrame(function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
@@ -1858,30 +2053,7 @@ function boot() {
         medi: clamp(S.medi, 0, 1),
       });
     }
-    world.update(dt, {
-      x: S.x,
-      z: S.z,
-      facing: S.facing,
-      walking: S.walking,
-      sit: clamp(S.sit, 0, 1),
-      pray: clamp(S.pray, 0, 1),
-      rosary: clamp(S.rosaryHold, 0, 1),
-      bow: S.bow,
-      wave: S.wave,
-      reach: clamp(S.reach, 0, 1),
-      dip: clamp(S.dip, 0, 1),
-      bless: clamp(S.bless, 0, 1),
-      medi: clamp(S.medi, 0, 1),
-      camYaw: S.camYaw,
-      camTilt: S.camTilt,
-      prayCam: S.camPray,
-      rosaryCam: S.rosaryCam,
-      blessCam: S.blessCam,
-      lift: S.doorLift,
-      doorCam: S.doorPhase ? 1 : 0,
-      guide: S.path,
-      peers: live ? live.peers : null,
-    });
+    world.update(dt, worldPayload());
     requestAnimationFrame(frame);
   });
 
@@ -1898,6 +2070,25 @@ function boot() {
     enterRoom,
     beginJourney,
     stepJourney,
+    requestEnterChapel,
+    beginDoorSequence,
+    beginExitSequence,
+    beginGateWalk,
+    beginGardenExit,
+    triggerStation,
+    zoneTarget,
+    switchRoomTo,
+    /** 시험용: 화면을 그리지 않고 시뮬레이션만 진행한다(마지막에 한 번만 그릴 수 있다). */
+    advance(seconds, step = 1 / 60, draw = false) {
+      let left = Math.max(0, seconds);
+      while (left > 0.0001) {
+        const dt = Math.min(step, left);
+        update(dt);
+        world.update(dt, worldPayload(), false);
+        left -= dt;
+      }
+      if (draw) world.update(1 / 60, worldPayload(), true);
+    },
     mood: () => (world && world.mood) || mood,
     setMood: (name) => world.setMood(name),
     requestSit,
@@ -1923,7 +2114,7 @@ function boot() {
   };
 
   // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
-  import('./multiplayer.js?v=261201090008').then(({ startLive, localIdentity }) => {
+  import('./multiplayer.js?v=261201120847').then(({ startLive, localIdentity }) => {
     // 내 이름표: 이 탭의 별명을 머리 위에 띄운다.
     try { world.setLocalName(localIdentity().name); } catch (error) { /* 이름표는 있어도 좋고 없어도 좋다 */ }
     live = startLive({

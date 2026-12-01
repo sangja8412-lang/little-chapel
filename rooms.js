@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201090008';
-import { repeat } from './textures.js?v=261201090008';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201090008';
-import { buildSurroundings } from './surroundings.js?v=261201090008';
+import THREE from './three-loader.js?v=261201120847';
+import { repeat } from './textures.js?v=261201120847';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201120847';
+import { buildSurroundings } from './surroundings.js?v=261201120847';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -2053,10 +2053,11 @@ export function buildCourtyard(scene, M, T) {
   const b = new Builder(scene, M, T);
   const rand = mulberryLocal(2024);
 
-  // ground
-  b.box(64, 0.4, 64, M.grass(34, 34, 0xaab899), 0, -0.2, 3, { cast: false });
-  // paved path to the chapel
-  b.box(3.8, 0.06, 25, M.cobble(6, 26), 0, 0.02, 2.5, { cast: false });
+  // ground — 성당 건물 아래까지 깔리지 않게 문턱(z=-9.2)에서 끊는다.
+  // (성전 안은 따로 지은 성전 바닥이 이어받는다)
+  b.box(64, 0.4, 43.6, M.grass(34, 34, 0xaab899), 0, -0.2, 12.6, { cast: false });
+  // paved path to the chapel — 문턱 계단 앞(-7.2)에서 멈춘다
+  b.box(3.8, 0.06, 22.4, M.cobble(6, 26), 0, 0.02, 4.0, { cast: false });
   b.box(15, 0.06, 6.2, M.cobble(16, 8), 0, 0.02, -5.6, { cast: false });
   // branch to the garden gate
   for (let i = 0; i < 7; i += 1) {
@@ -2069,47 +2070,17 @@ export function buildCourtyard(scene, M, T) {
   // chapel facade — a real arched opening cut through the stone wall
   const frontZ = -9.2;
   const facadeMesh = new THREE.Mesh(
-    archedWallGeometry(18.6, 11.0, 3.7, 5.9, 0.9),
+    archedWallGeometry(20.4, 11.0, 3.7, 5.9, 0.9),
     M.stoneUv(0.34, 0xcabfae),
   );
   facadeMesh.position.set(0, 0, frontZ - 0.9);
   facadeMesh.castShadow = true;
   facadeMesh.receiveShadow = true;
   b.group.add(facadeMesh);
-  // 문 뒤로 길게 이어지는 현관 — 문이 열리면 검은 허공이 아니라 빛이 새는 성전 안이 보인다.
-  const vestZ0 = frontZ - 0.95;
-  const vestZ1 = frontZ - 7.8;
-  const vestD = vestZ0 - vestZ1;
-  b.box(3.9, 0.2, vestD, M.stoneFloor(3, 9, 0xbfb6a6), 0, -0.06, (vestZ0 + vestZ1) / 2, { cast: false });
-  for (const side of [-1, 1]) {
-    b.box(0.24, 5.95, vestD, M.stone(8, 12, 0xd5cab6), side * 1.86, 2.97, (vestZ0 + vestZ1) / 2);
-    // 벽 하단 석재 걸레받이
-    b.box(0.26, 1.1, vestD, M.stone(4, 2, 0xc9bda8), side * 1.85, 0.55, (vestZ0 + vestZ1) / 2);
-  }
-  b.box(3.98, 0.24, vestD, M.stone(8, 12, 0xcdc2af), 0, 5.95, (vestZ0 + vestZ1) / 2, { cast: false });
-  // 안쪽 들머리: 성전 안의 빛이 새어 나오는 벽과 그 앞에 놓인 장의자 실루엣
-  b.box(3.9, 5.95, 0.24, M.stone(8, 10, 0xd9cfbd), 0, 2.97, vestZ1 - 0.12);
-  const glowMat = new THREE.MeshBasicMaterial({
-    map: T.poolWarm, color: 0xffd8a2, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  const inner = b.add(new THREE.PlaneGeometry(3.9, 4.6), glowMat, { x: 0, y: 2.5, z: vestZ1 + 0.04, cast: false, receive: false });
-  inner.renderOrder = 1;
-  // 문 너머로 보이는 장의자 한 줄 — 열린 문이 '빈 허공'으로 보이지 않게 한다.
-  const pewSil = M.wood(2, 1, 0x4d3220);
-  b.box(3.4, 0.14, 0.62, pewSil, 0, 0.52, vestZ1 + 2.2, { cast: false });
-  b.box(3.4, 0.45, 0.09, pewSil, 0, 0.23, vestZ1 + 1.94, { cast: false });
-  b.box(3.4, 0.86, 0.12, pewSil, 0, 0.99, vestZ1 + 2.52, { cast: false });
-  for (const side of [-1, 1]) {
-    b.box(0.12, 1.15, 0.7, pewSil, side * 1.67, 0.58, vestZ1 + 2.2, { cast: false });
-  }
-  // 성전 안의 촛불 두 자루 — 문 너머로 깜박이는 온기
-  for (const x of [-1.15, 0.1]) {
-    b.cyl(0.032, 0.04, 0.52, 8, M.brass(0xd8b878), x, 0.26, vestZ1 + 3.1);
-    b.candle(x, vestZ1 + 3.1, 0.52, 1.15, false);
-  }
-  const vestLight = new THREE.PointLight(0xffd7a3, 6, 11, 2);
-  vestLight.position.set(0, 3.1, vestZ1 + 1.8);
-  scene.add(vestLight);
+  // 문 뒤로는 가짜 현관을 두지 않는다 — 문틀 너머로 실제 성전(제대·중앙 통로·장의자)이
+  // 그대로 보이도록 성전 안(room 1)을 같은 자리·같은 좌표계에 이어 세웠다.
+  // 문턱 돌 받침 — 계단 꼭대기(0.48)와 성전 바닥이 같은 높이로 만난다.
+  b.box(4.5, 0.47, 0.5, M.stoneFloor(5, 2, 0xc4baa8), 0, 0.235, frontZ + 0.2, { cast: false });
 
   /* --- 양여닫이 성당 문 — 경첩을 축으로 성전 안쪽으로 열린다 --- */
   const leafW = 1.70;
@@ -2119,7 +2090,8 @@ export function buildCourtyard(scene, M, T) {
   const doorWood = M.woodDark(1, 2);
   for (const side of [-1, 1]) {
     const pivot = new THREE.Group();
-    pivot.position.set(side * (leafW + 0.03), 0, frontZ - 0.18);
+    // 문턱 돌(0.48) 위에 문짝이 선다 — 성전 바닥과 같은 높이.
+    pivot.position.set(side * (leafW + 0.03), 0.48, frontZ - 0.18);
     b.group.add(pivot);
     const leaf = new THREE.Group();
     leaf.position.set((-side * leafW) / 2, 0, 0);
@@ -2197,7 +2169,7 @@ export function buildCourtyard(scene, M, T) {
   b.add(new THREE.TorusGeometry(1.85, 0.2, 8, 30, Math.PI), M.stone(2, 1, 0xc2b6a4), { x: 0, y: 4.05, z: frontZ + 0.02, cast: true });
   // door steps
   for (let i = 0; i < 3; i += 1) {
-    b.box(5.0 - i * 0.35, 0.16, 1.2 - i * 0.2, M.stone(2, 1, 0xb9ad9b), 0, 0.08 + i * 0.16, frontZ + 1.3 - i * 0.3, { cast: false });
+    b.box(5.0 - i * 0.35, 0.16, 1.2 - i * 0.2, M.stoneFloor(5, 2, 0xbdb3a2), 0, 0.08 + i * 0.16, frontZ + 1.3 - i * 0.3, { cast: false });
   }
   // rose window
   const rose = b.add(new THREE.CircleGeometry(1.5, 40), M.glass(repeat(T.glassRose, 1, 1), 1.25), { x: 0, y: 8.45, z: frontZ + 0.03, cast: false });
@@ -2225,35 +2197,34 @@ export function buildCourtyard(scene, M, T) {
   gable.closePath();
   const gableMesh = b.add(new THREE.ExtrudeGeometry(gable, { depth: 0.6, bevelEnabled: false }), M.stoneUv(0.34, 0xbfb3a2), { x: 0, y: 10.9, z: frontZ - 0.56 });
   gableMesh.castShadow = true;
-  // roof plane
+  // roof — 문 위 박공과 같은 기울기로 건물 끝까지 이어 덮는다(성전 천장보다 항상 위).
   const roofMat = M.stone(4, 2, 0x53505a, 0.85);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.3, 17.5), roofMat);
-  roof.position.set(0, 13.6, frontZ - 9.4);
-  roof.rotation.x = -0.34;
-  roof.castShadow = true;
-  b.group.add(roof);
-  // side walls of the nave behind the facade
+  const roof = b.add(gableGeometry(20.6, 30.6, 10.9, 5.8, 2, 3), roofMat, { z: frontZ - 15.2, cast: true, receive: false });
+  roof.material.side = THREE.DoubleSide;
+  // side walls of the nave behind the facade — 성전 안 벽 바깥에 두어 안이 가려지지 않게
   for (const side of [-1, 1]) {
-    b.box(0.8, 10.4, 18, M.stone(3, 2, 0xb7ab9a), side * 9.3, 5.2, frontZ - 9.2);
+    b.box(0.8, 10.4, 30.2, M.stone(3, 2, 0xb7ab9a), side * 10.25, 5.2, frontZ - 14.3);
   }
-  b.box(18.6, 10.4, 0.8, M.stone(3, 2, 0xb2a695), 0, 5.2, frontZ - 18.4);
-  // bell tower
-  b.box(3.2, 13.5, 3.2, M.stone(2, 2, 0xc2b6a4), 0, 6.75, frontZ - 10.6);
-  b.box(3.8, 0.4, 3.8, M.stone(2, 1, 0xb4a897), 0, 13.4, frontZ - 10.6);
+  b.box(21.4, 10.4, 0.8, M.stone(3, 2, 0xb2a695), 0, 5.2, frontZ - 31.0);
+  // bell tower — 성전 안을 가로지르지 않도록 후면(제대 뒤)으로 물렸다.
+  const towerZ = frontZ - 31.6;
+  b.box(3.2, 13.5, 3.2, M.stone(2, 2, 0xc2b6a4), 0, 6.75, towerZ);
+  b.box(3.8, 0.4, 3.8, M.stone(2, 1, 0xb4a897), 0, 13.4, towerZ);
   const spire = new THREE.Mesh(new THREE.ConeGeometry(2.5, 4.4, 4), M.stone(1, 1, 0x4d4a55, 0.85));
-  spire.position.set(0, 15.8, frontZ - 10.6);
+  spire.position.set(0, 15.8, towerZ);
   spire.rotation.y = Math.PI / 4;
   spire.castShadow = true;
   b.group.add(spire);
   for (const side of [-1, 1]) {
-    b.box(0.5, 0.5, 0.5, M.dark(0x1b1610), side * 1.6, 12.4, frontZ - 10.6);
+    b.box(0.5, 0.5, 0.5, M.dark(0x1b1610), side * 1.6, 12.4, towerZ);
   }
   // cross on the spire
   const crossMat = M.brass(0xd8b878);
-  b.box(0.12, 1.5, 0.12, crossMat, 0, 18.6, frontZ - 10.6);
-  b.box(0.9, 0.12, 0.12, crossMat, 0, 18.9, frontZ - 10.6);
-  // chapel silhouette obstacles
-  b.rect(0, frontZ - 0.6, 18.8, 1.4);
+  b.box(0.12, 1.5, 0.12, crossMat, 0, 18.6, towerZ);
+  b.box(0.9, 0.12, 0.12, crossMat, 0, 18.9, towerZ);
+  // chapel silhouette obstacles — 문 자리(가운데 3.6m)는 비워 두고 벽만 막는다.
+  b.rect(-5.8, frontZ - 0.6, 7.9, 1.4);
+  b.rect(5.8, frontZ - 0.6, 7.9, 1.4);
   b.rect(-7.6, frontZ - 5, 3.4, 6);
   b.rect(7.6, frontZ - 5, 3.4, 6);
 
@@ -2262,20 +2233,23 @@ export function buildCourtyard(scene, M, T) {
   b.ring(0, frontZ + 1.6, 0.9, 0xffd79a, 0.32);
 
   // low stone boundary wall + hedge
-  for (const side of [-1, 1]) {
-    b.box(0.6, 1.0, 25.5, M.stone(6, 1, 0xa89c8b), side * 12.6, 0.5, 3.0, { cast: true });
-    b.box(25.8, 1.0, 0.6, M.stone(6, 1, 0xa89c8b), 0, 0.5, -8.2, { cast: true });
-  }
+  b.box(0.6, 1.0, 25.5, M.stone(6, 1, 0xa89c8b), -12.6, 0.5, 3.0, { cast: true });
+  // 동쪽 담장 — 성모동산 계단이 지나는 자리(z 8.2~10.2)는 실제로 열어 둔다.
+  b.box(0.6, 1.0, 17.95, M.stone(6, 1, 0xa89c8b), 12.6, 0.5, -0.775, { cast: true });
+  b.box(0.6, 1.0, 5.55, M.stone(6, 1, 0xa89c8b), 12.6, 0.5, 12.975, { cast: true });
+  // 성당 앞 담장 — 문으로 들어서는 길은 비워 둔다(성전 정문 앞 5m).
+  b.box(9.0, 1.0, 0.6, M.stone(6, 1, 0xa89c8b), -8.4, 0.5, -8.2, { cast: true });
+  b.box(9.0, 1.0, 0.6, M.stone(6, 1, 0xa89c8b), 8.4, 0.5, -8.2, { cast: true });
   b.box(28.8, 1.0, 0.6, M.stone(6, 1, 0xa89c8b), 0, 0.5, 17.2, { cast: false });
-  // garden gate on the east
-  b.box(0.8, 4.2, 0.8, M.stone(1, 2, 0xb3a794), 11.4, 2.1, 9.2);
-  b.box(0.8, 4.2, 0.8, M.stone(1, 2, 0xb3a794), 13.4, 2.1, 9.2);
-  b.add(new THREE.TorusGeometry(1.0, 0.18, 8, 24, Math.PI), M.stone(1, 1, 0xb3a794), { x: 12.4, y: 4.2, z: 9.2, ry: Math.PI / 2 });
-  b.station('garden', '성모동산으로 가기', 'door', 11.3, 9.4, 2.4, { to: 2, auto: true, icon: '🌿' });
+  // garden gate on the east — 문설주는 지나는 길 양옆에 세운다(카메라가 그 사이로 지나간다).
+  b.box(0.8, 4.2, 0.8, M.stone(1, 2, 0xb3a794), 12.6, 2.1, 7.95);
+  b.box(0.8, 4.2, 0.8, M.stone(1, 2, 0xb3a794), 12.6, 2.1, 10.45);
+  b.add(new THREE.TorusGeometry(1.25, 0.18, 8, 24, Math.PI), M.stone(1, 1, 0xb3a794), { x: 12.6, y: 4.2, z: 9.2, ry: Math.PI / 2 });
+  b.station('garden', '성모동산으로 가기', 'gate', 11.3, 9.4, 2.4, { to: 2, icon: '🌿' });
   b.ring(11.3, 9.4, 0.9, 0xbfe6c0, 0.3);
 
   // trees, bushes, benches, lamps
-  const treeSpots = [[-9.5, 10.5, 1.15], [-10.4, 2.0, 0.95], [-8.6, -3.2, 1.0], [9.6, 12.4, 1.1], [10.3, 1.0, 0.9], [7.2, -5.6, 0.8], [-4.6, 12.8, 0.85], [4.9, 12.9, 0.95]];
+  const treeSpots = [[-9.5, 10.5, 1.15], [-10.4, 2.0, 0.95], [-8.6, -3.2, 1.0], [9.0, 14.8, 1.05], [10.3, 1.0, 0.9], [7.2, -5.6, 0.8], [-4.6, 12.8, 0.85], [4.9, 12.9, 0.95]];
   treeSpots.forEach(([x, z, s], i) => tree(b, x, z, s, i * 7));
   // 나무 잎 사이에 숨은 등불 — 가로등이 닿지 않는 자리도 은은하게
   treeSpots.forEach(([tx, tz, ts], ti) => {
@@ -2385,8 +2359,8 @@ export function buildCourtyard(scene, M, T) {
 
   // 낮은 돌담 위 철제 울타리
   ironFence(b, sc, { x0: -12.6, z0: -7.9, x1: -12.6, z1: 15.2 });
-  ironFence(b, sc, { x0: 12.6, z0: -7.9, x1: 12.6, z1: 8.4 });
-  ironFence(b, sc, { x0: 12.6, z0: 10.0, x1: 12.6, z1: 15.2 });
+  ironFence(b, sc, { x0: 12.6, z0: -7.9, x1: 12.6, z1: 8.2 });
+  ironFence(b, sc, { x0: 12.6, z0: 10.2, x1: 12.6, z1: 15.2 });
   ironFence(b, sc, { x0: -12.2, z0: 17.2, x1: 12.2, z1: 17.2 });
 
   // 입구 팻말과 장미 아치
@@ -2403,7 +2377,7 @@ export function buildCourtyard(scene, M, T) {
   }
 
   // 길가에 늘어선 수국 덤불 — 정원이 비지 않게
-  for (const [hx, hz, hs, hc] of [[-3.5, 5.2, 1.1, 0x9db4e0], [3.6, 3.4, 1.0, 0xd7b6d2], [-3.8, 9.6, 1.0, 0xf0ecea], [3.9, 10.6, 1.1, 0x9db4e0], [-10.9, 5.6, 1.2, 0xd7b6d2], [11.0, 11.2, 1.1, 0xf0ecea]]) {
+  for (const [hx, hz, hs, hc] of [[-3.5, 5.2, 1.1, 0x9db4e0], [3.6, 3.4, 1.0, 0xd7b6d2], [-3.8, 9.6, 1.0, 0xf0ecea], [3.9, 10.6, 1.1, 0x9db4e0], [-10.9, 5.6, 1.2, 0xd7b6d2], [11.6, 13.6, 1.0, 0xf0ecea]]) {
     hydrangea(b, sc, drand, hx, hz, hs, hc);
   }
 
@@ -2446,12 +2420,18 @@ export function buildCourtyard(scene, M, T) {
   windowGlow(b, { x: -5.7, y: 6.0, z: frontZ + 0.25, sx: 2.4, sy: 5.4, opacity: 0.3 });
   windowGlow(b, { x: 5.7, y: 6.0, z: frontZ + 0.25, sx: 2.4, sy: 5.4, opacity: 0.3 });
   windowGlow(b, { x: 0, y: 8.45, z: frontZ + 0.28, sx: 4.2, sy: 4.2, opacity: 0.34 });
-  upLight(b, { x: 0, y: 0.4, z: frontZ - 8.4, tx: 0, ty: 14.5, tz: frontZ - 10.6, color: 0xffd9a8, intensity: 10, distance: 22, angle: 0.42 });
+  upLight(b, { x: 0, y: 0.4, z: frontZ - 28.6, tx: 0, ty: 14.5, tz: frontZ - 31.6, color: 0xffd9a8, intensity: 10, distance: 22, angle: 0.42 });
 
   flushGlowBits(b);
 
   // 담장 너머의 밤 풍경 — 산·숲·달·별과 먼 마을 불빛
-  buildSurroundings(b, { lawn: { x0: -32, x1: 32, z0: -29, z1: 35 }, inner: 30, seed: 7, moonAz: 0, moonEl: 4.6 });
+  buildSurroundings(b, { lawn: { x0: -32, x1: 32, z0: -29, z1: 35 }, inner: 30, seed: 7, moonAz: 0, moonEl: 4.6,
+    // 성전 건물이 30m 넘게 길어졌으니 그 뒤편까지, 그리고 동쪽 문 너머 성모동산 자리까지
+    // 나무·산을 비워 둔다(성전 안·성모동산으로 비쳐 보이지 않게).
+    clearRect: [
+      { x0: -13.2, x1: 13.2, z0: -43, z1: -5.6 },
+      { x0: 11.6, x1: 46, z0: -2, z1: 22 },
+    ] });
 
   // 흘러가는 꽃잎
   petalDrift(b, { x0: -8, x1: 8, z0: -4, z1: 12, yTop: 4.6, count: 40, color: 0xf4ccd8, size: 0.028 });
@@ -2541,8 +2521,11 @@ export function buildCourtyard(scene, M, T) {
     name: '작은 성당',
     icon: '🏡',
     scene,
-    bounds: { minX: -12.1, maxX: 12.1, minZ: -8.2, maxZ: 15.1 },
-    floorHeight: () => 0.07,
+    // 세 공간을 하나의 세계 좌표계에 놓는 자리. 마당은 원점 그대로다.
+    frame: { x: 0, y: 0, z: 0, ry: 0 },
+    bounds: { minX: -12.1, maxX: 12.45, minZ: -9.7, maxZ: 15.1 },
+    // 마당 땅 → 문턱 계단(0.48)까지 발높이가 자연스럽게 오른다.
+    floorHeight: (x, z) => (z >= -7.3 ? 0.07 : z <= -8.85 ? 0.48 : 0.07 + (Math.min(1.55, -7.3 - z) / 1.55) * 0.41),
     obstacles: b.obstacles,
     seats: b.seats,
     stations: b.stations,
@@ -2552,6 +2535,8 @@ export function buildCourtyard(scene, M, T) {
     doors,
     spawn: { x: 0, z: 10.2, facing: 0 },
     cameraBounds: { minX: -12.4, maxX: 12.4, minZ: -7.9, maxZ: 16.6 },
+    // 카메라도 문틈으로 성전 안까지 따라 들어갈 수 있게 열어 둔 통로
+    cameraGate: { minX: -1.72, maxX: 1.72, minZ: -14.0, maxZ: -7.0 },
     sky: T.sky,
     exposure: 1.12,
     applyMood(name) {
@@ -2602,51 +2587,21 @@ export function buildInterior(scene, M, T, savedCandles = []) {
   }
   // back wall (altar end)
   b.box(W * 2 + 1.6, wallH, 0.8, M.plaster(4, 6, 0xf2ece0), 0, wallH / 2, Z0 - 0.4);
-  // front wall with a real arched entrance
+  // front wall with a real arched entrance — 마당 파사드 바로 안쪽에 겹치게 두어
+  // 문틀 너머로 보는 시점과 들어선 뒤의 시점이 같은 자리에서 이어진다.
   const entryWall = new THREE.Mesh(archedWallGeometry(W * 2 + 1.6, wallH, 3.4, 5.6, 0.8), M.stoneUv(0.36, 0xe8e1d3));
-  entryWall.position.set(0, 0, Z1);
+  entryWall.position.set(0, 0, Z1 - 0.85);
   entryWall.castShadow = true;
   entryWall.receiveShadow = true;
   b.group.add(entryWall);
-  b.add(new THREE.TorusGeometry(1.7, 0.2, 8, 28, Math.PI), M.plaster(2, 2, 0xf6f1e6), { x: 0, y: 3.9, z: Z1 + 0.02 });
-  // doors — 성당 안쪽으로 열리는 양여닫이
-  b.box(3.1, 5.4, 0.4, M.dark(0x141110), 0, 2.7, Z1 + 0.55, { cast: false });
-  const inLeafW = 1.66;
-  const inLeafH = 3.86;
-  const inLeaves = [];
-  const inDoorWood = M.wood(2, 3, 0xc79a6a);
-  for (const side of [-1, 1]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * (inLeafW + 0.02), 0, Z1 + 0.34);
-    b.group.add(pivot);
-    const leaf = new THREE.Group();
-    leaf.position.set((-side * inLeafW) / 2, 0, 0);
-    pivot.add(leaf);
-    for (let i = 0; i < 3; i += 1) {
-      const board = new THREE.Mesh(new THREE.BoxGeometry(inLeafW / 3 - 0.014, inLeafH, 0.1), inDoorWood);
-      board.position.set(-inLeafW / 2 + (inLeafW / 3) * (i + 0.5), inLeafH / 2, 0);
-      board.castShadow = true;
-      leaf.add(board);
-    }
-    for (const y of [0.2, inLeafH - 0.18]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(inLeafW, 0.34, 0.13), inDoorWood);
-      rail.position.set(0, y, 0);
-      leaf.add(rail);
-    }
-    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), M.brass());
-    boss.position.set(-inLeafW / 2 + 0.22, 2.5, -0.09);
-    leaf.add(boss);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.024, 8, 18), M.brass());
-    ring.position.set(-inLeafW / 2 + 0.22, 2.36, -0.12);
-    leaf.add(ring);
-    inLeaves.push({ pivot, side });
-  }
+  b.add(new THREE.TorusGeometry(1.7, 0.2, 8, 28, Math.PI), M.plaster(2, 2, 0xf6f1e6), { x: 0, y: 3.9, z: Z1 - 0.83 });
+  // 문짝은 마당 쪽 실제 문(room 0)이 그대로 쓴다 — 여기에는 겹치는 문을 두지 않는다.
   const doors = {
-    leaves: inLeaves, open: 0, target: 0, maxAngle: 1.52, light: null, lightPower: 0, spill: null,
+    leaves: [], open: 0, target: 0, maxAngle: 1.52, light: null, lightPower: 0, spill: null,
   };
   // rose window over the door
-  b.add(new THREE.CircleGeometry(1.12, 36), M.glass(repeat(T.glassRose, 1, 1), 1.1), { x: 0, y: 8.3, z: Z1 - 0.02, cast: false });
-  b.add(new THREE.TorusGeometry(1.22, 0.12, 8, 30), M.plaster(2, 1, 0xf1ebdd), { x: 0, y: 8.3, z: Z1 - 0.03 });
+  b.add(new THREE.CircleGeometry(1.12, 36), M.glass(repeat(T.glassRose, 1, 1), 1.1), { x: 0, y: 8.3, z: Z1 - 0.72, cast: false });
+  b.add(new THREE.TorusGeometry(1.22, 0.12, 8, 30), M.plaster(2, 1, 0xf1ebdd), { x: 0, y: 8.3, z: Z1 - 0.73 });
 
   // windows + shafts + pools
   const windowZ = [-6.6, -1.6, 3.4, 8.4];
@@ -3163,7 +3118,7 @@ export function buildInterior(scene, M, T, savedCandles = []) {
   b.tapable(font, 'holy-water');
   b.station('holy-water', '성수 찍고 성호 긋기', 'holywater', 3.7, 11.35, 2.1, { icon: '💧' });
   b.ring(3.7, 11.35, 0.7, 0xbfdcff, 0.24);
-  b.station('exit', '마당으로 나가기', 'door', 0, 13.2, 2.4, { to: 0, auto: true, icon: '🚪' });
+  b.station('exit', '마당으로 나가기', 'door', 0, 13.5, 2.0, { to: 0, icon: '🚪' });
   b.ring(0, 13.1, 0.95, 0xffe0a8, 0.3);
 
   /* --- 촛대의 초 12자리 — 한 번 켜면 꺼지지 않고, 내 초에는 금빛 고리를 둔다 --- */
@@ -3318,7 +3273,9 @@ export function buildInterior(scene, M, T, savedCandles = []) {
     name: '성당 안',
     icon: '⛪',
     scene,
-    bounds: { minX: -8.2, maxX: 8.2, minZ: -13.9, maxZ: 13.4 },
+    // 마당 문턱(z=-9.2, 바닥 0.48)에 성전 입구 벽(z=14)이 정확히 맞물린다.
+    frame: { x: 0, y: 0.48, z: -23.2, ry: 0 },
+    bounds: { minX: -8.2, maxX: 8.2, minZ: -13.9, maxZ: 14.4 },
     floorHeight: (x, z) => (z < -9.35 ? 0.45 : z < -8.5 ? 0.45 * (( -8.5 - z) / 0.85) : 0),
     obstacles: b.obstacles,
     seats: b.seats,
@@ -3329,6 +3286,8 @@ export function buildInterior(scene, M, T, savedCandles = []) {
     doors,
     spawn: { x: 0, z: 12.6, facing: 0 },
     cameraBounds: { minX: -8.3, maxX: 8.3, minZ: -14.4, maxZ: 14.45 },
+    // 문을 넘나드는 동안 카메라가 문틈으로 마당까지 나가고 들어올 수 있게
+    cameraGate: { minX: -1.7, maxX: 1.7, minZ: 13.6, maxZ: 21.0 },
     sky: T.skyInterior,
     candleSlots: candleSpots,
     candleUnits,
@@ -3368,7 +3327,29 @@ export function buildGarden(scene, M, T) {
   const b = new Builder(scene, M, T);
   const rand = mulberryLocal(555);
 
-  b.box(52, 0.4, 52, M.grass(34, 34, 0x9aa98c), 0, -0.2, 3, { cast: false });
+  b.box(52, 0.4, 37.2, M.grass(34, 34, 0x9aa98c), 0, -0.2, -4.4, { cast: false });
+  /* --- 마당에서 내려오는 짧은 계단 ---
+   * 이 방은 마당보다 1m 낮게(frame.y) 놓였고, 입구(z 12.2~14.2)에 윗참과 다섯 단을
+   * 세워 마당 돌길 끝에서 발을 내려디디면 그대로 성모동산 길이 시작된다. */
+  const LAND_TOP = 1.07;      // 이 방의 좌표에서 마당 바닥(월드 0.07)과 같은 높이
+  const stairMat = M.stone(3, 2, 0xc6bba8);
+  const cheekMat = M.stone(2, 2, 0xb3a794);
+  // 윗참 — 문턱 바로 안쪽(z 13.4~14.2)
+  b.box(1.6, LAND_TOP, 0.82, stairMat, 0, LAND_TOP / 2, 13.8, { cast: false });
+  for (const side of [-1, 1]) {
+    b.box(0.18, LAND_TOP + 0.3, 0.82, cheekMat, side * 0.89, (LAND_TOP + 0.3) / 2, 13.8, { cast: false });
+  }
+  // 다섯 단 — z 13.4에서 12.2까지, 한 단 0.2씩 낮아진다
+  for (let i = 0; i < 5; i += 1) {
+    const top = LAND_TOP - 0.2 * (i + 1);
+    const zc = 13.4 - 0.24 * i - 0.12;
+    b.box(1.6, top, 0.245, stairMat, 0, top / 2, zc, { cast: false });
+    for (const side of [-1, 1]) {
+      b.box(0.18, top + 0.34, 0.245, cheekMat, side * 0.89, (top + 0.34) / 2, zc, { cast: false });
+    }
+  }
+  // 계단 아래 들머리 돌 — 맨 아랫단과 길바닥을 잇는다
+  b.box(2.2, 0.06, 0.7, M.cobble(2, 2, 0xd7d0c2), 0, 0.03, 11.85, { cast: false });
   // winding path
   for (let i = 0; i < 12; i += 1) {
     const t = i / 11;
@@ -3444,8 +3425,8 @@ export function buildGarden(scene, M, T) {
   b.station('bench', '의자에 앉기', 'seat', benchB.x, benchB.z, 2.0, { seat: { x: benchB.x, z: benchB.z, facing: benchB.ry + Math.PI, height: 0.47 } });
   b.station('walk', '산책길에서 묵상', 'prayer', 6.6, 5.2, 2.6, { prayer: '산책길에서 묵상', icon: '🌾' });
   b.ring(6.6, 5.2, 0.9, 0xd8e4c0, 0.3);
-  b.station('exit', '마당으로 돌아가기', 'door', 0, 14.2, 2.4, { to: 0, auto: true, icon: '🚪' });
-  b.ring(0, 13.9, 0.95, 0xffe0a8, 0.3);
+  b.station('exit', '마당으로 돌아가기', 'door', 0, 12.95, 2.2, { to: 0, icon: '🚪' });
+  b.ring(0, 11.4, 0.95, 0xffe0a8, 0.3);
 
   // trees, bushes, flowers
   const spots = [[-7.6, 8.6, 1.2], [-9.2, 1.4, 1.0], [-7.2, -6.4, 0.95], [8.0, 9.4, 1.1], [9.4, 2.2, 0.9], [7.6, -7.2, 1.0], [-10.6, -2.4, 0.85], [10.6, 12.2, 0.9]];
@@ -3467,6 +3448,8 @@ export function buildGarden(scene, M, T) {
     const pathHere = Math.sin(Math.max(0, Math.min(1, (14 - bz) / 20)) * 3.2) * 1.9;
     if (bz < -3.5 && Math.abs(bx) < 4.2) continue;
     if (Math.abs(bx - pathHere) < 2.7) continue;
+    // 계단 아래 들머리는 비워 둔다 — 계단 위에서도 길과 성모상이 보이도록
+    if (bz > 9.0 && Math.abs(bx) < 3.4) continue;
     bush(b, bx, bz, 0.8 + rand() * 0.8, i + 20);
   }
   const flowerColors = [0xe8b7c6, 0xf0e2a8, 0xcbd8f0, 0xf3c9a8, 0xffffff];
@@ -3676,7 +3659,9 @@ export function buildGarden(scene, M, T) {
   flushGlowBits(b);
 
   // 담장 너머의 밤 풍경 — 성모동산을 감싸는 산과 숲
-  buildSurroundings(b, { lawn: { x0: -26, x1: 26, z0: -23, z1: 29 }, inner: 26, seed: 19, moonAz: 0, moonEl: 4.6, treeDensity: 0.95 });
+  buildSurroundings(b, { lawn: { x0: -26, x1: 26, z0: -23, z1: 29 }, inner: 26, seed: 19, moonAz: 0, moonEl: 4.6, treeDensity: 0.95,
+    // 계단 너머 마당·성전 자리에는 숲을 세우지 않는다.
+    clearRect: [{ x0: -15, x1: 15, z0: 9.5, z1: 52 }] });
 
   petalDrift(b, { x0: -4, x1: 4, z0: -8.5, z1: -3, yTop: 3.4, count: 26, color: 0xf7f1e2, seed: 19 });
 
@@ -3750,16 +3735,20 @@ export function buildGarden(scene, M, T) {
     name: '성모동산',
     icon: '🌿',
     scene,
+    // 마당 동쪽 문(z=9.2, x=12.4) 너머 1m 낮은 자리에 놓인다. 계단이 그 높이를 잇는다.
+    frame: { x: 26.6, y: -1.0, z: 9.2, ry: -Math.PI / 2 },
     bounds: { minX: -11.4, maxX: 11.4, minZ: -7.0, maxZ: 14.8 },
-    floorHeight: () => 0.07,
+    floorHeight: (x, z) => (z >= 13.4 ? 1.07 : z >= 12.2 ? 1.07 - ((13.4 - z) / 1.2) : 0.07),
     obstacles: b.obstacles,
     seats: b.seats,
     stations: b.stations,
     flames: b.flames,
     anim: b.anim,
     markers: b.markers,
-    spawn: { x: 0, z: 13.2, facing: 0 },
-    cameraBounds: { minX: -12.5, maxX: 12.5, minZ: -8.5, maxZ: 16.5 },
+    spawn: { x: 0, z: 11.4, facing: 0 },
+    cameraBounds: { minX: -12.5, maxX: 12.5, minZ: -8.5, maxZ: 15.0 },
+    // 카메라가 문을 빠져나가는 동안 계단 위쪽 마당까지 볼 수 있게
+    cameraGate: { minX: -0.95, maxX: 0.95, minZ: 11.5, maxZ: 19.5 },
     sky: T.sky,
     exposure: 1.02,
     applyMood(name) {

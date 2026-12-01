@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261201090008';
+import THREE from './three-loader.js?v=261201120847';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 담장 너머의 밤 풍경
@@ -485,7 +485,9 @@ function buildRidges(b, opts) {
   const n5 = ridgeNoise(seed + 53, 31);
   const n6 = ridgeNoise(seed + 71, 61);
 
-  const chapel = { x0: -12.6, x1: 12.6, z0: -30, z1: -6.0 };
+  // clearRect: 건물·문이 지나는 자리에는 산·숲을 세우지 않는다(여러 구역 가능)
+  const clears = (Array.isArray(opts.clearRect) ? opts.clearRect : (opts.clearRect ? [opts.clearRect] : []))
+    .concat([{ x0: -12.6, x1: 12.6, z0: -30, z1: -6.0 }]);
 
   const band = (r, c, w) => Math.exp(-(((r - c) / w) ** 2));
 
@@ -517,7 +519,8 @@ function buildRidges(b, opts) {
       + peak + teeth + rough
       + 1.6 * (band(r, 54, 22) + band(r, 88, 26)) * (n4(a) - 0.5)) * notch;
     // keep the chapel and the grotto clear of hills
-    const clear = smoothstep(0, 5, outRect(x, z, chapel));
+    let clear = 0;
+    for (const rect of clears) clear = Math.max(clear, smoothstep(0, 5, outRect(x, z, rect)));
     valley *= clear;
     ridge *= clear;
     return h - valley + ridge;
@@ -609,7 +612,8 @@ function buildForest(b, heightAt, opts) {
   const wallX = 13.4;
   const wallZ0 = -6.5;
   const wallZ1 = 18.8;
-  const chapel = { x0: -12.4, x1: 12.4, z0: -30.5, z1: -6.0 };
+  const clears = (Array.isArray(opts.clearRect) ? opts.clearRect : (opts.clearRect ? [opts.clearRect] : []))
+    .concat([{ x0: -12.4, x1: 12.4, z0: -30.5, z1: -6.0 }]);
 
   const inside = (x, z, r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
 
@@ -629,7 +633,7 @@ function buildForest(b, heightAt, opts) {
   const clusters = Math.round(124 * density);
   const okSpot = (x, z) => {
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) return false;
-    if (inside(x, z, chapel)) return false;
+    for (const rect of clears) if (inside(x, z, rect)) return false;
     if (corridor && z > 21 && Math.abs(x) < 2.3) return false;
     return true;
   };
@@ -675,7 +679,7 @@ function buildForest(b, heightAt, opts) {
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) continue;
-    if (inside(x, z, chapel)) continue;
+    if (clears.some((rect) => inside(x, z, rect))) continue;
     bushes.push({ x, y: inside(x, z, lawn) ? 0 : heightAt(x, z), z, s: 0.6 + rand() * 1.05, ry: rand() * TAU });
   }
 
@@ -738,6 +742,8 @@ function buildForest(b, heightAt, opts) {
 
 function buildCanopyClumps(b, heightAt, opts) {
   const { seed = 9, count = 620 } = opts;
+  const clears = (Array.isArray(opts.clearRect) ? opts.clearRect : (opts.clearRect ? [opts.clearRect] : []))
+    .concat([{ x0: -12.6, x1: 12.6, z0: -30, z1: -6.0 }]);
   const rand = mulberry(seed + 5);
   const geo = new THREE.IcosahedronGeometry(1, 0);
   const mat = new THREE.MeshStandardMaterial({
@@ -751,6 +757,7 @@ function buildCanopyClumps(b, heightAt, opts) {
     const r = 40 + Math.pow(rand(), 0.62) * 118;
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
+    if (clears.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) continue;
     const y = heightAt(x, z);
     if (y < -7) continue;
     items.push({ x, y: y + 0.4, z, s: 2.0 + rand() * 4.0, ry: rand() * TAU, tint: rand() });
@@ -963,8 +970,9 @@ export function buildSurroundings(b, {
   moonEl = 5,
   treeDensity = 1,
   corridor = true,
+  clearRect = null,
 } = {}) {
-  const opts = { lawn, seed, inner, notchAz: moonAz - 5 };
+  const opts = { lawn, seed, inner, notchAz: moonAz - 5, clearRect };
   const heightAt = buildRidges(b, opts);
   // find the lowest col of the skyline near the chosen side, and let the moon
   // rise through it — a moon above a ridge gap instead of behind a peak

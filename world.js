@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201090008';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201090008';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201090008';
-import { createTextures } from './textures.js?v=261201090008';
+import THREE from './three-loader.js?v=261201120847';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201120847';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201120847';
+import { createTextures } from './textures.js?v=261201120847';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -10,6 +10,37 @@ import { createTextures } from './textures.js?v=261201090008';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const BOW_LEN = 1.45; // one rosary bead's bow, rise and settle
 const smooth = (t) => t * t * (3 - 2 * t);
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+/* ------------------------- 세 공간을 잇는 문·계단 ------------------------- */
+// 세 방은 각자 자기 좌표계로 지어졌지만, 문과 계단 자리에서 서로 맞물리도록
+// 세계 좌표(frame)를 준다. 마당은 그대로 원점이고, 성전은 마당 정문(z=-9.2,
+// 문턱 높이 0.48)에 성전 입구 벽(z=14)을 맞대고, 성모동산은 마당 동쪽 문
+// (x=12.4) 너머 1m 낮은 자리에 90도 돌려 앉힌다. 이러면 문을 여닫는 순간에
+// 화면을 가라앉히지 않고 실제 문턱·계단을 걸어서 넘을 수 있다.
+const PORTALS = [
+  {
+    a: 0,
+    b: 1,
+    // 세계 좌표의 문틀 상자 — 이 상자가 화면에서 차지하는 자리만 이웃 방을 그린다
+    min: new THREE.Vector3(-1.9, 0.0, -10.3),
+    max: new THREE.Vector3(1.9, 6.4, -8.1),
+    center: new THREE.Vector3(0, 2.4, -9.2),
+    normal: new THREE.Vector3(0, 0, 1),   // +z가 마당 쪽
+    range: 11,
+    door: true,
+  },
+  {
+    a: 0,
+    b: 2,
+    min: new THREE.Vector3(11.0, -1.3, 8.0),
+    max: new THREE.Vector3(14.2, 5.4, 10.4),
+    center: new THREE.Vector3(12.2, 1.2, 9.2),
+    normal: new THREE.Vector3(-1, 0, 0),  // -x가 마당 쪽
+    range: 10,
+    door: false,
+  },
+];
 
 /* ------------------------------- 카메라 기준값 ------------------------------ */
 // 걷는 동안의 기본 카메라. 예전 3.7m는 세로 화면에서 캐릭터가 화면 절반을
@@ -302,6 +333,14 @@ export class ChapelWorld {
     this.camSwing = 0;
     this.camAhead = 0;
     this.camAngle = 1;   // 지금 카메라가 향한 방향(문 열 때 문 너머를 바라보는 데도 쓴다)
+    // 카메라의 세계 좌표 자세 — 방이 바뀌어도 화면이 튀지 않도록 이 값을 축으로 삼는다.
+    this.camWorldPos = new THREE.Vector3();
+    this.camWorldQuat = new THREE.Quaternion();
+    this.lookWorld = new THREE.Vector3();
+    this.tmpQuat = new THREE.Quaternion();
+    this.portals = PORTALS;
+    this.THREE = THREE;   // 시험·디버깅에서 광선을 쏴 볼 때 쓴다
+    this.portalLive = new Set();
 
     // Other people praying alongside me. Their rigs live in their own group so a
     // room change can clear them without touching the chapel itself.
@@ -345,6 +384,8 @@ export class ChapelWorld {
     this.guideFade = 0;
 
     this.resize();
+    // 세 방 모두 같은 빛 분위기로 맞춰 둔다 — 이웃 방이 문턱 너머로 함께 보이므로.
+    for (let i = 0; i < this.rooms.length; i += 1) this.applyMood(i);
     this.setRoom(0, true);
   }
 
@@ -390,35 +431,62 @@ export class ChapelWorld {
     room.blockers = blockers;
   }
 
-  /** 성당 문(마당 정문·성당 안 출입문)을 연다/닫는다. */
+  /** 방(room)의 세계 좌표 자리. 문·계단에서 세 방이 서로 맞물린다. */
+  frameOf(index) {
+    return this.rooms[index].frame || { x: 0, y: 0, z: 0, ry: 0 };
+  }
+
+  /** 방의 지역 좌표 → 세계 좌표 */
+  toWorld(index, x, z, y = 0) {
+    const f = this.frameOf(index);
+    const c = Math.cos(f.ry);
+    const s = Math.sin(f.ry);
+    return { x: f.x + x * c + z * s, y: f.y + y, z: f.z - x * s + z * c };
+  }
+
+  /** 세계 좌표 → 방의 지역 좌표 */
+  toLocal(index, wx, wz, wy = 0) {
+    const f = this.frameOf(index);
+    const c = Math.cos(-f.ry);
+    const s = Math.sin(-f.ry);
+    const dx = wx - f.x;
+    const dz = wz - f.z;
+    return { x: dx * c + dz * s, y: wy - f.y, z: -dx * s + dz * c };
+  }
+
+  /** 성당 문(마당 정문·성당 안 출입문)을 연다/닫는다. — 이제 실제로는 하나의 문이다. */
   setDoor(name, open) {
-    const door = name === 'entry' ? this.rooms[1].doors : this.rooms[0].doors;
+    const door = this.rooms[0].doors;
     if (!door) return;
     door.target = open ? 1 : 0;
   }
 
   /** 무거운 문짝은 천천히 열리고, 조금 빠르게 닫힌다. */
   updateDoors(dt) {
-    for (const door of [this.rooms[0].doors, this.rooms[1].doors]) {
-      if (!door || door.open === door.target) continue;
-      const speed = door.target > door.open ? 0.82 : 1.15;
-      const step = speed * dt;
-      door.open = door.target > door.open
-        ? Math.min(door.target, door.open + step)
-        : Math.max(door.target, door.open - step);
-      const eased = smooth(clamp(door.open, 0, 1));
-      const angle = eased * door.maxAngle;
-      for (const leaf of door.leaves) leaf.pivot.rotation.y = -leaf.side * angle;
-      if (door.light) door.light.intensity = eased * door.lightPower;
-      if (door.spill) door.spill.opacity = eased * 0.45;
-    }
+    const door = this.rooms[0].doors;
+    if (!door || door.open === door.target) return;
+    const speed = door.target > door.open ? 0.82 : 1.15;
+    const step = speed * dt;
+    door.open = door.target > door.open
+      ? Math.min(door.target, door.open + step)
+      : Math.max(door.target, door.open - step);
+    const eased = smooth(clamp(door.open, 0, 1));
+    const angle = eased * door.maxAngle;
+    for (const leaf of door.leaves) leaf.pivot.rotation.y = -leaf.side * angle;
+    if (door.light) door.light.intensity = eased * door.lightPower;
+    if (door.spill) door.spill.opacity = eased * 0.45;
   }
 
-  setRoom(index, instant = false) {
-    if (this.room) this.room.scene.remove(this.character.root);
-    if (this.room) this.room.scene.remove(this.fx);
-    if (this.room) this.room.scene.remove(this.remoteGroup);
-    if (this.room) this.room.scene.remove(this.guide);
+  /**
+   * 방을 바꾼다. `keepCamera`면 지금의 세계 좌표 카메라 자세를 그대로 새 방의
+   * 지역 좌표로 옮겨 받는다 — 문턱을 걸어 넘는 동안 화면이 튀지 않는다.
+   */
+  setRoom(index, instant = false, keepCamera = false) {
+    const previous = this.room;
+    if (previous) this.room.scene.remove(this.character.root);
+    if (previous) this.room.scene.remove(this.fx);
+    if (previous) this.room.scene.remove(this.remoteGroup);
+    if (previous) this.room.scene.remove(this.guide);
     this.roomIndex = index;
     this.room = this.rooms[index];
     this.scene = this.room.scene;
@@ -430,20 +498,28 @@ export class ChapelWorld {
     this.scene.add(this.guide);
     this.guideFade = 0;
     for (const dot of this.guideDots) { dot.visible = false; dot.material.opacity = 0; }
-    this.applyMood();
+    if (keepCamera) {
+      // 세계 좌표 자세를 새 방 기준 지역 좌표로 다시 적는다.
+      const f = this.frameOf(index);
+      this.cameraPos.copy(this.camWorldPos).sub(new THREE.Vector3(f.x, f.y, f.z)).applyAxisAngle(Y_AXIS, -f.ry);
+      this.lookTarget.copy(this.lookWorld).sub(new THREE.Vector3(f.x, f.y, f.z)).applyAxisAngle(Y_AXIS, -f.ry);
+    }
+    this.applyMood(index);
   }
 
   /** 방문할 때마다 조금씩 달라지는 빛 분위기 — 맑은 저녁 · 황혼 · 고요한 밤. */
   setMood(name) {
     this.mood = name;
-    this.applyMood();
+    // 이웃 방이 문턱 너머로 함께 보이므로 세 방 모두 같은 분위기로 맞춰 둔다.
+    for (let i = 0; i < this.rooms.length; i += 1) this.applyMood(i);
   }
 
-  applyMood() {
-    const room = this.room;
+  applyMood(index = this.roomIndex) {
+    const room = this.rooms[index];
     if (!room) return;
     const exposure = room.applyMood ? room.applyMood(this.mood || 'dusk') : room.exposure;
-    this.renderer.toneMappingExposure = exposure || room.exposure || 1.1;
+    room.exposureNow = exposure || room.exposure || 1.1;
+    if (index === this.roomIndex) this.renderer.toneMappingExposure = room.exposureNow;
   }
 
   /**
@@ -1111,11 +1187,55 @@ export class ChapelWorld {
       z + Math.cos(facing) * dist * Math.cos(pitch),
     );
     this.lookTarget.set(x, floor + WALK_EYE, z);
-    this.camera.position.copy(this.cameraPos);
-    this.camera.lookAt(this.lookTarget);
     this.camDist = dist;
     this.camSwing = 0;
     this.camAhead = 0;
+    this.syncCameraPose();
+  }
+
+  /**
+   * 지금 방의 지역 좌표 카메라 자세를 세계 좌표 자세로 옮겨 적는다. 문턱을 넘어
+   * 방이 바뀌어도 이 세계 자세를 그대로 이어받아 화면이 튀지 않는다.
+   */
+  syncCameraPose() {
+    const f = this.frameOf(this.roomIndex);
+    const offset = this._offset || (this._offset = new THREE.Vector3());
+    offset.set(f.x, f.y, f.z);
+    this.camWorldPos.copy(this.cameraPos).applyAxisAngle(Y_AXIS, f.ry).add(offset);
+    this.lookWorld.copy(this.lookTarget).applyAxisAngle(Y_AXIS, f.ry).add(offset);
+    const m = this._lookMatrix || (this._lookMatrix = new THREE.Matrix4());
+    m.lookAt(this.cameraPos, this.lookTarget, Y_AXIS);
+    const q = this._lookQuat || (this._lookQuat = new THREE.Quaternion());
+    q.setFromRotationMatrix(m);
+    this.camWorldQuat.copy(q).premultiply(this.tmpQuat.setFromAxisAngle(Y_AXIS, f.ry));
+    this.applyCameraToRoom(this.roomIndex);
+  }
+
+  /** 세계 좌표 카메라 자세를 해당 방의 지역 좌표로 옮겨 카메라에 넣는다. */
+  applyCameraToRoom(index) {
+    const f = this.frameOf(index);
+    const c = Math.cos(-f.ry);
+    const s = Math.sin(-f.ry);
+    const dx = this.camWorldPos.x - f.x;
+    const dy = this.camWorldPos.y - f.y;
+    const dz = this.camWorldPos.z - f.z;
+    this.camera.position.set(dx * c + dz * s, dy, -dx * s + dz * c);
+    this.camera.quaternion.copy(this.camWorldQuat).premultiply(this.tmpQuat.setFromAxisAngle(Y_AXIS, -f.ry));
+    this.camera.updateMatrixWorld(true);
+  }
+
+  /** 카메라를 방 경계 안으로 가둔다. 문턱 통로(cameraGate) 안에서는 문밖까지 열어 준다. */
+  clampCamera(cx, cz) {
+    const b = this.room.cameraBounds;
+    if (!b) return { x: cx, z: cz };
+    const g = this.room.cameraGate;
+    if (g && cx > g.minX && cx < g.maxX && cz > g.minZ && cz < g.maxZ) {
+      return {
+        x: clamp(cx, Math.min(b.minX, g.minX), Math.max(b.maxX, g.maxX)),
+        z: clamp(cz, Math.min(b.minZ, g.minZ), Math.max(b.maxZ, g.maxZ)),
+      };
+    }
+    return { x: clamp(cx, b.minX, b.maxX), z: clamp(cz, b.minZ, b.maxZ) };
   }
 
   updateCamera(dt, state) {
@@ -1155,6 +1275,12 @@ export class ChapelWorld {
     if (doorCam > 0.01) {
       dist = THREE.MathUtils.lerp(dist, 6.4, doorCam * 0.9);
       pitch = THREE.MathUtils.lerp(pitch, 0.19, doorCam);
+    }
+    // 문턱을 지나는 동안에는 카메라도 문틈을 따라 함께 지나가도록 가까이 붙는다.
+    const passCam = clamp(state.passCam || 0, 0, 1);
+    if (passCam > 0.01) {
+      dist = THREE.MathUtils.lerp(dist, 2.95, passCam);
+      pitch = THREE.MathUtils.lerp(pitch, 0.24, passCam);
     }
     // Tilting raises the gaze without lifting the camera, so the ceiling and the
     // pediment window come into view while walking through the nave.
@@ -1198,8 +1324,9 @@ export class ChapelWorld {
       let cz = anchor.z + Math.cos(yaw) * dist * cos;
       const cy = floorY + eyeY + sin * dist + 0.15;
       if (b) {
-        cx = clamp(cx, b.minX, b.maxX);
-        cz = clamp(cz, b.minZ, b.maxZ);
+        const spot = this.clampCamera(cx, cz);
+        cx = spot.x;
+        cz = spot.z;
       }
       // 카메라가 방 밖으로 밀려나면 그만큼 실제 거리도 짧아진다.
       const reach = Math.hypot(cx - anchor.x, cy - anchor.y, cz - anchor.z);
@@ -1210,8 +1337,7 @@ export class ChapelWorld {
         // 카메라 자체가 장의자·기둥 속으로 들어가는 자리는 먼저 걸러 낸다.
         if (cy < bl.top + 0.1
           && cx > bl.minX - 0.25 && cx < bl.maxX + 0.25
-          && cz > bl.minZ - 0.25 && cz < bl.maxZ + 0.25) { inside = true; break; }
-        const t = segmentEnter(anchor.x, anchor.y, anchor.z, cx, cy, cz, bl);
+          && cz > bl.minZ - 0.25 && cz < bl.maxZ + 0.25) { inside = true; break; }        const t = segmentEnter(anchor.x, anchor.y, anchor.z, cx, cy, cz, bl);
         if (t !== null && t < limit) limit = t;
       }
       const d = reach * limit;
@@ -1234,20 +1360,171 @@ export class ChapelWorld {
       anchor.z + Math.cos(useYaw) * useDist * cos,
     );
     if (b) {
-      desired.x = clamp(desired.x, b.minX, b.maxX);
-      desired.z = clamp(desired.z, b.minZ, b.maxZ);
+      const spot = this.clampCamera(desired.x, desired.z);
+      desired.x = spot.x;
+      desired.z = spot.z;
     }
     const floor = this.room.floorHeight ? this.room.floorHeight(desired.x, desired.z) : 0;
     desired.y = Math.max(desired.y, floor + 0.55);
     const k = 1 - Math.exp(-6.5 * dt);
     this.cameraPos.lerp(desired, k);
     this.lookTarget.lerp(target, 1 - Math.exp(-8 * dt));
-    this.camera.position.copy(this.cameraPos);
-    this.camera.lookAt(this.lookTarget);
+    this.syncCameraPose();
   }
 
-  update(dt, state) {
+  /* -------------------- 문턱 너머의 이웃 방 (심리스) -------------------- */
+
+  /**
+   * 문·계단 자리에서 이웃 방을 같은 시점으로 한 번 더 그린다. 먼저 그린 지금 방의
+   * 깊이값이 문틀·담장을 그대로 가려 주므로, 문이 열린 틈으로만 반대편 공간이
+   * 보인다. 화면 영역을 문틀로 잘라 두어 하늘·지평선이 덧칠되지 않는다.
+   */
+  portalViews() {
+    const views = [];
+    const here = this.roomIndex;
+    const player = this.playerWorld;
+    if (!player) return views;
+    for (const portal of this.portals) {
+      if (portal.a !== here && portal.b !== here) continue;
+      const dx = player.x - portal.center.x;
+      const dz = player.z - portal.center.z;
+      if (Math.hypot(dx, dz) > portal.range) continue;
+      // 카메라가 문턱 평면에 바짝 붙었으면 그리지 않는다 — 그때는 문틀 상자가
+      // 화면을 넘어가 엉뚱한 곳에 공간이 비친다.
+      const cam = this.camWorldPos;
+      const side = (cam.x - portal.center.x) * portal.normal.x + (cam.z - portal.center.z) * portal.normal.z;
+      const playerSide = (player.x - portal.center.x) * portal.normal.x + (player.z - portal.center.z) * portal.normal.z;
+      if (Math.abs(side) < 0.7) continue;
+      // 카메라가 아직 문밖(반대편)에 있으면 그 공간이 카메라를 둘러싼 배경이다.
+      const surround = side * Math.sign(playerSide) < 0;
+      if (!surround && portal.door && this.rooms[0].doors.open < 0.02) continue;
+      views.push({ room: portal.a === here ? portal.b : portal.a, portal, surround });
+    }
+    return views;
+  }
+
+  /**
+   * 문틀 상자가 화면에서 차지하는 사각형(픽셀). 지금 카메라가 놓인 방의 지역 좌표로
+   * 문틀을 옮긴 뒤 투영한다. 화면 밖이거나 카메라 뒤로 넘어가면 null.
+   */
+  portalRect(portal) {
+    const w = this.viewport.width;
+    const h = this.viewport.height;
+    const f = this.frameOf(this.roomIndex);
+    const v = this._corners || (this._corners = new THREE.Vector3());
+    const cs = this._cornerView || (this._cornerView = new THREE.Vector3());
+    const offset = this._rectOffset || (this._rectOffset = new THREE.Vector3());
+    offset.set(f.x, f.y, f.z);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < 8; i += 1) {
+      v.set(
+        i & 1 ? portal.max.x : portal.min.x,
+        i & 2 ? portal.max.y : portal.min.y,
+        i & 4 ? portal.max.z : portal.min.z,
+      );
+      // 세계 좌표 → 지금 방의 지역 좌표
+      v.sub(offset);
+      v.applyAxisAngle(Y_AXIS, -f.ry);
+      // 카메라 뒤쪽 모서리가 있으면 투영이 뒤집혀 엉뚱한 사각형이 나온다.
+      cs.copy(v).applyMatrix4(this.camera.matrixWorldInverse);
+      if (cs.z > -0.15) return null;
+      v.project(this.camera);
+      minX = Math.min(minX, v.x);
+      maxX = Math.max(maxX, v.x);
+      minY = Math.min(minY, v.y);
+      maxY = Math.max(maxY, v.y);
+    }
+    if (maxX < -1 || minX > 1 || maxY < -1 || minY > 1) return null;
+    const x = clamp((minX * 0.5 + 0.5) * w - 3, 0, w);
+    const y = clamp((minY * 0.5 + 0.5) * h - 3, 0, h);
+    const x2 = clamp((maxX * 0.5 + 0.5) * w + 3, 0, w);
+    const y2 = clamp((maxY * 0.5 + 0.5) * h + 3, 0, h);
+    if (x2 - x < 2 || y2 - y < 2) return null;
+    return { x, y, w: x2 - x, h: y2 - y };
+  }
+
+  /** 지금 방 + 문틀 너머의 이웃 방을 차례로 그린다. */
+  renderFrame() {
+    const renderer = this.renderer;
+    // 문틀 사각형을 재려면 카메라가 지금 방 기준으로 먼저 놓여 있어야 한다.
+    this.applyCameraToRoom(this.roomIndex);
+    const views = this.portalViews()
+      .map((view) => ({ ...view, rect: this.portalRect(view.portal) }))
+      .filter((view) => view.rect);
+    const around = views.find((view) => view.surround);
+    if (around) {
+      // 카메라가 아직 문밖에 있다 — 그 공간(마당)을 먼저 온 화면으로 그리고,
+      // 지금 방(성전)은 열린 문틀 자리에만 덧그린다.
+      const room = this.rooms[around.room];
+      this.applyCameraToRoom(around.room);
+      renderer.toneMappingExposure = room.exposureNow || room.exposure || 1.1;
+      renderer.autoClear = true;
+      renderer.render(room.scene, this.camera);
+      this.renderThrough(this.roomIndex, around.rect);
+    } else {
+      this.applyCameraToRoom(this.roomIndex);
+      renderer.toneMappingExposure = this.room.exposureNow || this.room.exposure || 1.1;
+      renderer.autoClear = true;
+      renderer.render(this.room.scene, this.camera);
+      for (const view of views) this.renderThrough(view.room, view.rect);
+    }
+    // 탭 판정·HUD는 언제나 지금 방의 시점을 쓴다.
+    this.applyCameraToRoom(this.roomIndex);
+    renderer.toneMappingExposure = this.room.exposureNow || this.room.exposure || 1.1;
+  }
+
+  /** 문틀 사각형 안에만 다른 방을 그린다(깊이값은 그대로 두고 색만 얹는다). */
+  renderThrough(index, rect) {
+    const renderer = this.renderer;
+    const room = this.rooms[index];
+    const background = room.scene.background;
+    room.scene.background = null;
+    renderer.autoClear = false;
+    renderer.toneMappingExposure = room.exposureNow || room.exposure || 1.1;
+    renderer.setScissorTest(true);
+    renderer.setScissor(rect.x, rect.y, rect.w, rect.h);
+    this.applyCameraToRoom(index);
+    renderer.render(room.scene, this.camera);
+    renderer.setScissorTest(false);
+    room.scene.background = background;
+    renderer.autoClear = true;
+  }
+
+  /** 시험용: 지금 화면을 렌더 타깃에 그려 JPEG data URL로 돌려준다(합성 버퍼와 무관). */
+  captureFrame(quality = 0.86) {
+    const renderer = this.renderer;
+    const pr = renderer.getPixelRatio();
+    const w = Math.max(2, Math.round(this.viewport.width * pr));
+    const h = Math.max(2, Math.round(this.viewport.height * pr));
+    if (!this._captureRT || this._captureRT.width !== w || this._captureRT.height !== h) {
+      if (this._captureRT) this._captureRT.dispose();
+      this._captureRT = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace });
+    }
+    const previous = renderer.getRenderTarget();
+    renderer.setRenderTarget(this._captureRT);
+    // 분위기에 맞춰뒀던 노출을 그대로 쓴다(방마다 다른 exposure로 잠깐 바뀌지 않게).
+    this.renderFrame();
+    const buf = new Uint8Array(w * h * 4);
+    renderer.readRenderTargetPixels(this._captureRT, 0, 0, w, h, buf);
+    renderer.setRenderTarget(previous);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y += 1) {
+      image.data.set(buf.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    }
+    ctx.putImageData(image, 0, 0);
+    return canvas.toDataURL('image/jpeg', quality);
+  }
+
+  update(dt, state, draw = true) {
     this.time += dt;
+    this.playerWorld = this.toWorld(this.roomIndex, state.x, state.z);
     this.updateDoors(dt);
     this.updateCharacter(dt, state);
     this.updateCamera(dt, state);
@@ -1268,6 +1545,6 @@ export class ChapelWorld {
     for (const m of room.stations) {
       if (m.ring) m.ring.material.opacity = 0.25 + 0.15 * (0.5 + 0.5 * Math.sin(t * 2 + m.x));
     }
-    this.renderer.render(this.scene, this.camera);
+    if (draw) this.renderFrame();
   }
 }
