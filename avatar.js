@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261201121643';
+import THREE from './three-loader.js?v=261201123645';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 귀여운 예배복 캐릭터 (치비 리그)
@@ -431,8 +431,9 @@ export function createChapelAvatar(T, seedOrOptions = {}) {
     headPivot.add(bow);
   }
 
-  if (!simple) {
+  {
     // 얼굴: 큰 눈과 반짝임, 발그레한 볼, 작은 미소
+    // (멀리 있는 다른 사람 캐릭터도 같은 얼굴을 가진다 — 민무늬 머리로 보이지 않게)
     for (const side of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.043, 14, 12), mats.eye);
       eye.position.set(side * 0.074, HEAD_Y - 0.022, -0.164);

@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201121643';
-import { repeat } from './textures.js?v=261201121643';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201121643';
-import { buildSurroundings } from './surroundings.js?v=261201121643';
+import THREE from './three-loader.js?v=261201123645';
+import { repeat } from './textures.js?v=261201123645';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201123645';
+import { buildSurroundings } from './surroundings.js?v=261201123645';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -273,6 +273,8 @@ class Builder {
     this.group = new THREE.Group();
     scene.add(this.group);
     this.obstacles = [];
+    // 걷는 길은 막지 않지만 카메라가 뚫고 지나가면 안 되는 것(나무 잎 덩이 등)
+    this.camBlocks = [];
     this.seats = [];
     this.stations = [];
     this.flames = [];
@@ -315,6 +317,11 @@ class Builder {
 
   circle(x, z, r) {
     this.obstacles.push({ type: 'circle', x, z, r });
+  }
+
+  /** 카메라만 피해 가는 장애물 — 나무 잎 덩이처럼 걸음은 지나가도 화면은 가리면 안 되는 것 */
+  camBlock(x, z, r, top) {
+    this.camBlocks.push({ x, z, r, top });
   }
 
   seat(x, z, facing, height = 0.45, label = '의자에 앉기', approach = null) {
@@ -409,6 +416,8 @@ function tree(b, x, z, scale = 1, seed = 0) {
     });
   }
   b.circle(x, z, 0.45 * scale);
+  // 잎 덩이는 걷는 길은 비켜 가되, 카메라가 그 속을 지나가면 화면이 잎으로 덮인다.
+  b.camBlock(x, z, 1.45 * scale, trunkH + 2.1 * scale);
 }
 
 function mulberryLocal(seed) {
@@ -2527,6 +2536,7 @@ export function buildCourtyard(scene, M, T) {
     // 마당 땅 → 문턱 계단(0.48)까지 발높이가 자연스럽게 오른다.
     floorHeight: (x, z) => (z >= -7.3 ? 0.07 : z <= -8.85 ? 0.48 : 0.07 + (Math.min(1.55, -7.3 - z) / 1.55) * 0.41),
     obstacles: b.obstacles,
+    camBlocks: b.camBlocks,
     seats: b.seats,
     stations: b.stations,
     flames: b.flames,
@@ -3278,6 +3288,7 @@ export function buildInterior(scene, M, T, savedCandles = []) {
     bounds: { minX: -8.2, maxX: 8.2, minZ: -13.9, maxZ: 14.4 },
     floorHeight: (x, z) => (z < -9.35 ? 0.45 : z < -8.5 ? 0.45 * (( -8.5 - z) / 0.85) : 0),
     obstacles: b.obstacles,
+    camBlocks: b.camBlocks,
     seats: b.seats,
     stations: b.stations,
     flames: b.flames,
@@ -3740,6 +3751,7 @@ export function buildGarden(scene, M, T) {
     bounds: { minX: -11.4, maxX: 11.4, minZ: -7.0, maxZ: 14.8 },
     floorHeight: (x, z) => (z >= 13.4 ? 1.07 : z >= 12.2 ? 1.07 - ((13.4 - z) / 1.2) : 0.07),
     obstacles: b.obstacles,
+    camBlocks: b.camBlocks,
     seats: b.seats,
     stations: b.stations,
     flames: b.flames,

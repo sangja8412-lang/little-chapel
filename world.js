@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201121643';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201121643';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201121643';
-import { createTextures } from './textures.js?v=261201121643';
+import THREE from './three-loader.js?v=261201123645';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201123645';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201123645';
+import { createTextures } from './textures.js?v=261201123645';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -428,6 +428,10 @@ export class ChapelWorld {
       if (o.type === 'rect') addRect(o.x - o.w / 2, o.x + o.w / 2, o.z - o.d / 2, o.z + o.d / 2);
       else addRect(o.x - o.r, o.x + o.r, o.z - o.r, o.z + o.r);
     }
+    // 나무 잎 덩이처럼 걷는 길은 열어 두되 화면은 가리면 안 되는 것들
+    for (const c of room.camBlocks || []) {
+      blockers.push({ minX: c.x - c.r, maxX: c.x + c.r, minZ: c.z - c.r, maxZ: c.z + c.r, top: c.top || 3.4 });
+    }
     room.blockers = blockers;
   }
 
@@ -474,7 +478,7 @@ export class ChapelWorld {
     const angle = eased * door.maxAngle;
     for (const leaf of door.leaves) leaf.pivot.rotation.y = -leaf.side * angle;
     if (door.light) door.light.intensity = eased * door.lightPower;
-    if (door.spill) door.spill.opacity = eased * 0.45;
+    if (door.spill) door.spill.opacity = eased * 0.26;
   }
 
   /**
