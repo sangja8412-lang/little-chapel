@@ -27,7 +27,10 @@ const PORTALS = [
     max: new THREE.Vector3(1.9, 6.4, -8.1),
     center: new THREE.Vector3(0, 2.4, -9.2),
     normal: new THREE.Vector3(0, 0, 1),   // +z가 마당 쪽
-    range: 11,
+    // 성전 안 어디에 서 있어도 아치 너머 마당(나무 문짝·스테인드글라스)이 그려지도록
+    // 범위를 성전 전체(제대 끝 ~29m)보다 넓게 둔다. 화면에 걸치는 사각형(portalRect)만
+    // 다시 그리므로 비용은 문틈 크기로 제한된다.
+    range: 34,
     door: true,
   },
   {
@@ -37,17 +40,18 @@ const PORTALS = [
     max: new THREE.Vector3(14.2, 5.4, 10.4),
     center: new THREE.Vector3(12.2, 1.2, 9.2),
     normal: new THREE.Vector3(-1, 0, 0),  // -x가 마당 쪽
-    range: 10,
+    // 성모동산 안 어디서든 계단 어귀 너머 마당이 이어져 보이도록 넉넉히.
+    range: 30,
     door: false,
   },
 ];
 
 /* ------------------------------- 카메라 기준값 ------------------------------ */
-// 걷는 동안의 기본 카메라. 예전 3.7m는 세로 화면에서 캐릭터가 화면 절반을
-// 차지해 앞길이 잘 보이지 않았다. 뒤로 물러나고(4.6m) 시선을 캐릭터보다
-// 앞쪽·위쪽에 두어(앞 1.5m) 캐릭터가 화면 중앙보다 살짝 아래에 서고 길·의자·
-// 건물이 함께 담기게 한다.
-const WALK_DIST = 4.6;
+// 걷는 동안의 기본 카메라. 3.7m → 4.6m로 물러나 캐릭터가 화면 절반을 덮지 않게
+// 했고, 2026-12-01에는 6.4m로 한 번 더 물러나 성전·마당·성모동산의 배경과 다른
+// 방문자 캐릭터가 한눈에 들어오게 했다. 시선은 캐릭터보다 앞쪽·위쪽(앞 1.5m)에
+// 두어 캐릭터가 화면 중앙보다 살짝 아래에 서고 길·의자·건물이 함께 담긴다.
+const WALK_DIST = 6.4;
 const WALK_PITCH = 0.235;
 const WALK_EYE = 1.06;
 const WALK_AHEAD = 1.5;
@@ -1398,6 +1402,24 @@ export class ChapelWorld {
     }
     const floor = this.room.floorHeight ? this.room.floorHeight(desired.x, desired.z) : 0;
     desired.y = Math.max(desired.y, floor + 0.55);
+    // 계단·터·옹벽처럼 발밑 높이가 갑자기 바뀌는 자리에서는 그 지면이 캐릭터를
+    // 가려 몸통이 바닥에 파묻힌 것처럼 보였다. 캐릭터 발에서 카메라로 가는 시선이
+    // 사이사이 지면보다 항상 위로 지나가도록 카메라를 들어 올린다(계단을 내려간 직후
+    // 카메라가 아직 위층에 걸려 있을 때 특히).
+    if (this.room.floorHeight) {
+      const feetY = floorY + 0.45;
+      const clear = 0.15;
+      let need = desired.y;
+      for (let i = 1; i <= 6; i += 1) {
+        const t = i / 6;
+        const gx = anchor.x + (desired.x - anchor.x) * t;
+        const gz = anchor.z + (desired.z - anchor.z) * t;
+        const g = this.room.floorHeight(gx, gz) + clear;
+        if (g <= feetY + clear) continue;
+        need = Math.max(need, feetY + (g - feetY) / t);
+      }
+      desired.y = Math.min(need, desired.y + 1.4);
+    }
     const k = 1 - Math.exp(-6.5 * dt);
     this.cameraPos.lerp(desired, k);
     this.lookTarget.lerp(target, 1 - Math.exp(-8 * dt));

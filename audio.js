@@ -3,6 +3,7 @@
  *
  *  정성 원칙:
  *   - 연속 저주파 드론(우우웅)도, 노이즈 룸톤(지지직)도 없다.
+ *   - 비·바람 같은 연속 노이즈 베드(빗소리)도 두지 않는다 — 어색하게 들려 2026-12-01 제거.
  *   - 남는 것은 몇 초 간격으로 은은하게 울리고 부드럽게 사라지는
  *     성당 종소리와 하프 아르페지오, 깔끔한 발소리, 초 봉헌·기도의 맑은 차임뿐.
  *   - 모든 소리는 사인/트라이앵글 기반의 짧은 음 하나로 만들어지고,
@@ -20,10 +21,8 @@ export class ChapelAudio {
     this.lastStep = 0;
     this.ambienceTimer = null;
     this.phrase = 0;
-    // 지금 서 있는 공간 — 0·2는 문밖(빗소리·바람), 1은 성전 안(잦아든 빗소리·울림)
+    // 지금 서 있는 공간 — 0·2는 문밖, 1은 성전 안. (발소리 결에만 쓰인다)
     this.space = 0;
-    this.air = null;
-    this.dropTimer = null;
   }
 
   /**
@@ -107,10 +106,6 @@ export class ChapelAudio {
     this.reverb.connect(wet);
     wet.connect(this.master);
 
-    this.buildAir();
-    this.setSpace(this.space);
-    this.scheduleDrops();
-
     if (this.enabled) this.ramp(0.9);
   }
 
@@ -161,9 +156,6 @@ export class ChapelAudio {
     if (on) {
       this.unlock();
       this.start();
-      this.buildAir();
-      this.setSpace(this.space);
-      this.scheduleDrops();
       this.ramp(0.9);
       this.scheduleAmbience(1800);
     } else if (this.master) {
@@ -185,145 +177,14 @@ export class ChapelAudio {
       clearTimeout(this.ambienceTimer);
       this.ambienceTimer = null;
     }
-    if (this.dropTimer) {
-      clearTimeout(this.dropTimer);
-      this.dropTimer = null;
-    }
   }
-
-  /* ------------------------- 공간의 공기 — 빗소리·바람 ------------------------ */
 
   /**
-   * 비·바람에 쓸 부드러운 노이즈. 낮은 대역만 남겨 아이폰 스피커에서도
-   * 지지직거리지 않게 만들고, 이음매가 들리지 않도록 끝을 앞부분과 겹친다.
+   * 공간이 바뀌면 발소리의 결만 달라진다. (예전의 빗소리·바람 베드는 제거됨)
+   * app.js가 방을 옮길 때마다 부르므로 호출부를 그대로 둔다.
    */
-  airBuffer(seconds) {
-    const ctx = this.ctx;
-    const length = Math.floor(ctx.sampleRate * seconds);
-    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch += 1) {
-      const data = buffer.getChannelData(ch);
-      let low = 0;
-      let slower = 0;
-      for (let i = 0; i < length; i += 1) {
-        const n = Math.random() * 2 - 1;
-        low += (n - low) * 0.17;
-        slower += (low - slower) * 0.045;
-        data[i] = (low - slower) * 0.95;
-      }
-      const fade = Math.floor(ctx.sampleRate * 0.5);
-      for (let i = 0; i < fade; i += 1) {
-        const t = i / fade;
-        data[i] *= t;
-        data[length - 1 - i] *= t;
-      }
-    }
-    return buffer;
-  }
-
-  /** 문밖의 빗소리·밤 바람, 성전 안의 잦아든 빗소리와 옅은 울림을 만든다. */
-  buildAir() {
-    if (this.air || !this.ctx || !this.master) return;
-    const ctx = this.ctx;
-    const src = ctx.createBufferSource();
-    src.buffer = this.airBuffer(9);
-    src.loop = true;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 420;
-    hp.Q.value = 0.4;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 4600;
-    lp.Q.value = 0.3;
-    const rain = ctx.createGain();
-    rain.gain.value = 0;
-    const swell = ctx.createGain();
-    swell.gain.value = 1;
-    src.connect(hp);
-    hp.connect(lp);
-    lp.connect(rain);
-    rain.connect(swell);
-    swell.connect(this.master);
-    // 아주 느리게 숨 쉬는 바람 — 소리가 아니라 공기의 결만 남긴다.
-    const lfo = ctx.createOscillator();
-    lfo.type = 'sine';
-    lfo.frequency.value = 0.055;
-    const depth = ctx.createGain();
-    depth.gain.value = 0.4;
-    lfo.connect(depth);
-    depth.connect(swell.gain);
-    lfo.start();
-    src.start();
-    // 성전 안에서만 들리는 잔잔한 울림: 아주 옅은 노이즈를 잔향으로만 보낸다.
-    const hushLp = ctx.createBiquadFilter();
-    hushLp.type = 'lowpass';
-    hushLp.frequency.value = 780;
-    const hush = ctx.createGain();
-    hush.gain.value = 0;
-    lp.connect(hushLp);
-    hushLp.connect(hush);
-    hush.connect(this.send);
-    this.air = { src, hp, lp, rain, swell, hush, lfo };
-  }
-
-  /** 공간이 바뀌면 공기가 바뀐다 — 빗소리는 잦아들고 성전의 울림이 열린다. */
   setSpace(index) {
     this.space = index;
-    if (!this.ctx || !this.started) return;
-    this.buildAir();
-    if (!this.air) return;
-    const now = this.ctx.currentTime;
-    const ramp = (param, value, time = 1.6) => {
-      try {
-        param.cancelScheduledValues(now);
-        param.setValueAtTime(Math.max(0.0001, param.value), now);
-        param.linearRampToValueAtTime(value, now + time);
-      } catch (error) { /* 아직 준비되지 않았으면 다음에 다시 */ }
-    };
-    const indoor = index === 1;
-    ramp(this.air.rain.gain, indoor ? 0.009 : 0.038);
-    ramp(this.air.lp.frequency, indoor ? 620 : 4600, 1.9);
-    ramp(this.air.hush.gain, indoor ? 0.018 : 0.003);
-  }
-
-  /** 빗방울 하나가 창틀이나 돌바닥에 떨어지는 아주 작은 소리. */
-  rainTick(scale = 1) {
-    if (!this.ctx || !this.enabled) return;
-    const ctx = this.ctx;
-    if (ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuffer(0.06);
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 1700 + Math.random() * 2800;
-    bp.Q.value = 3.4;
-    const g = ctx.createGain();
-    const peak = (0.005 + Math.random() * 0.011) * scale;
-    g.gain.setValueAtTime(0, now);
-    g.gain.linearRampToValueAtTime(peak, now + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.06 + Math.random() * 0.06);
-    src.connect(bp);
-    bp.connect(g);
-    g.connect(this.master);
-    g.connect(this.send);
-    src.start(now);
-    src.stop(now + 0.15);
-  }
-
-  /** 문밖에 있는 동안 빗방울을 드문드문 떨어뜨린다. */
-  scheduleDrops() {
-    if (this.dropTimer) clearTimeout(this.dropTimer);
-    this.dropTimer = setTimeout(() => {
-      this.dropTimer = null;
-      if (!this.enabled || !this.ctx) return;
-      if (this.space !== 1 && this.ctx.state === 'running') {
-        const count = Math.random() < 0.4 ? 2 : 1;
-        for (let i = 0; i < count; i += 1) setTimeout(() => this.rainTick(1), Math.random() * 140);
-      }
-      this.scheduleDrops();
-    }, 150 + Math.random() * 380);
   }
 
   /** Every few seconds one quiet bell toll or one harp phrase, then silence. */

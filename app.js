@@ -1414,7 +1414,7 @@ function enterRoom(index, point, done) {
     S.nearStation = null;
     world.snapCamera(S.x, S.z, S.facing);
     updateSpaceLabel();
-    // 공기가 바뀐다 — 문밖의 빗소·바람이 성전 안에서는 잦아들고, 발걸이 소리도 달라진다.
+    // 공간이 바뀐다 — 발걸음 소리의 결이 달라진다(빗소리·바람 베드는 제거됨).
     audio.setSpace(index);
     audio.bell(index === 1 ? 1 : 0.82, 0.12);
     // 지난 방문에 켜 둔 초가 그대로 타오르고 있으면 조용히 알려 준다.
@@ -1820,7 +1820,10 @@ function update(dt) {
   S.doorCam += (wantDoorCam - S.doorCam) * Math.min(1, dt * (wantDoorCam ? 2.8 : 1.4));
   // 문턱 가까이에서는 카메라도 문틈을 따라 함께 지나가게 한다.
   const wpos = world.toWorld(S.room, S.x, S.z);
-  const wantPass = Math.abs(wpos.z - DOOR_WORLD_Z) < 3.2 ? 1 : 0;
+  // 성당 문턱뿐 아니라 성모동산 계단 어귀에서도 카메라가 가까이 붙어 함께 넘어간다
+  // — 6.4m 뒤에 늘어지면 마당 턱·옹벽이 캐릭터 아랫몰을 가렸다.
+  const nearGate = Math.abs(wpos.x - GATE_WORLD_X) < 3.0 && Math.abs(wpos.z - 9.2) < 3.0;
+  const wantPass = (Math.abs(wpos.z - DOOR_WORLD_Z) < 3.2 || nearGate) ? 1 : 0;
   S.passCam += (wantPass - S.passCam) * Math.min(1, dt * (wantPass ? 3.4 : 1.6));
 
   // camera gently settles behind the walking direction
