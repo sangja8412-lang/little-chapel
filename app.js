@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261202044024';
-import { ChapelAudio } from './audio.js?v=261202044024';
+import { ChapelWorld } from './world.js?v=261202082731';
+import { ChapelAudio } from './audio.js?v=261202082731';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -91,6 +91,11 @@ const S = {
   camYaw: 0,
   camTilt: 0,
   path: [],
+  pathGoal: null,     // 지금 향해 가는 자리(막히면 여기로 다시 계획한다)
+  pathTries: 0,       // 같은 목적지로 다시 계획한 횟수
+  wpBest: Infinity,   // 지금 향하는 지점까지 남은 거리 중 가장 짧은 값
+  wpTimer: 0,         // 다가서지 못한 채 흐른 시간(초)
+  steerSide: 1,       // 막혔을 때 비켜설 쪽(좌/우)
   walking: false,
   moving: false,
   sit: 0,
@@ -208,14 +213,32 @@ function toast(message, ms = 2200) {
 }
 
 /* ------------------------------- pathfinding ------------------------------ */
+// 자동 이동의 길 찾기. 예전에는 칸(0.34m)이 굵고 몸 반경이 0.30m로 커서, 눈에
+// 보이는 덤불·가로등 사이의 틈이 칸 격자에서 통째로 막혔다. 또 목적 칸을 찾을 때
+// 가장 가까운 칸이 아니라 처음 만난 빈 칸을 골라 장애물 너머로 튀기도 했다.
+// 이제는 눈에 보이는 몸 폭에 맞춘 반경으로 0.22m 격자를 미리 만들어 두고,
+// 가장 가까운 빈 칸으로 붙인 뒤(장애물에서 조금 떨어진 길을 선호), 목적지까지
+// 곧게 보이면 그대로 직선으로 걷는다. 길을 따라 걷다가 막히면 옆으로 비켜서고,
+// 그래도 제자리면 그 자리에서 다시 계획한다.
 
-function walkable(x, z) {
-  const room = world.rooms[S.room];
+const BODY_R = 0.22;        // 캐릭터 몸 반경(어깨 폭 0.44m) — 충돌·길찾기 기준
+const NAV_CELL = 0.22;      // 길찾기 격자 한 칸
+const DOOR_PASS = { x0: -1.75, x1: 1.75, z: -8.4 };   // 마당 정문 문틈
+
+function walkableIn(roomIndex, x, z, radius = BODY_R, doorRule = true) {
+  const room = world.rooms[roomIndex];
+  if (!room) return false;
   const b = room.bounds;
-  const radius = 0.3;
-  if (x < b.minX + 0.25 || x > b.maxX - 0.25 || z < b.minZ + 0.25 || z > b.maxZ - 0.25) return false;
+  if (x < b.minX + radius || x > b.maxX - radius || z < b.minZ + radius || z > b.maxZ - radius) return false;
+  // 성당 벽·동산 담장 바깥으로는 걸어가지 않는다 — 그 너머로 걸어가면 공간이
+  // 잘못 바뀌어(문이 아닌 곳에서 성전 안·동산 좌표로) 벽을 뚫고 서 있게 된다.
+  if (roomIndex === 0) {
+    if (z < -9.05 && (x < -1.55 || x > 1.55)) return false;      // 성당 파사드 양옆
+    if (x > 11.9 && (z < 7.7 || z > 10.7)) return false;         // 동산 돌문 밖 담장
+  }
   // 문이 닫혀 있으면 문틈으로는 지나갈 수 없다(마당 쪽 정문).
-  if (S.room === 0 && world.rooms[0].doors.open < 0.55 && x > -1.75 && x < 1.75 && z < -8.4) return false;
+  if (doorRule && roomIndex === 0 && world.rooms[0].doors.open < 0.55
+    && x > DOOR_PASS.x0 && x < DOOR_PASS.x1 && z < DOOR_PASS.z) return false;
   const obstacles = room.obstacles;
   for (let i = 0; i < obstacles.length; i += 1) {
     const o = obstacles[i];
@@ -228,11 +251,15 @@ function walkable(x, z) {
   return true;
 }
 
+function walkable(x, z) {
+  return walkableIn(S.room, x, z);
+}
+
 /** Nearest point the character can actually stand and walk from. */
 function clearSpot(x, z) {
   if (walkable(x, z)) return { x, z };
-  for (let r = 0.1; r <= 2.6; r += 0.1) {
-    const steps = Math.max(12, Math.round(r * 40));
+  for (let r = 0.08; r <= 3.2; r += 0.08) {
+    const steps = Math.max(16, Math.round(r * 48));
     for (let i = 0; i < steps; i += 1) {
       const a = (i / steps) * Math.PI * 2;
       const px = x + Math.cos(a) * r;
@@ -243,62 +270,113 @@ function clearSpot(x, z) {
   return null;
 }
 
-function lineOfSight(ax, az, bx, bz) {
+/** 두 점 사이를 몸 반경을 지키며 곧게 걸을 수 있는지(살짝 여유를 두고 본다). */
+function clearLine(ax, az, bx, bz, roomIndex = S.room) {
   const length = Math.hypot(bx - ax, bz - az);
-  const steps = Math.max(2, Math.ceil(length / 0.16));
+  const steps = Math.max(2, Math.ceil(length / 0.1));
   for (let i = 1; i <= steps; i += 1) {
     const t = i / steps;
-    if (!walkable(ax + (bx - ax) * t, az + (bz - az) * t)) return false;
+    if (!walkableIn(roomIndex, ax + (bx - ax) * t, az + (bz - az) * t, BODY_R + 0.02, false)) return false;
   }
   return true;
 }
 
-function findPath(fromX, fromZ, toX, toZ) {
-  const room = world.rooms[S.room];
+/* 한 공간의 길찾기 격자 — 처음 쓸 때 한 번만 만든다. */
+const navGrids = [];
+function navGrid(roomIndex) {
+  const cached = navGrids[roomIndex];
+  const room = world.rooms[roomIndex];
+  if (cached && cached.obstacles === room.obstacles) return cached;
   const b = room.bounds;
-  const cell = 0.34;
-  const cols = Math.max(1, Math.floor((b.maxX - b.minX - 0.5) / cell));
-  const rows = Math.max(1, Math.floor((b.maxZ - b.minZ - 0.5) / cell));
-  const center = (cx, cz) => ({ x: b.minX + 0.25 + (cx + 0.5) * cell, z: b.minZ + 0.25 + (cz + 0.5) * cell });
-  const toCell = (x, z) => ({
-    cx: clamp(Math.round((x - b.minX - 0.25) / cell - 0.5), 0, cols - 1),
-    cz: clamp(Math.round((z - b.minZ - 0.25) / cell - 0.5), 0, rows - 1),
-  });
-  const blocked = (cx, cz) => {
-    const p = center(cx, cz);
-    return !walkable(p.x, p.z);
+  const cell = NAV_CELL;
+  const cols = Math.max(3, Math.ceil((b.maxX - b.minX) / cell));
+  const rows = Math.max(3, Math.ceil((b.maxZ - b.minZ) / cell));
+  const blocked = new Uint8Array(cols * rows);
+  const clearance = new Float32Array(cols * rows);
+  const px = (cx) => b.minX + (cx + 0.5) * cell;
+  const pz = (cz) => b.minZ + (cz + 0.5) * cell;
+  for (let cz = 0; cz < rows; cz += 1) {
+    for (let cx = 0; cx < cols; cx += 1) {
+      const x = px(cx);
+      const z = pz(cz);
+      const index = cz * cols + cx;
+      // 문 여닫힘은 걷는 순간의 문제라 계획에서는 빼 둔다(문턱 앞까지만 계획한다).
+      blocked[index] = walkableIn(roomIndex, x, z, BODY_R, false) ? 0 : 1;
+      let near = Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z);
+      for (let i = 0; i < room.obstacles.length; i += 1) {
+        const o = room.obstacles[i];
+        let d;
+        if (o.type === 'rect') {
+          const dx = Math.max(Math.abs(x - o.x) - o.w / 2, 0);
+          const dz = Math.max(Math.abs(z - o.z) - o.d / 2, 0);
+          d = Math.hypot(dx, dz);
+        } else {
+          d = Math.max(0, Math.hypot(x - o.x, z - o.z) - o.r);
+        }
+        if (d < near) near = d;
+      }
+      clearance[index] = near;
+    }
+  }
+  const grid = {
+    obstacles: room.obstacles,
+    cols,
+    rows,
+    cell,
+    blocked,
+    clearance,
+    point: (cx, cz) => ({ x: px(cx), z: pz(cz) }),
+    cellOf: (x, z) => ({
+      cx: clamp(Math.floor((x - b.minX) / cell), 0, cols - 1),
+      cz: clamp(Math.floor((z - b.minZ) / cell), 0, rows - 1),
+    }),
+    /** 막힌 칸에서 가장 가까운 빈 칸 — 고리마다 실제 거리를 재어 가장 가까운 것을 고른다. */
+    nearestFree(cx, cz, maxRing = 24) {
+      if (cx < 0 || cz < 0 || cx >= cols || cz >= rows) return null;
+      if (!blocked[cz * cols + cx]) return { cx, cz };
+      for (let ring = 1; ring <= maxRing; ring += 1) {
+        let best = null;
+        let bestD = Infinity;
+        for (let dz = -ring; dz <= ring; dz += 1) {
+          for (let dx = -ring; dx <= ring; dx += 1) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
+            const nx = cx + dx;
+            const nz = cz + dz;
+            if (nx < 0 || nz < 0 || nx >= cols || nz >= rows) continue;
+            if (blocked[nz * cols + nx]) continue;
+            const d = dx * dx + dz * dz;
+            if (d < bestD) { bestD = d; best = { cx: nx, cz: nz }; }
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    },
   };
-  const start = toCell(fromX, fromZ);
-  let goal = toCell(toX, toZ);
-  if (blocked(goal.cx, goal.cz)) {
-    let found = false;
-    for (let r = 1; r <= 12 && !found; r += 1) {
-      for (let dz = -r; dz <= r && !found; dz += 1) {
-        for (let dx = -r; dx <= r && !found; dx += 1) {
-          const cx = goal.cx + dx;
-          const cz = goal.cz + dz;
-          if (cx < 0 || cz < 0 || cx >= cols || cz >= rows) continue;
-          if (!blocked(cx, cz)) { goal = { cx, cz }; found = true; }
-        }
-      }
-    }
-    if (!found) return null;
-  }
-  if (blocked(start.cx, start.cz)) {
-    let found = false;
-    for (let r = 1; r <= 6 && !found; r += 1) {
-      for (let dz = -r; dz <= r && !found; dz += 1) {
-        for (let dx = -r; dx <= r && !found; dx += 1) {
-          const cx = start.cx + dx;
-          const cz = start.cz + dz;
-          if (cx < 0 || cz < 0 || cx >= cols || cz >= rows) continue;
-          if (!blocked(cx, cz)) { start.cx = cx; start.cz = cz; found = true; }
-        }
-      }
-    }
-  }
+  navGrids[roomIndex] = grid;
+  return grid;
+}
 
+function findPath(fromX, fromZ, toX, toZ) {
+  // 눈으로 보이는 곳이면 곧장 걷는다 — 격자에 갇히지 않는다.
+  if (walkableIn(S.room, toX, toZ, BODY_R, false) && clearLine(fromX, fromZ, toX, toZ)) {
+    return [{ x: toX, z: toZ }];
+  }
+  const grid = navGrid(S.room);
+  const { cols, rows, blocked, clearance } = grid;
+  const from = grid.cellOf(fromX, fromZ);
+  const to = grid.cellOf(toX, toZ);
+  const start = grid.nearestFree(from.cx, from.cz, 14);
+  const goal = grid.nearestFree(to.cx, to.cz, 60);
+  if (!start || !goal) return null;
+  if (start.cx === goal.cx && start.cz === goal.cz) return [{ x: toX, z: toZ }];
   const key = (cx, cz) => cz * cols + cx;
+  const free = (cx, cz) => cx >= 0 && cz >= 0 && cx < cols && cz < rows && !blocked[cz * cols + cx];
+  const weight = (cx, cz) => {
+    // 장애물에 바짝 붙은 칸은 비싸게 — 넓은 길이 있으면 그리로 돌아가게
+    const c = clearance[cz * cols + cx];
+    return 1 + 1.8 * clamp((0.7 - c) / 0.7, 0, 1);
+  };
   const gScore = new Float32Array(cols * rows).fill(Infinity);
   const cameFrom = new Int32Array(cols * rows).fill(-1);
   const closed = new Uint8Array(cols * rows);
@@ -335,12 +413,17 @@ function findPath(fromX, fromZ, toX, toZ) {
     }
     return top;
   };
-  const h = (cx, cz) => Math.abs(cx - goal.cx) + Math.abs(cz - goal.cz);
+  const h = (cx, cz) => {
+    const dx = Math.abs(cx - goal.cx);
+    const dz = Math.abs(cz - goal.cz);
+    return (dx + dz) + (Math.SQRT2 - 2) * Math.min(dx, dz);
+  };
   let guard = 0;
-  while (open.length && guard < 20000) {
+  let reached = startKey === goalKey;
+  while (open.length && guard < 60000) {
     guard += 1;
     const { k } = pop();
-    if (k === goalKey) break;
+    if (k === goalKey) { reached = true; break; }
     if (closed[k]) continue;
     closed[k] = 1;
     const cx = k % cols;
@@ -350,44 +433,54 @@ function findPath(fromX, fromZ, toX, toZ) {
         if (!dx && !dz) continue;
         const nx = cx + dx;
         const nz = cz + dz;
-        if (nx < 0 || nz < 0 || nx >= cols || nz >= rows) continue;
-        if (blocked(nx, nz)) continue;
-        if (dx && dz && (blocked(cx + dx, cz) || blocked(cx, cz + dz))) continue;
+        if (!free(nx, nz)) continue;
+        // 대각선은 모서리를 스치지 않을 때만 (기둥 사이로 몸이 끼지 않게)
+        if (dx && dz && (!free(cx + dx, cz) || !free(cx, cz + dz))) continue;
         const nk = key(nx, nz);
-        const g = gScore[k] + (dx && dz ? 1.414 : 1);
+        const g = gScore[k] + (dx && dz ? Math.SQRT2 : 1) * weight(nx, nz);
         if (g < gScore[nk]) {
           gScore[nk] = g;
           cameFrom[nk] = k;
-          push({ k: nk, f: g + h(nx, nz) * 1.05 });
+          push({ k: nk, f: g + h(nx, nz) });
         }
       }
     }
   }
-  if (cameFrom[goalKey] === -1 && goalKey !== startKey) return null;
+  if (!reached) return null;
   const points = [];
   let current = goalKey;
   let safety = 0;
-  while (current !== -1 && safety < 4000) {
+  while (current !== -1 && safety < 8000) {
     const cx = current % cols;
     const cz = (current - cx) / cols;
-    points.push(center(cx, cz));
+    points.push(grid.point(cx, cz));
     current = cameFrom[current];
     safety += 1;
   }
   points.reverse();
   if (!points.length) return null;
-  // string-pull the route
+  // 보이는 만큼 곧게 당긴다(몸 반경을 지키며) — 사람이 걷는 것처럼 완만하게.
   const out = [];
   let anchor = { x: fromX, z: fromZ };
   let i = 0;
   while (i < points.length) {
     let far = i;
     for (let j = points.length - 1; j >= i; j -= 1) {
-      if (lineOfSight(anchor.x, anchor.z, points[j].x, points[j].z)) { far = j; break; }
+      if (clearLine(anchor.x, anchor.z, points[j].x, points[j].z)) { far = j; break; }
     }
     out.push(points[far]);
     anchor = points[far];
     i = far + 1;
+  }
+  // 마지막은 실제 목적지로 — 격자 칸 가운데가 아니라 누른 자리까지.
+  const last = out[out.length - 1];
+  if (walkableIn(S.room, toX, toZ, BODY_R, false) && clearLine(last.x, last.z, toX, toZ)) {
+    out.push({ x: toX, z: toZ });
+  }
+  // 지금 발이 막힌 자리(장의자 끝에 바짝 붙은 등)에 서 있으면, 먼저 빈 자리로 비켜서게 한다.
+  if (!walkableIn(S.room, fromX, fromZ, BODY_R, true)) {
+    const step = clearSpot(fromX, fromZ);
+    if (step) out.unshift(step);
   }
   return out;
 }
@@ -399,9 +492,61 @@ function walkTo(point) {
     return false;
   }
   S.path = path;
+  S.pathGoal = { x: point.x, z: point.z };
+  S.pathTries = 0;
+  S.stallTime = 0;
+  S.wpBest = Infinity;
+  S.wpTimer = 0;
+  S.steerSide = 1;
   S.sitTarget = 0;
   S.sitOn = false;
   return true;
+}
+
+/** 길을 따라 걷기 — 곧은 걸음이 막히면 옆으로 비켜서며 돌아간다. */
+const STEER_STEPS = [0, 0.38, 0.78, 1.2, 1.65, 2.1];
+function steerStep(dx, dz, step) {
+  for (const spread of STEER_STEPS) {
+    for (const side of spread === 0 ? [1] : [S.steerSide, -S.steerSide]) {
+      const a = spread * side;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const nx = dx * c - dz * s;
+      const nz = dx * s + dz * c;
+      for (const k of [1, 0.55, 0.28]) {
+        const tx = S.x + nx * step * k;
+        const tz = S.z + nz * step * k;
+        if (walkable(tx, tz)) {
+          S.x = tx;
+          S.z = tz;
+          if (spread > 0) S.steerSide = side;   // 막힌 쪽을 기억해 같은 방향으로 비켜선다
+          return { x: nx, z: nz };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** 자동 이동이 마지막 한 걸음에서 막혔을 때 — 가까우면 그 자리에서 하려던 일을 마친다. */
+function finishFromHere(stuck) {
+  if (!stuck || stuck.journey) return false;
+  const near = (station, limit) => station && dist(S.x, S.z, station.x, station.z) <= limit;
+  if (stuck.type === 'seat' && stuck.seat) { sitAt(stuck.seat); return true; }
+  if (stuck.type === 'candle' && near(stationById('candle'), 3.4)) {
+    const station = stationById('candle');
+    S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
+    openCandleSheet();
+    return true;
+  }
+  if (stuck.type === 'pray' && near(stuck.station, 3.4)) {
+    S.facing = Math.atan2(-(stuck.station.x - S.x), -(stuck.station.z - S.z));
+    startPrayer(stuck.station.prayer || '조용한 기도');
+    return true;
+  }
+  if (stuck.type === 'rosary' && near(stationById('rosary'), 3.6)) { openRosary(); return true; }
+  if (stuck.type === 'way' && near(stuck.station, 3.4)) { openMeditation(stuck.station); return true; }
+  return false;
 }
 
 /* ------------------------ 여러 공간을 잇는 걸음 ------------------------ */
@@ -451,6 +596,13 @@ function stepJourney() {
     if (then) then();
     return true;
   }
+  // 문을 열고 들어가거나 문턱·계단을 건너는 중이면 그 연출이 끝난 뒤에 이어 간다.
+  // (예전에는 이때 길을 새로 잡아 문턱 걱삼과 서로 밀당해 제자리에서 느리게 기었다.)
+  if (S.doorPhase || S.exitPhase || S.cross) {
+    S.pending = null;
+    S.path = [];
+    return true;
+  }
   const step = journeyStep(S.room, journey.target);
   if (!step) { S.journey = null; return false; }
   S.pending = { type: journey.label || 'journey', journey: true, step };
@@ -489,6 +641,9 @@ function stopAutoWalk(message) {
   S.pending = null;
   S.journey = null;
   S.path = [];
+  S.pathGoal = null;
+  S.wpTimer = 0;
+  S.wpBest = Infinity;
   S.cross = null;
   S.walking = false;
   S.stepTimer = 0.4;
@@ -1722,19 +1877,31 @@ function update(dt) {
       S.facing = Math.atan2(-dx, -dz);
       moved = true;
     }
-  } else if (canMove && S.path.length) {
+  } else if (canMove && S.path.length && !S.cross) {
     const point = S.path[0];
     let dx = point.x - S.x;
     let dz = point.z - S.z;
     const length = Math.hypot(dx, dz);
-    if (length < 0.13) {
+    if (length < 0.15) {
       S.path.shift();
+      S.wpBest = Infinity;
+      S.wpTimer = 0;
     } else {
       dx /= length;
       dz /= length;
-      tryMove(dx * 1.95 * dt, dz * 1.95 * dt);
-      S.facing = Math.atan2(-dx, -dz);
-      moved = true;
+      const got = steerStep(dx, dz, 1.95 * dt);
+      if (got) {
+        S.facing = Math.atan2(-got.x, -got.z);
+        moved = true;
+      }
+      // 다음 지점에 다가서고 있는지 — 제자리에서 맴돌면 다시 계획한다.
+      const left = Math.hypot(point.x - S.x, point.z - S.z);
+      if (left < S.wpBest - 0.025) {
+        S.wpBest = left;
+        S.wpTimer = 0;
+      } else {
+        S.wpTimer += dt;
+      }
     }
   }
 
@@ -1850,32 +2017,42 @@ function update(dt) {
     }
   }
 
-  // 자동으로 걸어가는 중에 앞이 막혀 제자리라면 오래 기다리지 않는다: 앉기는
-  // 그 자리에서 앉고, 다른 일은 멈춘 뒤 알려 준다(버튼이 '멈추기'로 굳지 않게).
+  // 자동으로 걸어가는 중에 다음 지점에 다가서지 못하면(장애물에 걸려 맴돌면)
+  // 먼저 그 자리에서 같은 목적지로 다시 계획해 보고, 그래도 안 되면 가까운
+  // 목적지(촛대·장의자·동산)는 그 자리에서 마무리하고, 아니면 멈춘다.
   if (canMove && S.pending && S.path.length) {
-    const stepMoved = Math.abs(S.x - beforeX) + Math.abs(S.z - beforeZ);
-    if (stepMoved < 0.0012) {
-      S.stallTime += dt;
-      if (S.stallTime > 0.9) {
-        const stuck = S.pending;
-        S.stallTime = 0;
-        if (stuck.type === 'seat' && stuck.seat) { S.path = []; sitAt(stuck.seat); }
-        else {
+    if (S.wpTimer > 0.75) {
+      const stuck = S.pending;
+      S.wpTimer = 0;
+      S.wpBest = Infinity;
+      const goal = S.pathGoal;
+      if (goal && S.pathTries < 2) {
+        S.pathTries += 1;
+        const tries = S.pathTries;
+        S.steerSide = -S.steerSide;
+        if (walkTo(goal)) {
+          S.pending = stuck;
+          S.pathTries = tries;     // walkTo가 횟수를 되돌리지 않게 (무한 재계획 방지)
+        }
+      }
+      if (!S.path.length) {
+        if (stuck.type === 'seat' && stuck.seat) { sitAt(stuck.seat); }
+        else if (!finishFromHere(stuck)) {
           S.pending = null;
           S.path = [];
           S.journey = null;
+          S.pathGoal = null;
           updateActionBar();
           toast('앞이 막혀 여기서 멈췄어요.', 2000);
         }
       }
-    } else {
-      S.stallTime = 0;
     }
   } else {
-    S.stallTime = 0;
+    S.wpTimer = 0;
   }
 
   // pending interaction when the route is finished
+  if (!S.path.length) S.pathGoal = null;
   if (!S.path.length && S.pending && canMove) finishPending();
 
   // 성수 손 담그기·성호 긋기, 그리고 십자가의 길 묵상
@@ -1886,7 +2063,10 @@ function update(dt) {
   // 앉아 있으면 '이 자리에서 기도'가 가장 가까운 안내가 된다.
   S.nearStation = seatedStation() || nearestStation();
   // 마당에서 문 앞까지 걸어 들어가면 정문이 스스로 열린다(성전 안·계단 문은 안내 칩으로).
+  // 자동으로 걸어가는 중(초 봉헌·앉기 등)에는 끼어들지 않는다 — 가던 길이
+  // 문에서 끊겨 목적지까지 못 가는 일이 있었다.
   if (S.nearStation && S.nearStation.kind === 'doorway' && canMove && S.doorCooldown <= 0
+    && !S.pending && !S.journey
     && !S.cross && !S.exitPhase && !S.doorPhase) {
     const d = dist(S.x, S.z, S.nearStation.x, S.nearStation.z);
     if (d < 0.75) triggerStation(S.nearStation);
@@ -1900,10 +2080,13 @@ function update(dt) {
 function zoneTarget() {
   if (!world) return -1;
   const w = world.toWorld(S.room, S.x, S.z);
-  if (S.room === 1) return w.z > DOOR_WORLD_Z ? 0 : -1;
-  if (S.room === 2) return w.x < GATE_WORLD_X ? 0 : -1;
-  if (w.z < DOOR_WORLD_Z) return 1;
-  if (w.x > GATE_WORLD_X) return 2;
+  // 문·계단 자리를 지날 때만 공간이 바뀌도록 폭을 좌힌다(벽 너머로 미끄러지는 것 방지).
+  const inDoorWide = Math.abs(w.x) < 1.9;
+  const inGateWide = w.z > 7.7 && w.z < 10.7;
+  if (S.room === 1) return (inDoorWide && w.z > DOOR_WORLD_Z) ? 0 : -1;
+  if (S.room === 2) return (inGateWide && w.x < GATE_WORLD_X) ? 0 : -1;
+  if (inDoorWide && w.z < DOOR_WORLD_Z) return 1;
+  if (inGateWide && w.x > GATE_WORLD_X) return 2;
   return -1;
 }
 
@@ -2112,6 +2295,11 @@ function boot() {
     state: S,
     world,
     walkTo,
+    walkable,
+    walkableIn,
+    findPath,
+    navGrid,
+    clearSpot,
     enterRoom,
     beginJourney,
     stepJourney,
@@ -2159,7 +2347,7 @@ function boot() {
   };
 
   // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
-  import('./multiplayer.js?v=261202044024').then(({ startLive, localIdentity }) => {
+  import('./multiplayer.js?v=261202082731').then(({ startLive, localIdentity }) => {
     // 내 이름표: 이 탭의 별명을 머리 위에 띄운다.
     try { world.setLocalName(localIdentity().name); } catch (error) { /* 이름표는 있어도 좋고 없어도 좋다 */ }
     live = startLive({

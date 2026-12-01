@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261202044024';
-import { repeat } from './textures.js?v=261202044024';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261202044024';
-import { buildSurroundings } from './surroundings.js?v=261202044024';
+import THREE from './three-loader.js?v=261202082731';
+import { repeat } from './textures.js?v=261202082731';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261202082731';
+import { buildSurroundings } from './surroundings.js?v=261202082731';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -415,7 +415,10 @@ function tree(b, x, z, scale = 1, seed = 0) {
       receive: false,
     });
   }
-  b.circle(x, z, 0.45 * scale);
+  // 몸이 지나는 자리는 줄기 굵기만큼만 막는다 — 잎 덩이는 키보다 위에 있어
+  // 나무 밑으로는 얼마든지 걸어갈 수 있는데, 예전 반경(0.45*scale)은 그 아래를
+  // 통째로 막아 "보이는 틈으로 못 간다"는 말이 나왔다.
+  b.circle(x, z, 0.24 * scale);
   // 잎 덩이는 걷는 길은 비켜 가되, 카메라가 그 속을 지나가면 화면이 잎으로 덮인다.
   b.camBlock(x, z, 1.45 * scale, trunkH + 2.1 * scale);
 }
@@ -1040,7 +1043,7 @@ function stoneLantern(b, x, z, { height = 1.5, withLight = false, ry = 0 } = {})
     core.material.emissiveIntensity = 1.7 * f;
     if (light) light.intensity = 4.4 * f;
   });
-  b.circle(x, z, 0.38);
+  b.circle(x, z, 0.3);
 }
 
 /* 낮은 돌담 위로 이어지는 철제 울타리 */
