@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261201142823';
+import THREE from './three-loader.js?v=261201214727';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 담장 너머의 밤 풍경
@@ -972,6 +972,13 @@ export function buildSurroundings(b, {
   corridor = true,
   clearRect = null,
 } = {}) {
+  // 담장 너머의 산·숲·하늘·달은 한 덩이('surroundings')로 묶는다. 문틈 너머 이웃
+  // 방을 그릴 때(buildWorld의 renderThrough) 이 덩이만 잠깐 숨기면, 이웃 방의 하늘이
+  // 문 위 하늘을 네모로 덧칠하지 않는다.
+  const hostGroup = b.group;
+  const root = new THREE.Group();
+  root.name = 'surroundings';
+  b.group = root;
   const opts = { lawn, seed, inner, notchAz: moonAz - 5, clearRect };
   const heightAt = buildRidges(b, opts);
   // find the lowest col of the skyline near the chosen side, and let the moon
@@ -999,5 +1006,7 @@ export function buildSurroundings(b, {
   buildHamlet(b, heightAt, { az: (moonAz * Math.PI) / 180 + 0.34, r0: 48, seed: seed + 41 });
   buildHamlet(b, heightAt, { az: (moonAz * Math.PI) / 180 - 0.85, r0: 38, seed: seed + 57 });
   buildHorizonWarmth(b);
+  b.group = hostGroup;
+  hostGroup.add(root);
   return moonDir;
 }

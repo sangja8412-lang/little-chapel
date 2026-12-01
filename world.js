@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201142823';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201142823';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201142823';
-import { createTextures } from './textures.js?v=261201142823';
+import THREE from './three-loader.js?v=261201214727';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201214727';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201214727';
+import { createTextures } from './textures.js?v=261201214727';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -36,13 +36,19 @@ const PORTALS = [
   {
     a: 0,
     b: 2,
-    min: new THREE.Vector3(11.0, -1.3, 8.0),
-    max: new THREE.Vector3(14.2, 5.4, 10.4),
+    // 마당 동쪽 돌문 — 문설주(z 7.55~8.35, 10.05~10.85)와 반원 아치(꼭대기 y 5.63)를
+    // 모두 담고, 동산 쪽에서는 계단(z 12.2~14.2, 마당 좌표 x 14.2까지)까지 이어진다.
+    min: new THREE.Vector3(11.0, -1.3, 7.45),
+    max: new THREE.Vector3(14.2, 5.72, 10.95),
     center: new THREE.Vector3(12.2, 1.2, 9.2),
     normal: new THREE.Vector3(-1, 0, 0),  // -x가 마당 쪽
     // 성모동산 안 어디서든 계단 어귀 너머 마당이 이어져 보이도록 넉넉히.
     range: 30,
     door: false,
+    // 돌문은 아치 위가 뚫린 문이라, 이웃 방(마당)의 밤하늘·산 능선을 그대로 그리면
+    // 아치 위로 밝은 네모가 생긴다. 이웃 방을 문틈으로 그릴 때는 그 방의 담장 너머
+    // 풍경(surroundings)을 숨겨, 문 위 하늘은 지금 방의 하늘로 남긴다.
+    openSky: true,
   },
 ];
 
@@ -342,6 +348,10 @@ export class ChapelWorld {
       }
     }
     for (const room of this.rooms) this.collectBlockers(room);
+    // 담장 너머 풍경 덩이(하늘·산·숲) — 돌문 문틈 너머 이웃 방을 그릴 때 숨긴다.
+    for (const room of this.rooms) {
+      room.surroundings = room.scene.getObjectByName('surroundings') || null;
+    }
 
     this.roomIndex = 0;
     this.scene = null;
@@ -1519,13 +1529,13 @@ export class ChapelWorld {
       renderer.toneMappingExposure = room.exposureNow || room.exposure || 1.1;
       renderer.autoClear = true;
       renderer.render(room.scene, this.camera);
-      this.renderThrough(this.roomIndex, around.rect);
+      this.renderThrough(this.roomIndex, around.rect, around.portal);
     } else {
       this.applyCameraToRoom(this.roomIndex);
       renderer.toneMappingExposure = this.room.exposureNow || this.room.exposure || 1.1;
       renderer.autoClear = true;
       renderer.render(this.room.scene, this.camera);
-      for (const view of views) this.renderThrough(view.room, view.rect);
+      for (const view of views) this.renderThrough(view.room, view.rect, view.portal);
     }
     // 탭 판정·HUD는 언제나 지금 방의 시점을 쓴다.
     this.applyCameraToRoom(this.roomIndex);
@@ -1533,11 +1543,15 @@ export class ChapelWorld {
   }
 
   /** 문틀 사각형 안에만 다른 방을 그린다(깊이값은 그대로 두고 색만 얹는다). */
-  renderThrough(index, rect) {
+  renderThrough(index, rect, portal) {
     const renderer = this.renderer;
     const room = this.rooms[index];
     const background = room.scene.background;
+    // 아치 위가 뚫린 돌문은 이웃 방의 밤하늘(산·숲 포함)을 그리지 않는다 — 사각형은
+    // 문틀의 투영이라 아치보다 넓게 잡히고, 그 하늘이 아치 위에 네모로 덧칠됐다.
+    const surroundings = portal && portal.openSky ? room.surroundings : null;
     room.scene.background = null;
+    if (surroundings) surroundings.visible = false;
     renderer.autoClear = false;
     renderer.toneMappingExposure = room.exposureNow || room.exposure || 1.1;
     renderer.setScissorTest(true);
@@ -1545,6 +1559,7 @@ export class ChapelWorld {
     this.applyCameraToRoom(index);
     renderer.render(room.scene, this.camera);
     renderer.setScissorTest(false);
+    if (surroundings) surroundings.visible = true;
     room.scene.background = background;
     renderer.autoClear = true;
   }

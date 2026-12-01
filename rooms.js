@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201142823';
-import { repeat } from './textures.js?v=261201142823';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201142823';
-import { buildSurroundings } from './surroundings.js?v=261201142823';
+import THREE from './three-loader.js?v=261201214727';
+import { repeat } from './textures.js?v=261201214727';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201214727';
+import { buildSurroundings } from './surroundings.js?v=261201214727';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -2064,7 +2064,10 @@ export function buildCourtyard(scene, M, T) {
 
   // ground — 성당 건물 아래까지 깔리지 않게 문턱(z=-9.2)에서 끊는다.
   // (성전 안은 따로 지은 성전 바닥이 이어받는다)
-  b.box(64, 0.4, 43.6, M.grass(34, 34, 0xaab899), 0, -0.2, 12.6, { cast: false });
+  // 동쪽은 담장(x=12.6)에서 끊는다. 예전에는 20m 더 넓게 깔려 성모동산보다 1m 높은
+  // 잔디판이 동산 위에 떠 있었고, 동산에서 돌문을 바라보면 그 판이 화면을 가로질러
+  // 진녹색 네모로 보였다.
+  b.box(44.6, 0.4, 43.6, M.grass(34, 34, 0xaab899), -9.7, -0.2, 12.6, { cast: false });
   // paved path to the chapel — 문턱 계단 앞(-7.2)에서 멈춘다
   b.box(3.8, 0.06, 22.4, M.cobble(6, 26), 0, 0.02, 4.0, { cast: false });
   b.box(15, 0.06, 6.2, M.cobble(16, 8), 0, 0.02, -5.6, { cast: false });
