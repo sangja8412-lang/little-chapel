@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261201214727';
-import { ChapelAudio } from './audio.js?v=261201214727';
+import { ChapelWorld } from './world.js?v=261202044024';
+import { ChapelAudio } from './audio.js?v=261202044024';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -1208,7 +1208,7 @@ function requestEnterChapel(station) {
 }
 
 /**
- * 양쪽 문이 묵직하게 안쪽으로 열리고, 열리는 만큼 문 너머 성전 안이 넓게 보인다.
+ * 양쪽 문이 묵직하게 열리고(들어올 때는 성전 안쪽으로), 열리는 만큼 문 너머 성전 안이 넓게 보인다.
  * 그다음 문턱을 넘어 중앙 통로로 몇 걸음 들어간다 — 화면이 가라앉지 않고 카메라도
  * 문틈을 따라 함께 들어온다.
  */
@@ -1222,7 +1222,7 @@ function beginDoorSequence() {
   S.facing = 0;
   S.camYaw = 0;
   S.camTilt = 0;
-  world.setDoor('chapel', 1);
+  world.setDoor('chapel', 1, 'in');
   audio.door(true);
   updateActionBar();
 }
@@ -1277,7 +1277,7 @@ function openAndWalkOut() {
   S.facing = Math.PI;
   S.camYaw = Math.PI;
   S.camTilt = 0;
-  world.setDoor('chapel', 1);
+  world.setDoor('chapel', 1, 'out');
   audio.door(true);
   updateActionBar();
 }
@@ -1287,6 +1287,12 @@ function arriveOutside() {
   S.exitPhase = '';
   S.cross = null;
   updateActionBar();
+  // 성전 안으로 들어갔을 때처럼, 문 밖으로 다 나온 뒤에는 등 뒤에서 문이 닫힌다.
+  setTimeout(() => {
+    if (S.room !== 0) return;
+    world.setDoor('chapel', 0);
+    audio.door(false);
+  }, 2400);
   if (S.journey) { setTimeout(() => stepJourney(), 300); return; }
   if (S.room !== 0) return;
   const spot = { x: 1.6, z: 1.0 };
@@ -2153,7 +2159,7 @@ function boot() {
   };
 
   // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
-  import('./multiplayer.js?v=261201214727').then(({ startLive, localIdentity }) => {
+  import('./multiplayer.js?v=261202044024').then(({ startLive, localIdentity }) => {
     // 내 이름표: 이 탭의 별명을 머리 위에 띄운다.
     try { world.setLocalName(localIdentity().name); } catch (error) { /* 이름표는 있어도 좋고 없어도 좋다 */ }
     live = startLive({

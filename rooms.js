@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201214727';
-import { repeat } from './textures.js?v=261201214727';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201214727';
-import { buildSurroundings } from './surroundings.js?v=261201214727';
+import THREE from './three-loader.js?v=261202044024';
+import { repeat } from './textures.js?v=261202044024';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261202044024';
+import { buildSurroundings } from './surroundings.js?v=261202044024';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -2135,12 +2135,15 @@ export function buildCourtyard(scene, M, T) {
       }
     }
     // 가운데 맞닿는 쪽 문고리와 손잡이 못
+    // 문짝 로컬 x는 문짝마다 방향이 반대다 — 왼쪽 문짝(side -1)은 +x가, 오른쪽 문짝(side +1)은 -x가
+    // 가운데 맞닿는 쪽이다. 두 문고리가 가운데에서 같은 거리에 오도록 side로 부호를 뒤집는다.
+    const handleX = -side * (leafW / 2 - 0.26);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.026, 8, 20), M.brass(0xd8b878));
-    ring.position.set(-leafW / 2 + 0.26, 2.28, leafT / 2 + 0.1);
+    ring.position.set(handleX, 2.28, leafT / 2 + 0.1);
     ring.castShadow = true;
     leaf.add(ring);
     const boss = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), M.brass(0xd8b878));
-    boss.position.set(-leafW / 2 + 0.26, 2.44, leafT / 2 + 0.05);
+    boss.position.set(handleX, 2.44, leafT / 2 + 0.05);
     leaf.add(boss);
     doorLeaves.push({ pivot, side });
   }
@@ -2175,8 +2178,10 @@ export function buildCourtyard(scene, M, T) {
   const spillLight = new THREE.PointLight(0xffcf92, 0, 10, 2);
   spillLight.position.set(0, 3.0, frontZ - 2.1);
   scene.add(spillLight);
+  // swing: +1이면 성전 안쪽으로, -1이면 마당 바깥쪽으로 문짝이 열린다.
+  // 들어올 때는 성전 안으로, 나갈 때는 마당으로 — 걷는 방향 쪽으로 문이 열린다.
   const doors = {
-    leaves: doorLeaves, open: 0, target: 0, maxAngle: 1.58, light: spillLight, lightPower: 22, spill: spillMat,
+    leaves: doorLeaves, open: 0, target: 0, swing: 1, pendingSwing: 0, maxAngle: 1.58, light: spillLight, lightPower: 22, spill: spillMat,
   };
   b.add(new THREE.TorusGeometry(1.85, 0.2, 8, 30, Math.PI), M.stone(2, 1, 0xc2b6a4), { x: 0, y: 4.05, z: frontZ + 0.02, cast: true });
   // door steps

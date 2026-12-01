@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201214727';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261201214727';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261201214727';
-import { createTextures } from './textures.js?v=261201214727';
+import THREE from './three-loader.js?v=261202044024';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261202044024';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261202044024';
+import { createTextures } from './textures.js?v=261202044024';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -487,24 +487,44 @@ export class ChapelWorld {
     return { x: dx * c + dz * s, y: wy - f.y, z: -dx * s + dz * c };
   }
 
-  /** 성당 문(마당 정문·성당 안 출입문)을 연다/닫는다. — 이제 실제로는 하나의 문이다. */
-  setDoor(name, open) {
+  /**
+   * 성당 문(마당 정문·성당 안 출입문)을 연다/닫는다. — 이제 실제로는 하나의 문이다.
+   * swing은 어느 쪽으로 문짝이 돌아갈지다: 'in'은 성전 안쪽, 'out'은 마당 바깥쪽.
+   * 들어올 때는 몸이 향하는 성전 안으로, 나갈 때는 마당으로 열려야 문이 몸을 가로지르지 않는다.
+   * 이미 열려 있는 문은 도중에 방향을 뒤집지 않고, 닫힌 뒤에 바뀐 방향으로 다시 연다.
+   */
+  setDoor(name, open, swing) {
     const door = this.rooms[0].doors;
     if (!door) return;
+    const want = swing === 'out' ? -1 : swing === 'in' ? 1 : null;
+    if (want !== null) {
+      if (door.open <= 0.02) {
+        door.swing = want;
+        door.pendingSwing = 0;
+      } else {
+        door.pendingSwing = want;
+      }
+    }
     door.target = open ? 1 : 0;
   }
 
   /** 무거운 문짝은 천천히 열리고, 조금 빠르게 닫힌다. */
   updateDoors(dt) {
     const door = this.rooms[0].doors;
-    if (!door || door.open === door.target) return;
-    const speed = door.target > door.open ? 0.82 : 1.15;
-    const step = speed * dt;
-    door.open = door.target > door.open
-      ? Math.min(door.target, door.open + step)
-      : Math.max(door.target, door.open - step);
+    if (!door) return;
+    if (door.open !== door.target) {
+      const speed = door.target > door.open ? 0.82 : 1.15;
+      const step = speed * dt;
+      door.open = door.target > door.open
+        ? Math.min(door.target, door.open + step)
+        : Math.max(door.target, door.open - step);
+      if (door.open <= 0.001 && door.pendingSwing) {
+        door.swing = door.pendingSwing;
+        door.pendingSwing = 0;
+      }
+    }
     const eased = smooth(clamp(door.open, 0, 1));
-    const angle = eased * door.maxAngle;
+    const angle = eased * door.maxAngle * (door.swing < 0 ? -1 : 1);
     for (const leaf of door.leaves) leaf.pivot.rotation.y = -leaf.side * angle;
     if (door.light) door.light.intensity = eased * door.lightPower;
     if (door.spill) door.spill.opacity = eased * 0.26;
