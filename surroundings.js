@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261201065451';
+import THREE from './three-loader.js?v=261201090008';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 담장 너머의 밤 풍경
@@ -504,8 +504,11 @@ function buildRidges(b, opts) {
     while (d < -Math.PI) d += TAU;
     const notch = 1 - 0.62 * Math.exp(-((d / 0.12) ** 2));
     // crumpled slopes: noise that shifts with radius, so the range is not a
-    // smooth ring but a real ridgeline with spurs and saddles
-    const rough = 5.2 * (n4(a + r * 0.012) - 0.5) + 2.6 * (n5(a - r * 0.018) - 0.5);
+    // smooth ring but a real ridgeline with spurs and saddles. The noise is
+    // faded out near the yard, otherwise a random bump pokes up through the
+    // lawn and reads as a black hill in the middle of the garden.
+    const far = smoothstep(inner + 1, inner + 12, r);
+    const rough = (5.2 * (n4(a + r * 0.012) - 0.5) + 2.6 * (n5(a - r * 0.018) - 0.5)) * far;
     const peak = 9 * band(r, 118, 46) * Math.pow(Math.max(0, n5(a) - 0.4) * 1.8, 1.8);
     // fine teeth along the crest, the way a near ridge keeps breaking into spurs
     const teeth = 7.2 * band(r, 124, 62) * (n6(a) - 0.34);
@@ -615,15 +618,15 @@ function buildForest(b, heightAt, opts) {
   // 담장 바로 밖은 덤불, 조금 멀리서부터 키 큰 나무 — 낮은 담장 너머로
   // 나무 밑동이 보여야 덩어리가 떠 있는 것처럼 보이지 않는다.
   const treeHeight = (r) => {
-    if (r < 22) return 1.7 + rand() * 1.5;
-    if (r < 36) return 4.2 + rand() * 3.0;
-    if (r < 80) return 5.0 + rand() * 4.5;
-    return 4.0 + rand() * 3.0;
+    if (r < 22) return 2.6 + rand() * 2.0;
+    if (r < 36) return 4.8 + rand() * 3.2;
+    if (r < 80) return 5.4 + rand() * 4.5;
+    return 4.4 + rand() * 3.0;
   };
 
   // Stands of trees, not an even scatter: groves with gaps between them read
   // as woods at night, single spaced trees read as lollipops.
-  const clusters = Math.round(96 * density);
+  const clusters = Math.round(124 * density);
   const okSpot = (x, z) => {
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) return false;
     if (inside(x, z, chapel)) return false;
@@ -665,15 +668,15 @@ function buildForest(b, heightAt, opts) {
 
   // a few bushes right at the fence, so the edge of the lawn is not a hard line
   const bushes = [];
-  for (let i = 0; i < 360; i += 1) {
+  for (let i = 0; i < 680; i += 1) {
     const a = rand() * TAU;
     // 담장 곁 덤불과, 그 너머 풀밭에 흩어진 관목 — 담 밖 잔디가 빈 띠로 보이지 않게
-    const r = rand() < 0.62 ? 13.9 + rand() * 3.2 : 18 + rand() * 9;
+    const r = rand() < 0.58 ? 13.9 + rand() * 4.6 : 18 + rand() * 16;
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
     if (Math.abs(x) < wallX && z > wallZ0 && z < wallZ1) continue;
     if (inside(x, z, chapel)) continue;
-    bushes.push({ x, y: inside(x, z, lawn) ? 0 : heightAt(x, z), z, s: 0.7 + rand() * 0.9, ry: rand() * TAU });
+    bushes.push({ x, y: inside(x, z, lawn) ? 0 : heightAt(x, z), z, s: 0.6 + rand() * 1.05, ry: rand() * TAU });
   }
 
   const mat = new THREE.MeshStandardMaterial({
@@ -734,22 +737,23 @@ function buildForest(b, heightAt, opts) {
 /* ------------------------- canopy on the far slopes ---------------------- */
 
 function buildCanopyClumps(b, heightAt, opts) {
-  const { seed = 9, count = 460 } = opts;
+  const { seed = 9, count = 620 } = opts;
   const rand = mulberry(seed + 5);
   const geo = new THREE.IcosahedronGeometry(1, 0);
   const mat = new THREE.MeshStandardMaterial({
-    vertexColors: false, color: 0x23372b, roughness: 1, metalness: 0, flatShading: true,
-    emissive: 0x070d0b, emissiveIntensity: 1,
+    vertexColors: false, color: 0xffffff, roughness: 1, metalness: 0, flatShading: true,
+    emissive: 0x08110d, emissiveIntensity: 1,
   });
   const items = [];
   for (let i = 0; i < count; i += 1) {
     const a = rand() * TAU;
-    const r = 58 + Math.pow(rand(), 0.7) * 88;
+    // 산기슭부터 능선까지 나무 덩이를 올려, 민둥산이 아니라 숲으로 보이게
+    const r = 40 + Math.pow(rand(), 0.62) * 118;
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
     const y = heightAt(x, z);
-    if (y < -6) continue;
-    items.push({ x, y: y + 0.6, z, s: 2.2 + rand() * 4.2, ry: rand() * TAU });
+    if (y < -7) continue;
+    items.push({ x, y: y + 0.4, z, s: 2.0 + rand() * 4.0, ry: rand() * TAU, tint: rand() });
   }
   if (!items.length) return;
   const mesh = new THREE.InstancedMesh(geo, mat, items.length);
@@ -758,17 +762,99 @@ function buildCanopyClumps(b, heightAt, opts) {
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
   const p = new THREE.Vector3();
   const sc = new THREE.Vector3();
+  const tones = [0x1c2b22, 0x21332a, 0x182620, 0x25382d, 0x1e2f2b];
+  const color = new THREE.Color();
   items.forEach((it, i) => {
     e.set(0, it.ry, 0);
     q.setFromEuler(e);
     p.set(it.x, it.y, it.z);
-    sc.set(it.s * 1.25, it.s * 0.8, it.s * 1.15);
+    sc.set(it.s * 1.3, it.s * 0.82, it.s * 1.2);
     m.compose(p, q, sc);
     mesh.setMatrixAt(i, m);
+    color.setHex(tones[Math.floor(it.tint * tones.length) % tones.length]);
+    mesh.setColorAt(i, color);
   });
   mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   mesh.castShadow = false;
   mesh.receiveShadow = false;
+  mesh.frustumCulled = false;
+  b.group.add(mesh);
+}
+
+/* ------------------------------ hill hamlet ------------------------------ */
+
+/**
+ * 언덕 너머 작은 마을 — 지붕 실루엵과 켜진 창 하나하나. 멀리서는 점으로,
+ * 가까이서는 작은 집으로 보여 밤 풍경이 사람 사는 곳처럼 느껴진다.
+ */
+function buildHamlet(b, heightAt, { az = 0.35, r0 = 48, seed = 5 } = {}) {
+  const rand = mulberry(seed);
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x6c6152, roughness: 1 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x3b3733, roughness: 1 });
+  const litMat = new THREE.MeshBasicMaterial({ color: 0xffcf94, toneMapped: false });
+  const group = new THREE.Group();
+  b.group.add(group);
+  let houses = 0;
+  for (let i = 0; i < 26 && houses < 13; i += 1) {
+    const a = az + (rand() - 0.5) * 0.22;
+    const r = r0 + (rand() - 0.5) * 22;
+    const x = Math.sin(a) * r;
+    const z = Math.cos(a) * r;
+    const y = heightAt(x, z);
+    if (y < -5) continue;
+    houses += 1;
+    const w = 2.6 + rand() * 2.4;
+    const h = 1.9 + rand() * 1.3;
+    const d = 2.4 + rand() * 2.0;
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = Math.atan2(-x, -z) + (rand() - 0.5) * 0.5;
+    group.add(g);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+    body.position.y = h / 2;
+    g.add(body);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, h * 0.8, 4), roofMat);
+    roof.position.y = h + h * 0.4;
+    roof.rotation.y = Math.PI / 4;
+    g.add(roof);
+    // 마주 보는 쪽 창 두 개 — 따뜻한 등불
+    for (const sx of [-w * 0.26, w * 0.26]) {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.62), litMat);
+      win.position.set(sx, h * 0.58, d / 2 + 0.03);
+      g.add(win);
+    }
+    const hallo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: b.T.glow, color: 0xffb877, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, opacity: 0.35, fog: true,
+    }));
+    hallo.position.set(x, y + h * 0.8, z);
+    hallo.scale.setScalar(7);
+    group.add(hallo);
+  }
+  return houses;
+}
+
+/** 수평선에 따뜻한 기운 — 차가운 밤하늘 아래로 집집이 켜 둔 빛이 번진다. */
+function buildHorizonWarmth(b) {
+  const c = canvas(8, 128);
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, 'rgba(255,170,90,0)');
+  g.addColorStop(0.72, 'rgba(255,168,96,0.05)');
+  g.addColorStop(0.9, 'rgba(255,176,104,0.26)');
+  g.addColorStop(1, 'rgba(255,186,120,0.04)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 8, 128);
+  const mesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(150, 150, 24, 64, 1, true),
+    new THREE.MeshBasicMaterial({
+      map: spriteTexture(c, { clamp: false }), side: THREE.BackSide, transparent: true,
+      opacity: 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    }),
+  );
+  mesh.position.y = 4.0;
+  mesh.renderOrder = -5;
   mesh.frustumCulled = false;
   b.group.add(mesh);
 }
@@ -776,18 +862,18 @@ function buildCanopyClumps(b, heightAt, opts) {
 /* ---------------------------- village lights ----------------------------- */
 
 function buildVillageLights(b, heightAt, opts) {
-  const { seed = 21, count = 84 } = opts;
+  const { seed = 21, count = 240 } = opts;
   const rand = mulberry(seed);
   const pos = [];
-  const clusters = 7;
+  const clusters = 13;
   const notchA = 0;
   for (let c = 0; c < clusters; c += 1) {
     const a0 = c === 0 ? notchA + (rand() - 0.5) * 0.06 : (c / clusters) * TAU + rand() * 0.5;
-    const r0 = 46 + rand() * 26;
+    const r0 = c === 0 ? 42 + rand() * 10 : 46 + rand() * 34;
     const n = Math.round(count / clusters);
     for (let i = 0; i < n; i += 1) {
       const a = a0 + (rand() - 0.5) * 0.16;
-      const r = r0 + (rand() - 0.5) * 12;
+      const r = r0 + (rand() - 0.5) * 14;
       const x = Math.sin(a) * r;
       const z = Math.cos(a) * r;
       const y = heightAt(x, z) + 0.9 + rand() * 2.4;
@@ -807,20 +893,58 @@ function buildVillageLights(b, heightAt, opts) {
   // a soft amber bloom over each cluster
   for (let c = 0; c < clusters; c += 1) {
     const a0 = (c / clusters) * TAU + 0.21;
-    const r0 = 46 + ((c * 7) % 26);
+    const r0 = c === 0 ? 44 : 46 + ((c * 7) % 26);
     const x = Math.sin(a0) * r0;
     const z = Math.cos(a0) * r0;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: b.T.halo, color: 0xffa45c, transparent: true, blending: THREE.AdditiveBlending,
-      depthWrite: false, opacity: 0.17, fog: true,
+      depthWrite: false, opacity: 0.2, fog: true,
     }));
     sprite.position.set(x, heightAt(x, z) + 3.2, z);
-    sprite.scale.setScalar(26);
+    sprite.scale.setScalar(30);
     b.group.add(sprite);
   }
 
   b.anim.push((t) => {
     mat.opacity = 0.78 + 0.14 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 3.1);
+  });
+}
+
+/* ------------------------------ meadow glow ------------------------------ */
+
+/** 담장 너머 풀밭·숲 가장자리에 도는 반딧불과 등불 — 밤이 살아 있게. */
+function buildMeadowGlow(b, heightAt, opts) {
+  const { seed = 31, count = 190 } = opts;
+  const rand = mulberry(seed);
+  const pos = new Float32Array(count * 3);
+  const base = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    const a = rand() * TAU;
+    const r = 22 + Math.pow(rand(), 0.8) * 46;
+    const x = Math.sin(a) * r;
+    const z = Math.cos(a) * r;
+    const y = heightAt(x, z) + 0.5 + rand() * 2.6;
+    base[i * 3] = x; base[i * 3 + 1] = y; base[i * 3 + 2] = z;
+    pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({
+    size: 0.75, map: b.T.glow, color: 0xffcf8e, transparent: true, opacity: 0.55,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, fog: true,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  b.group.add(pts);
+  b.anim.push((t) => {
+    const arr = pts.geometry.attributes.position.array;
+    for (let i = 0; i < count; i += 1) {
+      arr[i * 3] = base[i * 3] + Math.sin(t * 0.21 + i * 1.3) * 1.1;
+      arr[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * 0.37 + i * 0.7) * 0.5;
+      arr[i * 3 + 2] = base[i * 3 + 2] + Math.cos(t * 0.18 + i * 0.9) * 1.1;
+    }
+    pts.geometry.attributes.position.needsUpdate = true;
+    mat.opacity = 0.45 + 0.14 * Math.sin(t * 0.8) + 0.06 * Math.sin(t * 2.6);
   });
 }
 
@@ -858,7 +982,14 @@ export function buildSurroundings(b, {
   const moonElFinal = Math.min(Math.max(moonEl, crest + 2.2), 12.5);
   const moonDir = buildSky(b, b.T, { moonAz: bestAz, moonEl: moonElFinal });
   buildForest(b, heightAt, { ...opts, density: treeDensity, corridor });
-  // buildCanopyClumps(b, heightAt, { seed });
+  // 담장 너머 풀밭의 반딧불
+  buildMeadowGlow(b, heightAt, { seed: seed + 5, count: Math.round(190 * treeDensity) });
+  // 산비탈의 나무 덩이 — 민둥산 위에 낮게 깔리는 숲 실루엣
+  buildCanopyClumps(b, heightAt, { seed, count: Math.round(700 * treeDensity) });
   buildVillageLights(b, heightAt, { seed: seed + 14 });
+  // 달이 뜨는 골짜기 쪽 작은 마을 — 집과 켜진 창
+  buildHamlet(b, heightAt, { az: (moonAz * Math.PI) / 180 + 0.34, r0: 48, seed: seed + 41 });
+  buildHamlet(b, heightAt, { az: (moonAz * Math.PI) / 180 - 0.85, r0: 38, seed: seed + 57 });
+  buildHorizonWarmth(b);
   return moonDir;
 }

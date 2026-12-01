@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261201065451';
-import { repeat } from './textures.js?v=261201065451';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201065451';
-import { buildSurroundings } from './surroundings.js?v=261201065451';
+import THREE from './three-loader.js?v=261201090008';
+import { repeat } from './textures.js?v=261201090008';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261201090008';
+import { buildSurroundings } from './surroundings.js?v=261201090008';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -279,6 +279,11 @@ class Builder {
     this.anim = [];
     this.markers = [];
     this.tappables = [];
+    // 밤 조명을 한 번에 그리려고 모아 두는 자리 (flushGlowBits)
+    this.bollards = [];
+    this.stringBulbs = [];
+    this.stringWire = [];
+    this.pools = [];
   }
 
   add(geo, mat, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast = true, receive = true, parent = null, name = '' } = {}) {
@@ -425,21 +430,184 @@ function bush(b, x, z, scale = 1, seed = 1) {
   b.add(geo, b.M.leaf(0x486b4a), { x, y: 0.35 * scale, z, receive: true });
 }
 
-function lampPost(b, x, z, height = 3.1, withLight = true) {
-  b.cyl(0.06, 0.1, height, 8, b.M.iron(), x, height / 2, z);
-  b.cyl(0.2, 0.26, 0.14, 10, b.M.iron(), x, 0.07, z);
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6), b.M.brass(0xd8b070));
-  head.position.set(x, height + 0.08, z);
-  b.group.add(head);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.2, 6), b.M.iron());
-  cap.position.set(x, height + 0.34, z);
-  b.group.add(cap);
-  // 등 아래에 매단 꽃바구니 — 따뜻한 불빛에 꽃이 배어 보인다
-  const basketY = height - 0.5;
+/* ------------------------------------------------------------------ *
+ *  밤 조명 — 클래식 성당 가로등 · 낮은 정원등 · 전구 줄
+ *  조명(PointLight)을 마구 늘리면 셰이더가 무거워지므로, 실제 빛은 길을 따라
+ *  몇 개만 두고 나머지는 스스로 빛나는 유리와 더한빛(글로우)으로 채운다.
+ *  가로등은 조각을 하나의 지오메트리로 합쳐(꼭짓점 색) 드로우콜을 아낀다.
+ * ------------------------------------------------------------------ */
+
+/** 여러 조각을 꼭짓점 색을 가진 지오메트리 하나로 합친다. */
+function mergeGeos(parts) {
+  let total = 0;
+  const prepped = parts.map(({ geo, matrix, color }) => {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (matrix) g.applyMatrix4(matrix);
+    total += g.attributes.position.count;
+    return { g, color: new THREE.Color(color) };
+  });
+  const pos = new Float32Array(total * 3);
+  const nor = new Float32Array(total * 3);
+  const uv = new Float32Array(total * 2);
+  const col = new Float32Array(total * 3);
+  let o = 0;
+  for (const { g, color } of prepped) {
+    const p = g.attributes.position;
+    pos.set(p.array, o * 3);
+    if (g.attributes.normal) nor.set(g.attributes.normal.array, o * 3);
+    if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+    for (let i = 0; i < p.count; i += 1) {
+      col[(o + i) * 3] = color.r;
+      col[(o + i) * 3 + 1] = color.g;
+      col[(o + i) * 3 + 2] = color.b;
+    }
+    o += p.count;
+    g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+const LAMP = { height: 3.1, headY: 2.62 };
+const LAMP_ASSETS = {};
+
+function lampMaterials() {
+  if (LAMP_ASSETS.mat) return LAMP_ASSETS;
+  LAMP_ASSETS.mat = new THREE.MeshStandardMaterial({
+    vertexColors: true, metalness: 0.62, roughness: 0.4, envMapIntensity: 0.9,
+  });
+  // 등불 유리 — 밤에도 스스로 따뜻하게 빛난다.
+  LAMP_ASSETS.glass = new THREE.MeshStandardMaterial({
+    color: 0xffd79a, emissive: 0xffa441, emissiveIntensity: 1.45, roughness: 0.34,
+    metalness: 0, transparent: true, opacity: 0.95, side: THREE.DoubleSide,
+  });
+  return LAMP_ASSETS;
+}
+
+/** 가로등 몸체 — 팔각 기단·청동 링·곡선 브래킷·뾰족 지붕·십자가 꼭지. */
+function lampFixtureGeometry() {
+  if (LAMP_ASSETS.fixture) return LAMP_ASSETS.fixture;
+  const iron = 0x2b2d33;
+  const ironDark = 0x1e2025;
+  const brass = 0xc9a562;
+  const stone = 0x9b9384;
+  const parts = [];
+  const put = (geo, color, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz));
+    m.setPosition(x, y, z);
+    parts.push({ geo, matrix: m, color });
+  };
+  // 석재 기단 세 단 + 청동 받침
+  put(new THREE.CylinderGeometry(0.34, 0.42, 0.11, 8), stone, 0, 0.055, 0);
+  put(new THREE.CylinderGeometry(0.27, 0.34, 0.10, 8), 0xb3ab9b, 0, 0.16, 0);
+  put(new THREE.CylinderGeometry(0.18, 0.26, 0.13, 8), 0xc4bcab, 0, 0.275, 0);
+  put(new THREE.CylinderGeometry(0.13, 0.18, 0.06, 10), brass, 0, 0.37, 0);
+  // 기둥 — 아래가 굵고 위로 가늘게, 두 곳에 청동 띠
+  const shaftH = LAMP.headY - 0.44;
+  put(new THREE.CylinderGeometry(0.05, 0.075, shaftH, 10), iron, 0, 0.40 + shaftH / 2, 0);
+  put(new THREE.CylinderGeometry(0.088, 0.088, 0.035, 10), brass, 0, 0.40 + shaftH * 0.45, 0);
+  put(new THREE.CylinderGeometry(0.085, 0.1, 0.05, 10), brass, 0, LAMP.headY - 0.06, 0);
+  // 두 갈래 곡선 브래킷 — 끝에 작은 등을 매단다
   for (const s of [-1, 1]) {
-    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 4), b.M.iron());
-    wire.position.set(x + s * 0.14, basketY + 0.22, z);
-    wire.rotation.z = 0.34 * s;
+    const arc = new THREE.TorusGeometry(0.23, 0.019, 5, 12, Math.PI * 0.86);
+    put(arc, ironDark, s * 0.23, LAMP.headY - 0.30, 0, 0, 0, s > 0 ? -0.15 : Math.PI + 0.15);
+    put(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 4), ironDark, s * 0.44, LAMP.headY - 0.48, 0);
+    // 작은 등 받침과 지붕
+    put(new THREE.CylinderGeometry(0.055, 0.075, 0.03, 6), brass, s * 0.44, LAMP.headY - 0.56, 0);
+    put(new THREE.ConeGeometry(0.085, 0.075, 6), ironDark, s * 0.44, LAMP.headY - 0.40, 0);
+    put(new THREE.CylinderGeometry(0.01, 0.01, 0.05, 4), brass, s * 0.44, LAMP.headY - 0.34, 0);
+  }
+  // 머리 — 육각 등틀의 위아래 테와 세로 살
+  const lampBase = LAMP.headY + 0.06;
+  put(new THREE.CylinderGeometry(0.185, 0.13, 0.05, 6), brass, 0, lampBase, 0);
+  put(new THREE.CylinderGeometry(0.145, 0.185, 0.05, 6), brass, 0, lampBase + 0.40, 0);
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * TAU + Math.PI / 6;
+    put(new THREE.BoxGeometry(0.018, 0.38, 0.018), brass, Math.cos(a) * 0.165, lampBase + 0.2, Math.sin(a) * 0.165);
+  }
+  // 뾰족 지붕과 꼭지 십자
+  put(new THREE.ConeGeometry(0.235, 0.2, 6), ironDark, 0, lampBase + 0.50, 0);
+  put(new THREE.CylinderGeometry(0.06, 0.09, 0.05, 6), brass, 0, lampBase + 0.62, 0);
+  put(new THREE.SphereGeometry(0.035, 8, 6), brass, 0, lampBase + 0.68, 0);
+  put(new THREE.BoxGeometry(0.022, 0.13, 0.022), brass, 0, lampBase + 0.77, 0);
+  put(new THREE.BoxGeometry(0.078, 0.022, 0.022), brass, 0, lampBase + 0.81, 0);
+  LAMP_ASSETS.fixture = mergeGeos(parts);
+  return LAMP_ASSETS.fixture;
+}
+
+function lampGlassGeometry() {
+  if (LAMP_ASSETS.glassGeo) return LAMP_ASSETS.glassGeo;
+  const lampBase = LAMP.headY + 0.08;
+  const parts = [];
+  // 육각 등불 유리
+  parts.push({
+    geo: new THREE.CylinderGeometry(0.145, 0.185, 0.36, 6, 1, true),
+    matrix: new THREE.Matrix4().makeTranslation(0, lampBase + 0.2, 0),
+    color: 0xffffff,
+  });
+  // 브래킷에 매단 작은 등 유리
+  for (const s of [-1, 1]) {
+    parts.push({
+      geo: new THREE.CylinderGeometry(0.05, 0.07, 0.15, 6, 1, true),
+      matrix: new THREE.Matrix4().makeTranslation(s * 0.44, LAMP.headY - 0.48, 0),
+      color: 0xffffff,
+    });
+  }
+  LAMP_ASSETS.glassGeo = mergeGeos(parts);
+  return LAMP_ASSETS.glassGeo;
+}
+
+/** 성당 외벽에 다는 작은 청동 벽등 — 문 양옆 필러스에 따뜻한 점을 찍는다. */
+function wallLantern(b, { x, y, z, side = 1, glow = 0.85 }) {
+  const brass = b.M.brass(0xc9a562);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.26), brass);
+  arm.position.set(x, y + 0.18, z - 0.13 * side);
+  b.group.add(arm);
+  const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.26, 6, 1, true), lampMaterials().glass);
+  cage.position.set(x, y, z - 0.28 * side);
+  b.group.add(cage);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.1, 6), b.M.iron());
+  cap.position.set(x, y + 0.18, z - 0.28 * side);
+  cap.castShadow = true;
+  b.group.add(cap);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: b.T.halo, color: 0xffc07a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: glow,
+  }));
+  halo.position.set(x, y, z - 0.28 * side);
+  halo.scale.set(1.5, 1.5, 1);
+  halo.renderOrder = 4;
+  b.group.add(halo);
+  b.anim.push((t) => { halo.material.opacity = glow * (0.88 + Math.sin(t * 3.4 + x) * 0.07); });
+}
+
+/**
+ * 마당·동산의 클래식 가로등. 아래에 매단 꽃바구니와 바닥의 따뜻한 빛 웅덩이까지.
+ * withLight면 길을 실제로 비추는 점광원을 하나 둔다(많이 두면 무거워진다).
+ */
+function lampPost(b, x, z, height = 3.1, withLight = true) {
+  const { mat, glass } = lampMaterials();
+  const s = height / LAMP.height;
+  const body = new THREE.Mesh(lampFixtureGeometry(), mat);
+  body.position.set(x, 0, z);
+  body.scale.setScalar(s);
+  body.castShadow = true;
+  body.receiveShadow = false;
+  b.group.add(body);
+  const bulb = new THREE.Mesh(lampGlassGeometry(), glass);
+  bulb.position.set(x, 0, z);
+  bulb.scale.setScalar(s);
+  b.group.add(bulb);
+  // 등 아래 매단 꽃바구니 — 따뜻한 불빛에 꽃이 배어 보인다
+  const basketY = LAMP.headY * s - 0.62;
+  for (const side of [-1, 1]) {
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.36, 4), b.M.iron());
+    wire.position.set(x + side * 0.13, basketY + 0.20, z);
+    wire.rotation.z = 0.34 * side;
     b.group.add(wire);
   }
   const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.1, 0.14, 10), b.M.woodDark(1, 1));
@@ -459,24 +627,194 @@ function lampPost(b, x, z, height = 3.1, withLight = true) {
     vine.position.set(x + Math.cos(a) * 0.14, basketY - 0.16, z + Math.sin(a) * 0.14);
     b.group.add(vine);
   }
+  // 등불 번짐과 바닥 빛 웅덩이
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: b.T.glow, color: 0xffc87a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.75,
+    map: b.T.halo, color: 0xffc078, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.9,
   }));
-  glow.position.set(x, height + 0.08, z);
-  glow.scale.set(1.5, 1.5, 1);
+  glow.position.set(x, (LAMP.headY + 0.24) * s, z);
+  glow.scale.set(2.6 * s, 2.6 * s, 1);
+  glow.renderOrder = 4;
   b.group.add(glow);
+  b.pools.push({ x, z, r: 2.5 * s, opacity: 0.5 });
   let light = null;
   if (withLight) {
-    light = new THREE.PointLight(0xffb464, 9, 11, 2);
-    light.position.set(x, height + 0.06, z);
+    light = new THREE.PointLight(0xffb066, 10.5, 12, 2);
+    light.position.set(x, (LAMP.headY + 0.24) * s, z);
     b.group.add(light);
   }
   b.anim.push((t) => {
     const flicker = 0.9 + 0.1 * Math.sin(t * 6.3 + x) + 0.05 * Math.sin(t * 13.1 + z);
-    glow.material.opacity = 0.6 * flicker;
-    if (light) light.intensity = 9 * flicker;
+    glow.material.opacity = 0.78 * flicker;
+    if (light) light.intensity = 10.2 * flicker;
   });
-  b.circle(x, z, 0.28);
+  b.circle(x, z, 0.3);
+}
+
+/**
+ * 길을 따라 낮게 서는 정원등(볼라드 랜턴). 드로우콜을 아끼려고 한 번에 모아
+ * flushGlowBits에서 인스턴스로 그린다.
+ */
+function bollardLantern(b, x, z, { scale = 1, light = false } = {}) {
+  b.bollards.push({ x, z, s: scale });
+  if (light) {
+    const l = new THREE.PointLight(0xffb877, 3.4, 5.6, 2);
+    l.position.set(x, 0.72 * scale, z);
+    b.group.add(l);
+    b.anim.push((t) => { l.intensity = 3.2 + Math.sin(t * 4.1 + x * 2.1) * 0.25; });
+  }
+  b.circle(x, z, 0.16 * scale);
+}
+
+/** 나뭇가지·울타리·아치를 잇는 따뜻한 전구 줄. */
+function stringLights(b, a, c, { sag = 0.55, bulbs = 16, sway = 0.0 } = {}) {
+  for (let i = 0; i <= bulbs; i += 1) {
+    const t = i / bulbs;
+    const x = a[0] + (c[0] - a[0]) * t;
+    const z = a[2] + (c[2] - a[2]) * t;
+    const baseY = a[1] + (c[1] - a[1]) * t;
+    const y = baseY - sag * Math.sin(Math.PI * t) + sway * Math.sin(t * Math.PI * 2 + a[0]) * 0.04;
+    b.stringBulbs.push({ x, y, z, s: 1 + (i % 3) * 0.12, phase: i * 0.7 + a[0] * 3 + z * 0.5, color: i % 5 === 0 ? 0xfff0cf : 0xffc880, swing: Math.sin(t * Math.PI) * 0.03 + 0.012, tx: x, tz: z, ty: y, t: t, ax: a[0], az: a[2], cx: c[0], cz: c[2] });
+    if (i < bulbs) {
+      const t2 = (i + 1) / bulbs;
+      const x2 = a[0] + (c[0] - a[0]) * t2;
+      const z2 = a[2] + (c[2] - a[2]) * t2;
+      const y2 = a[1] + (c[1] - a[1]) * t2 - sag * Math.sin(Math.PI * t2) + sway * Math.sin(t2 * Math.PI * 2 + a[0]) * 0.04;
+      b.stringWire.push(x, y, z, x2, y2, z2);
+    }
+  }
+}
+
+/** 모아 둔 정원등·전구·바닥 빛 웅덩이를 인스턴스로 한꺼번에 그린다. */
+function flushGlowBits(b) {
+  // 낮은 정원등 — 철제 기둥과 켜진 유리함
+  if (b.bollards.length) {
+    const postParts = [
+      { geo: new THREE.CylinderGeometry(0.075, 0.095, 0.03, 8), matrix: new THREE.Matrix4().makeTranslation(0, 0.015, 0), color: 0x8f887a },
+      { geo: new THREE.CylinderGeometry(0.028, 0.042, 0.52, 8), matrix: new THREE.Matrix4().makeTranslation(0, 0.29, 0), color: 0x2b2d33 },
+      { geo: new THREE.CylinderGeometry(0.055, 0.075, 0.03, 8), matrix: new THREE.Matrix4().makeTranslation(0, 0.545, 0), color: 0xc9a562 },
+      { geo: new THREE.ConeGeometry(0.105, 0.07, 6), matrix: new THREE.Matrix4().makeTranslation(0, 0.735, 0), color: 0x1e2025 },
+      { geo: new THREE.SphereGeometry(0.016, 6, 5), matrix: new THREE.Matrix4().makeTranslation(0, 0.785, 0), color: 0xc9a562 },
+    ];
+    const glassParts = [
+      { geo: new THREE.CylinderGeometry(0.052, 0.062, 0.16, 6, 1, true), matrix: new THREE.Matrix4().makeTranslation(0, 0.63, 0), color: 0xffffff },
+    ];
+    const postMesh = new THREE.InstancedMesh(mergeGeos(postParts), lampMaterials().mat, b.bollards.length);
+    const glassMesh = new THREE.InstancedMesh(mergeGeos(glassParts), lampMaterials().glass, b.bollards.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const p = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    b.bollards.forEach((it, i) => {
+      q.setFromEuler(new THREE.Euler(0, it.s * 7.3, 0));
+      p.set(it.x, 0, it.z);
+      sc.setScalar(it.s);
+      m.compose(p, q, sc);
+      postMesh.setMatrixAt(i, m);
+      glassMesh.setMatrixAt(i, m);
+      b.pools.push({ x: it.x, z: it.z, r: 1.05 * it.s, opacity: 0.32 });
+    });
+    postMesh.instanceMatrix.needsUpdate = true;
+    glassMesh.instanceMatrix.needsUpdate = true;
+    postMesh.castShadow = true;
+    postMesh.receiveShadow = false;
+    b.group.add(postMesh);
+    b.group.add(glassMesh);
+  }
+
+  // 전구 줄 — 선 하나와 빛 알갱이 하나
+  if (b.stringWire.length) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.stringWire), 3));
+    const wire = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({
+      color: 0xd8a868, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    b.group.add(wire);
+  }
+  if (b.stringBulbs.length) {
+    const n = b.stringBulbs.length;
+    const pos = new Float32Array(n * 3);
+    const colors = new Float32Array(n * 3);
+    const sizes = new Float32Array(n);
+    const tmp = new THREE.Color();
+    b.stringBulbs.forEach((it, i) => {
+      pos[i * 3] = it.x; pos[i * 3 + 1] = it.y; pos[i * 3 + 2] = it.z;
+      tmp.setHex(it.color);
+      colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
+      sizes[i] = it.s;
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.34, map: b.T.halo, vertexColors: true, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    pts.renderOrder = 3;
+    b.group.add(pts);
+    const base = pos.slice();
+    b.anim.push((t) => {
+      const arr = pts.geometry.attributes.position.array;
+      for (let i = 0; i < n; i += 1) {
+        const it = b.stringBulbs[i];
+        const sway = Math.sin(t * 0.75 + it.phase) * it.swing;
+        arr[i * 3] = base[i * 3] + sway;
+        arr[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * 1.3 + it.phase) * 0.012;
+        arr[i * 3 + 2] = base[i * 3 + 2] + sway * 0.6;
+      }
+      pts.geometry.attributes.position.needsUpdate = true;
+      mat.opacity = 0.86 + Math.sin(t * 2.1) * 0.06;
+    });
+  }
+
+  // 바닥에 번지는 따뜻한 빛 웅덩이 — 조명 대신 화면을 밝히는 값싼 방법
+  if (b.pools.length) {
+    const geo = new THREE.PlaneGeometry(1, 1);
+    const mat = new THREE.MeshBasicMaterial({
+      map: b.T.poolWarm, color: 0xffd7a0, transparent: true, opacity: 0.58,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const mesh = new THREE.InstancedMesh(geo, mat, b.pools.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    const p = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    b.pools.forEach((it, i) => {
+      p.set(it.x, 0.075, it.z);
+      sc.set(it.r * 2.4, it.r * 2.4, 1);
+      m.compose(p, q, sc);
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.renderOrder = 2;
+    b.group.add(mesh);
+  }
+}
+
+/** 벽·종탑을 아래에서 훑고 올라가는 따뜻한 빛(업라이팅). */
+function upLight(b, { x, y, z, tx, ty, tz, color = 0xffcf96, intensity = 16, distance = 16, angle = 0.52, penumbra = 0.75 }) {
+  const spot = new THREE.SpotLight(color, intensity, distance, angle, penumbra, 1.5);
+  spot.position.set(x, y, z);
+  spot.target.position.set(tx, ty, tz);
+  b.group.add(spot);
+  b.group.add(spot.target);
+  b.anim.push((t) => { spot.intensity = intensity * (0.97 + Math.sin(t * 1.7 + x) * 0.03); });
+  return spot;
+}
+
+/** 창에서 밤 마당으로 스며 나오는 빛 — 스프라이트 한 장. */
+function windowGlow(b, { x, y, z, sx = 2.2, sy = 3.0, color = 0xffc98a, opacity = 0.32, ry = 0 }) {
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: b.T.halo, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity,
+  }));
+  glow.position.set(x, y, z);
+  glow.scale.set(sx, sy, 1);
+  glow.renderOrder = 3;
+  b.group.add(glow);
+  b.anim.push((t) => { glow.material.opacity = opacity * (0.9 + Math.sin(t * 1.3 + x) * 0.08); });
+  return glow;
 }
 
 function bench(b, x, z, rotY = 0, label = '벤치에 앉기') {
@@ -1716,7 +2054,7 @@ export function buildCourtyard(scene, M, T) {
   const rand = mulberryLocal(2024);
 
   // ground
-  b.box(64, 0.4, 64, M.grass(34, 34, 0xc4cfae), 0, -0.2, 3, { cast: false });
+  b.box(64, 0.4, 64, M.grass(34, 34, 0xaab899), 0, -0.2, 3, { cast: false });
   // paved path to the chapel
   b.box(3.8, 0.06, 25, M.cobble(6, 26), 0, 0.02, 2.5, { cast: false });
   b.box(15, 0.06, 6.2, M.cobble(16, 8), 0, 0.02, -5.6, { cast: false });
@@ -1939,11 +2277,39 @@ export function buildCourtyard(scene, M, T) {
   // trees, bushes, benches, lamps
   const treeSpots = [[-9.5, 10.5, 1.15], [-10.4, 2.0, 0.95], [-8.6, -3.2, 1.0], [9.6, 12.4, 1.1], [10.3, 1.0, 0.9], [7.2, -5.6, 0.8], [-4.6, 12.8, 0.85], [4.9, 12.9, 0.95]];
   treeSpots.forEach(([x, z, s], i) => tree(b, x, z, s, i * 7));
-  for (let i = 0; i < 14; i += 1) bush(b, (rand() - 0.5) * 22, -3 + (rand() - 0.5) * 22, 0.9 + rand() * 0.7, i + 5);
+  // 나무 잎 사이에 숨은 등불 — 가로등이 닿지 않는 자리도 은은하게
+  treeSpots.forEach(([tx, tz, ts], ti) => {
+    for (let i = 0; i < 3; i += 1) {
+      const a = rand() * TAU + ti;
+      const rr = (0.55 + rand() * 0.95) * ts;
+      b.stringBulbs.push({
+        x: tx + Math.cos(a) * rr, y: 2.5 * ts + rand() * 1.0 * ts, z: tz + Math.sin(a) * rr,
+        s: 1, color: i % 2 ? 0xffd9a0 : 0xffb871, phase: a * 3 + ti, swing: 0.02,
+      });
+    }
+  });
+  for (let i = 0; i < 20; i += 1) {
+    let bx = 0;
+    let bz = 0;
+    // 길과 광장 한가운데에는 덤불을 두지 않는다 — 카메라가 덤불 속에 갇힌다.
+    for (let tries = 0; tries < 24; tries += 1) {
+      bx = (rand() - 0.5) * 23;
+      bz = -3 + (rand() - 0.5) * 23;
+      const onPath = Math.abs(bx) < 4.3;
+      const onPlaza = Math.abs(bx) < 9.4 && bz > -8.2 && bz < -2.2;
+      if (!onPath && !onPlaza) break;
+    }
+    bush(b, bx, bz, 0.85 + rand() * 0.75, i + 5);
+  }
+  // 길 양옆에 마주 서는 클래식 가로등 — 마당의 중심 불빛
   lampPost(b, -2.9, 7.2);
   lampPost(b, 2.9, 7.2);
   lampPost(b, -2.9, -1.6);
   lampPost(b, 2.9, -1.6);
+  // 담장 안쪽 모서리와 광장 가장자리에도 낮은 가로등 몇 기
+  lampPost(b, -10.6, 8.4, 2.7, false);
+  lampPost(b, 10.7, 6.0, 2.7, false);
+  lampPost(b, -6.4, -7.0, 2.6, false);
   bench(b, -7.4, 4.6, Math.PI / 2 - 0.15, '벤치에 앉기');
   bench(b, 7.6, 5.4, -Math.PI / 2 + 0.1, '벤치에 앉기');
   b.station('bench', '벤치에 앉기', 'seat', -7.4, 4.6, 2.2, { seat: { x: -7.4, z: 4.6, facing: Math.PI / 2 - 0.15 + Math.PI, height: 0.47 } });
@@ -2036,7 +2402,53 @@ export function buildCourtyard(scene, M, T) {
     }
   }
 
+  // 길가에 늘어선 수국 덤불 — 정원이 비지 않게
+  for (const [hx, hz, hs, hc] of [[-3.5, 5.2, 1.1, 0x9db4e0], [3.6, 3.4, 1.0, 0xd7b6d2], [-3.8, 9.6, 1.0, 0xf0ecea], [3.9, 10.6, 1.1, 0x9db4e0], [-10.9, 5.6, 1.2, 0xd7b6d2], [11.0, 11.2, 1.1, 0xf0ecea]]) {
+    hydrangea(b, sc, drand, hx, hz, hs, hc);
+  }
+
   sc.flush(b.group, { cast: false, receive: true });
+
+  /* -------------------- 밤의 불빛: 정원등 · 전구 줄 -------------------- */  // 길을 따라 낮게 서는 정원등 — 발밑을 은은하게 데운다.
+  for (let z = 13.2; z >= -0.6; z -= 2.3) {
+    for (const side of [-1, 1]) bollardLantern(b, side * 2.16, z, { scale: 1 });
+  }
+  for (const side of [-1, 1]) bollardLantern(b, side * 2.16, -3.2, { scale: 1.05, light: true });
+  // 오솔길(게이트로 가는 길) 가장자리
+  for (let i = 1; i < 6; i += 1) {
+    const t = i / 6;
+    const x = 2.4 + t * 8.4;
+    const z = 6.5 + Math.sin(t * 2.2) * 2.6 + t * 1.4;
+    bollardLantern(b, x + 0.35, z + 1.45, { scale: 0.92 });
+  }
+  // 성당 앞 광장 가장자리
+  for (const x of [-7.4, -4.4, 4.4, 7.4]) bollardLantern(b, x, -2.75, { scale: 1.02 });
+  for (const x of [-7.4, 7.4]) bollardLantern(b, x, -7.9, { scale: 0.96 });
+
+  // 가로등 사이를 잇는 따뜻한 전구 줄 — 길 위에 작은 축제처럼
+  for (const side of [-1, 1]) {
+    stringLights(b, [side * 2.9, 2.62, 7.2], [side * 2.9, 2.62, -1.6], { sag: 0.5, bulbs: 18 });
+  }
+  // 장미 아치를 감고 내려오는 전구와, 아치에서 나무로 이어지는 줄
+  stringLights(b, [-2.05, 2.42, 14.4], [2.05, 2.42, 14.4], { sag: 0.5, bulbs: 16 });
+  stringLights(b, [-2.15, 2.3, 14.35], [-4.6, 2.9, 12.8], { sag: 0.35, bulbs: 8 });
+  stringLights(b, [2.15, 2.3, 14.35], [4.9, 2.8, 12.9], { sag: 0.35, bulbs: 8 });
+  stringLights(b, [-9.5, 3.4, 11.2], [-4.6, 3.0, 12.9], { sag: 0.45, bulbs: 10 });
+  stringLights(b, [9.6, 3.3, 12.9], [4.9, 2.9, 13.0], { sag: 0.4, bulbs: 10 });
+  // 담장 위 낮은 전구 줄 — 돌담이 어둠에 묻히지 않게
+  stringLights(b, [-12.4, 1.75, 1.2], [-12.4, 1.75, 8.6], { sag: 0.28, bulbs: 18 });
+  stringLights(b, [12.4, 1.75, 10.6], [12.4, 1.75, 15.0], { sag: 0.22, bulbs: 10 });
+  stringLights(b, [-11.9, 1.75, 17.4], [11.9, 1.75, 17.4], { sag: 0.5, bulbs: 30 });
+
+  // 성당 정면 창에서 스며 나오는 빛과 정면·종탑 업라이팅
+  wallLantern(b, { x: -2.55, y: 4.35, z: frontZ + 0.3, side: -1 });
+  wallLantern(b, { x: 2.55, y: 4.35, z: frontZ + 0.3, side: -1 });
+  windowGlow(b, { x: -5.7, y: 6.0, z: frontZ + 0.25, sx: 2.4, sy: 5.4, opacity: 0.3 });
+  windowGlow(b, { x: 5.7, y: 6.0, z: frontZ + 0.25, sx: 2.4, sy: 5.4, opacity: 0.3 });
+  windowGlow(b, { x: 0, y: 8.45, z: frontZ + 0.28, sx: 4.2, sy: 4.2, opacity: 0.34 });
+  upLight(b, { x: 0, y: 0.4, z: frontZ - 8.4, tx: 0, ty: 14.5, tz: frontZ - 10.6, color: 0xffd9a8, intensity: 10, distance: 22, angle: 0.42 });
+
+  flushGlowBits(b);
 
   // 담장 너머의 밤 풍경 — 산·숲·달·별과 먼 마을 불빛
   buildSurroundings(b, { lawn: { x0: -32, x1: 32, z0: -29, z1: 35 }, inner: 30, seed: 7, moonAz: 0, moonEl: 4.6 });
@@ -2070,11 +2482,11 @@ export function buildCourtyard(scene, M, T) {
   });
 
   scene.background = T.sky;
-  scene.fog = new THREE.FogExp2(0x1b2a44, 0.0085);
+  scene.fog = new THREE.FogExp2(0x1b2a44, 0.0082);
   scene.environment = T.env;
-  scene.environmentIntensity = 0.35;
+  scene.environmentIntensity = 0.45;
 
-  const hemiLight = new THREE.HemisphereLight(0x93aede, 0x3c3527, 1.25);
+  const hemiLight = new THREE.HemisphereLight(0x93aede, 0x4a402c, 1.45);
   scene.add(hemiLight);
   const moonLight = new THREE.DirectionalLight(0xc8d5f5, 2.3);
   moonLight.position.set(7, 24, 42);
@@ -2088,10 +2500,17 @@ export function buildCourtyard(scene, M, T) {
   moonLight.shadow.camera.far = 70;
   moonLight.shadow.bias = -0.0006;
   moonLight.shadow.normalBias = 0.03;
+  // 밤 그림자가 새까맣게 떨어지지 않도록 조금 풀어 준다.
+  moonLight.shadow.intensity = 0.72;
   scene.add(moonLight);
-  const pathLight = new THREE.PointLight(0xffd9ae, 7, 18, 2);
+  const pathLight = new THREE.PointLight(0xffd9ae, 10, 24, 2);
   pathLight.position.set(0, 4.2, 3.0);
   scene.add(pathLight);
+  // 입구 아치와 광장을 데우는 낮은 불빛 — 길 전체가 어둡지 않게
+  const archLight = new THREE.PointLight(0xffc185, 7, 11, 2);
+  archLight.position.set(0, 2.6, 13.6);
+  scene.add(archLight);
+  b.anim.push((t) => { archLight.intensity = 6.6 + Math.sin(t * 2.3) * 0.3; });
   const fillMoon = new THREE.DirectionalLight(0x8ea6d8, 0.5);
   fillMoon.position.set(-8, 9, -16);
   scene.add(fillMoon);
@@ -2099,9 +2518,9 @@ export function buildCourtyard(scene, M, T) {
   doorLight.position.set(0, 4.6, frontZ + 1.8);
   scene.add(doorLight);
   for (const side of [-1, 1]) {
-    const up = new THREE.SpotLight(0xffd7a0, 22, 14, 0.55, 0.7, 1.6);
+    const up = new THREE.SpotLight(0xffd7a0, 26, 18, 0.62, 0.72, 1.5);
     up.position.set(side * 4.6, 0.4, frontZ + 2.2);
-    up.target.position.set(side * 4.2, 8.0, frontZ);
+    up.target.position.set(side * 4.2, 9.0, frontZ);
     scene.add(up);
     scene.add(up.target);
   }
@@ -2112,9 +2531,9 @@ export function buildCourtyard(scene, M, T) {
   // 마당의 빛 분위기 — 방문할 때마다 맑은 저녁·황혼·고요한 밤 중 하나로 바뀐다.
   let doorBase = 13;
   const COURT_MOODS = {
-    clear: { exposure: 1.28, fog: 0x1d2d4d, density: 0.0058, hemi: 1.6, moon: 0xe4eeff, moonI: 3.35, path: 7.6, door: 13, firefly: 0.6 },
-    dusk: { exposure: 1.12, fog: 0x362630, density: 0.0100, hemi: 1.12, moon: 0xffc79a, moonI: 1.85, path: 8.2, door: 15, firefly: 1.0 },
-    deep: { exposure: 0.94, fog: 0x090f1c, density: 0.0142, hemi: 0.78, moon: 0x93a8d6, moonI: 1.25, path: 5.4, door: 17, firefly: 1.2 },
+    clear: { exposure: 1.34, fog: 0x1d2d4d, density: 0.0055, hemi: 1.9, moon: 0xe4eeff, moonI: 3.5, path: 10, door: 13, firefly: 0.6 },
+    dusk: { exposure: 1.18, fog: 0x362630, density: 0.0095, hemi: 1.32, moon: 0xffc79a, moonI: 1.95, path: 10.5, door: 15, firefly: 1.0 },
+    deep: { exposure: 1.0, fog: 0x090f1c, density: 0.0135, hemi: 0.95, moon: 0x93a8d6, moonI: 1.35, path: 7.4, door: 17, firefly: 1.2 },
   };
 
   return {
@@ -2949,7 +3368,7 @@ export function buildGarden(scene, M, T) {
   const b = new Builder(scene, M, T);
   const rand = mulberryLocal(555);
 
-  b.box(52, 0.4, 52, M.grass(34, 34, 0xb4c2a0), 0, -0.2, 3, { cast: false });
+  b.box(52, 0.4, 52, M.grass(34, 34, 0x9aa98c), 0, -0.2, 3, { cast: false });
   // winding path
   for (let i = 0; i < 12; i += 1) {
     const t = i / 11;
@@ -3014,6 +3433,9 @@ export function buildGarden(scene, M, T) {
   lampPost(b, -2.6, 8.5, 2.6);
   lampPost(b, 2.8, 3.0, 2.6);
   lampPost(b, -4.8, -2.4, 2.6);
+  lampPost(b, 3.4, 12.4, 2.5, false);
+  lampPost(b, -6.9, 6.2, 2.4, false);
+  lampPost(b, 5.2, -7.4, 2.4, false);
   // benches looking at the statue (backrest toward the path, gaze toward the grotto)
   const benchA = { x: -4.4, z: -4.2, ry: 0.45 + Math.PI };
   const benchB = { x: 4.6, z: -4.4, ry: -0.5 + Math.PI };
@@ -3028,10 +3450,23 @@ export function buildGarden(scene, M, T) {
   // trees, bushes, flowers
   const spots = [[-7.6, 8.6, 1.2], [-9.2, 1.4, 1.0], [-7.2, -6.4, 0.95], [8.0, 9.4, 1.1], [9.4, 2.2, 0.9], [7.6, -7.2, 1.0], [-10.6, -2.4, 0.85], [10.6, 12.2, 0.9]];
   spots.forEach(([x, z, s], i) => tree(b, x, z, s, i * 11 + 2));
+  // 동산 나무에도 작은 등불을 숨겨 둔다
+  spots.forEach(([tx, tz, ts], ti) => {
+    for (let i = 0; i < 3; i += 1) {
+      const a = rand() * TAU + ti * 1.7;
+      const rr = (0.6 + rand() * 0.9) * ts;
+      b.stringBulbs.push({
+        x: tx + Math.cos(a) * rr, y: 2.4 * ts + rand() * 1.1 * ts, z: tz + Math.sin(a) * rr,
+        s: 1, color: i % 2 ? 0xffddb0 : 0xffbf80, phase: a * 2.4 + ti, swing: 0.02,
+      });
+    }
+  });
   for (let i = 0; i < 16; i += 1) {
     const bx = (rand() - 0.5) * 26;
     const bz = -8 + (rand() - 0.5) * 30;
+    const pathHere = Math.sin(Math.max(0, Math.min(1, (14 - bz) / 20)) * 3.2) * 1.9;
     if (bz < -3.5 && Math.abs(bx) < 4.2) continue;
+    if (Math.abs(bx - pathHere) < 2.7) continue;
     bush(b, bx, bz, 0.8 + rand() * 0.8, i + 20);
   }
   const flowerColors = [0xe8b7c6, 0xf0e2a8, 0xcbd8f0, 0xf3c9a8, 0xffffff];
@@ -3172,7 +3607,73 @@ export function buildGarden(scene, M, T) {
     colors: [0xffffff, 0xf6e9ac, 0xe6c6d6],
   });
 
+  // 오솔길에 늘어선 수국 — 동산길도 꽃으로 채운다
+  for (const [hx, hz, hs, hc] of [[-3.4, 10.2, 1.1, 0x9db4e0], [3.5, 6.2, 1.0, 0xd7b6d2], [-3.7, 1.2, 1.05, 0xf0ecea], [4.0, -2.4, 1.0, 0x9db4e0], [6.4, 10.6, 1.1, 0xd7b6d2]]) {
+    hydrangea(b, gs, grand, hx, hz, hs, hc);
+  }
+
   gs.flush(b.group, { cast: false, receive: true });
+
+  /* -------------------- 성모동산의 밤 불빛 -------------------- */
+  // 오솔길을 따라 낮게 서는 정원등
+  const gpX = (z) => {
+    const t = Math.max(0, Math.min(1, (14 - z) / 20));
+    return Math.sin(t * 3.2) * 1.9;
+  };
+  for (let z = 12.6; z >= -1.4; z -= 2.2) {
+    for (const side of [-1, 1]) bollardLantern(b, gpX(z) + side * 2.05, z, { scale: 0.98 });
+  }
+  for (const side of [-1, 1]) bollardLantern(b, side * 4.6, -4.9, { scale: 1.05, light: true });
+  // 연못 둘레
+  for (const [bx, bz] of [[-7.6, 4.9], [-4.0, 4.2], [-7.1, 2.9]]) bollardLantern(b, bx, bz, { scale: 0.92 });
+
+  // 나무와 나무 사이를 잇는 전구 줄 — 길 위로 따뜻한 지붕
+  stringLights(b, [-7.6, 4.3, 8.9], [8.0, 4.1, 9.6], { sag: 1.2, bulbs: 30 });
+  stringLights(b, [-9.2, 4.2, 1.6], [9.4, 4.0, 2.4], { sag: 1.2, bulbs: 32 });
+  stringLights(b, [-7.2, 4.2, -6.2], [7.6, 4.0, -7.0], { sag: 0.7, bulbs: 26 });
+  stringLights(b, [-2.6, 3.3, 8.5], [2.8, 3.2, 3.0], { sag: 0.45, bulbs: 14 });
+  // 동굴 어귀를 감은 전구 화환 — 성모상 위로 둥글게
+  stringLights(b, [-3.35, 0.75, grottoZ - 0.7], [3.35, 0.75, grottoZ - 0.7], { sag: -2.55, bulbs: 20 });
+  // 동굴 좌우 바위에서 초봉헌대까지 이어지는 줄
+  stringLights(b, [-3.3, 1.5, grottoZ + 0.2], [-2.75, 1.35, grottoZ + 2.3], { sag: 0.3, bulbs: 8 });
+  stringLights(b, [3.3, 1.5, grottoZ + 0.2], [2.75, 1.35, grottoZ + 2.3], { sag: 0.3, bulbs: 8 });
+  // 담장 너머로 나가는 줄은 없다 — 숲 가장자리 나무에서 나무로만
+  stringLights(b, [-10.6, 2.9, -2.0], [-7.2, 2.7, -6.4], { sag: 0.5, bulbs: 10 });
+  stringLights(b, [10.6, 2.9, 12.0], [8.0, 2.9, 9.4], { sag: 0.45, bulbs: 10 });
+
+  // 성모상 뒤로 번지는 은은한 빛무리와 동굴 안 간접 조명
+  const statueHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: T.halo, color: 0xffe0b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.4,
+  }));
+  statueHalo.position.set(0, 2.1, grottoZ - 0.55);
+  statueHalo.scale.set(4.4, 4.4, 1);
+  statueHalo.renderOrder = 3;
+  b.group.add(statueHalo);
+  upLight(b, { x: -2.2, y: 0.35, z: grottoZ + 1.9, tx: 0, ty: 2.5, tz: grottoZ + 0.9, color: 0xffcf96, intensity: 7.5, distance: 11, angle: 0.38 });
+  upLight(b, { x: 2.2, y: 0.35, z: grottoZ + 1.9, tx: 0, ty: 2.5, tz: grottoZ + 0.9, color: 0xffcf96, intensity: 7.5, distance: 11, angle: 0.38 });
+
+  // 연못 물빛 — 물 아래 불빛과 수면에 번지는 따뜻한 반사
+  const pondGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.6, 4.6),
+    new THREE.MeshBasicMaterial({
+      map: T.poolCool, color: 0xa8d8f0, transparent: true, opacity: 0.3,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }),
+  );
+  pondGlow.rotation.x = -Math.PI / 2;
+  pondGlow.position.set(-5.8, 0.062, 4.6);
+  pondGlow.renderOrder = 2;
+  b.group.add(pondGlow);
+  const pondLight = new THREE.PointLight(0x9fd4f2, 3.2, 7, 2);
+  pondLight.position.set(-5.8, 0.55, 4.6);
+  scene.add(pondLight);
+  b.anim.push((t) => {
+    pondGlow.material.opacity = 0.26 + Math.sin(t * 1.1) * 0.05 + Math.sin(t * 2.7) * 0.02;
+    pondLight.intensity = 3.0 + Math.sin(t * 1.7) * 0.35;
+    statueHalo.material.opacity = 0.36 + Math.sin(t * 0.9) * 0.05;
+  });
+
+  flushGlowBits(b);
 
   // 담장 너머의 밤 풍경 — 성모동산을 감싸는 산과 숲
   buildSurroundings(b, { lawn: { x0: -26, x1: 26, z0: -23, z1: 29 }, inner: 26, seed: 19, moonAz: 0, moonEl: 4.6, treeDensity: 0.95 });
@@ -3207,8 +3708,8 @@ export function buildGarden(scene, M, T) {
   scene.background = T.sky;
   scene.fog = new THREE.FogExp2(0x172338, 0.0105);
   scene.environment = T.env;
-  scene.environmentIntensity = 0.3;
-  const hemi = new THREE.HemisphereLight(0x9db6d8, 0x2f3a26, 1.0);
+  scene.environmentIntensity = 0.4;
+  const hemi = new THREE.HemisphereLight(0x9db6d8, 0x40392a, 1.3);
   scene.add(hemi);
   const moonLight = new THREE.DirectionalLight(0xbed0ee, 2.1);
   moonLight.position.set(7, 22, 40);
@@ -3222,8 +3723,10 @@ export function buildGarden(scene, M, T) {
   moonLight.shadow.camera.far = 60;
   moonLight.shadow.bias = -0.0006;
   moonLight.shadow.normalBias = 0.03;
+  // 밤 그림자가 새까맣게 떨어지지 않도록 조금 풀어 준다.
+  moonLight.shadow.intensity = 0.72;
   scene.add(moonLight);
-  const statueSpot = new THREE.SpotLight(0xfff1d2, 20, 18, 0.46, 0.82, 1.4);
+  const statueSpot = new THREE.SpotLight(0xffe9c6, 15, 18, 0.46, 0.82, 1.4);
   statueSpot.position.set(0, 5.4, -5.4);
   statueSpot.target.position.set(0, 1.5, -9.8);
   scene.add(statueSpot);
@@ -3237,9 +3740,9 @@ export function buildGarden(scene, M, T) {
   // 성모동산의 빛 분위기 — 달빛 · 노을 · 깊은 밤
   let statueFillBase = 4.0;
   const GARDEN_MOODS = {
-    clear: { exposure: 1.24, fog: 0x1b2a48, density: 0.0078, hemi: 1.25, moon: 0xdce8ff, moonI: 3.0, spot: 19, fill: 4.0, firefly: 0.7 },
-    dusk: { exposure: 1.08, fog: 0x322434, density: 0.0116, hemi: 0.95, moon: 0xffcfa0, moonI: 1.75, spot: 22, fill: 4.6, firefly: 1.0 },
-    deep: { exposure: 0.9, fog: 0x080e1a, density: 0.0155, hemi: 0.72, moon: 0x8fa4d2, moonI: 1.2, spot: 26, fill: 3.6, firefly: 1.2 },
+    clear: { exposure: 1.3, fog: 0x1b2a48, density: 0.0072, hemi: 1.55, moon: 0xdce8ff, moonI: 3.3, spot: 15, fill: 3.4, firefly: 0.7 },
+    dusk: { exposure: 1.14, fog: 0x322434, density: 0.0108, hemi: 1.15, moon: 0xffcfa0, moonI: 1.9, spot: 17, fill: 3.8, firefly: 1.0 },
+    deep: { exposure: 0.96, fog: 0x080e1a, density: 0.0145, hemi: 0.86, moon: 0x8fa4d2, moonI: 1.32, spot: 20, fill: 3.0, firefly: 1.2 },
   };
 
   return {
