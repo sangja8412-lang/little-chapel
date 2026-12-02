@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261202082731';
-import { repeat } from './textures.js?v=261202082731';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261202082731';
-import { buildSurroundings } from './surroundings.js?v=261202082731';
+import THREE from './three-loader.js?v=261202095533';
+import { repeat } from './textures.js?v=261202095533';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261202095533';
+import { buildSurroundings } from './surroundings.js?v=261202095533';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction
@@ -696,9 +696,94 @@ function stringLights(b, a, c, { sag = 0.55, bulbs = 16, sway = 0.0 } = {}) {
   }
 }
 
+/**
+ * 돌문·아치에 감긴 장미 덩굴과 따뜻한 전구 줄.
+ * 기둥을 타고 오르는 줄기 두 가닥과 아치를 타고 넘는 줄기 한 가닥, 그 위의
+ * 잎·장미와, 아치 아래로 늘어진 전구 두 줄. 한 번에 그리도록 병합한다.
+ */
+function gateRoseVine(b, { x, z0, z1, topY, radius = 1.28 }) {
+  const leaves = [];
+  const blooms = [];
+  const vines = [];
+  const rand = mulberryLocal(4181);
+  const addVine = (pts, tube = 0.026) => {
+    vines.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 56, tube, 5, false), matrix: null, color: 0x3f4c31 });
+    // 줄기를 따라 잎과 장미를 흩어 심는다
+    for (let i = 2; i < pts.length - 1; i += 1) {
+      const p = pts[i];
+      const n = pts[i + 1];
+      const dir = new THREE.Vector3().subVectors(n, p).normalize();
+      const out = new THREE.Vector3(p.x - x, 0, 0).normalize();
+      const side = new THREE.Vector3(1, 0, 0).multiplyScalar(rand() < 0.5 ? 1 : -1);
+      const leafGeo = new THREE.ConeGeometry(0.055, 0.16, 4);
+      const m = new THREE.Matrix4().compose(
+        new THREE.Vector3(p.x + out.x * 0.05 + side.x * 0.02, p.y + (rand() - 0.5) * 0.04, p.z + (rand() - 0.5) * 0.08),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(
+          (rand() - 0.5) * 1.1, rand() * Math.PI * 2, (rand() - 0.5) * 0.9,
+        )),
+        new THREE.Vector3(1, 1, 1),
+      );
+      leaves.push({ geo: leafGeo, matrix: m, color: rand() < 0.5 ? 0x3c5a36 : 0x47683d });
+      if (rand() < 0.3) {
+        const r = 0.045 + rand() * 0.02;
+        blooms.push({
+          geo: new THREE.SphereGeometry(r, 7, 5),
+          matrix: new THREE.Matrix4().makeTranslation(p.x + out.x * 0.1, p.y + 0.03, p.z + (rand() - 0.5) * 0.1),
+          color: rand() < 0.55 ? 0xd98ea2 : 0xe8c3c9,
+        });
+      }
+    }
+  };
+  // 기둥을 감아 오르는 두 가닥 — 기둥 크기(0.8)보다 살짝 바깥
+  for (const zc of [z0, z1]) {
+    const phase = rand() * Math.PI * 2;
+    const pts = [];
+    for (let i = 0; i <= 44; i += 1) {
+      const t = i / 44;
+      const a = phase + t * Math.PI * 2 * 3.1;
+      pts.push(new THREE.Vector3(x + Math.cos(a) * 0.55, 0.1 + t * (topY - 0.25), zc + Math.sin(a) * 0.55));
+    }
+    addVine(pts, 0.028);
+    // 한 가닥 더 감아 덩굴이 풍성해 보이게
+    const pts2 = pts.map((q, i) => new THREE.Vector3(
+      x + Math.cos(i * 0.42 + phase) * 0.6, q.y * 0.94 + 0.06, q.z + Math.sin(i * 0.42 + phase) * 0.06,
+    ));
+    addVine(pts2, 0.022);
+  }
+  // 아치를 타고 넘는 줄기 — 문틀 바깥을 따라 반원으로
+  const archPts = [];
+  for (let i = 0; i <= 30; i += 1) {
+    const a = Math.PI - (i / 30) * Math.PI;
+    archPts.push(new THREE.Vector3(x + 0.1 + Math.sin(i * 1.7) * 0.03, topY + Math.sin(a) * (radius + 0.06), 9.2 + Math.cos(a) * (radius + 0.06)));
+  }
+  addVine(archPts, 0.03);
+
+  const vineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02 });
+  const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.02 });
+  const bloomMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.02, emissive: 0x2a0d13, emissiveIntensity: 0.35 });
+  for (const [parts, mat] of [[vines, vineMat], [leaves, leafMat], [blooms, bloomMat]]) {
+    const mesh = new THREE.Mesh(mergeGeos(parts), mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    b.group.add(mesh);
+  }
+
+  // 아치 아래로 늘어진 전구 두 줄과, 아치를 따라 흐르는 전구
+  stringLights(b, [x + 0.18, topY + 0.1, z0 + 0.12], [x + 0.18, topY + 0.1, z1 - 0.12], { sag: 0.62, bulbs: 20 });
+  stringLights(b, [x + 0.3, topY - 0.5, z0 + 0.2], [x + 0.3, topY - 0.5, z1 - 0.2], { sag: 0.34, bulbs: 16 });
+  for (let i = 0; i <= 14; i += 1) {
+    const a = Math.PI - (i / 14) * Math.PI;
+    b.stringBulbs.push({
+      x: x + 0.24, y: topY + Math.sin(a) * (radius + 0.2), z: 9.2 + Math.cos(a) * (radius + 0.2),
+      s: 1.05, phase: i * 0.9, color: i % 4 === 0 ? 0xfff2d6 : 0xffc880, swing: 0.008,
+      tx: x + 0.24, tz: 9.2 + Math.cos(a) * (radius + 0.2), ty: topY + Math.sin(a) * (radius + 0.2), t: i / 14,
+      ax: x + 0.24, az: 9.2 + radius, cx: x + 0.24, cz: 9.2 - radius,
+    });
+  }
+}
+
 /** 모아 둔 정원등·전구·바닥 빛 웅덩이를 인스턴스로 한꺼번에 그린다. */
-function flushGlowBits(b) {
-  // 낮은 정원등 — 철제 기둥과 켜진 유리함
+function flushGlowBits(b) {  // 낮은 정원등 — 철제 기둥과 켜진 유리함
   if (b.bollards.length) {
     const postParts = [
       { geo: new THREE.CylinderGeometry(0.075, 0.095, 0.03, 8), matrix: new THREE.Matrix4().makeTranslation(0, 0.015, 0), color: 0x8f887a },
@@ -1968,6 +2053,338 @@ function votiveStand(b, x, z, ry = 0, tiers = 3) {
   b.rect(x, z, 1.3, 0.55);
 }
 
+/* -------------------- 성전 안 럭셔리 봉헌초 촛대 --------------------- */
+
+/** 새 초의 높이와 수명 — 1시간 동안 서서히 짧아지다 꺼진다. */
+const SHRINE_WAX_H = 0.30;
+const CANDLE_HOUR_MS = 60 * 60 * 1000;
+
+/** 황동 명판에 새긴 글씨 — "초 봉헌". */
+function shrinePlaqueTexture() {
+  const W = 256;
+  const H = 88;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#edd8a8');
+  g.addColorStop(0.42, '#cfa961');
+  g.addColorStop(0.78, '#b08a44');
+  g.addColorStop(1, '#8d6b30');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(74,52,18,.7)';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(5, 5, W - 10, H - 10);
+  ctx.strokeStyle = 'rgba(255,240,205,.35)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(9, 9, W - 18, H - 18);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255,244,214,.35)';
+  ctx.font = '600 44px "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+  ctx.fillText('초 봉헌', W / 2, H / 2 + 3);
+  ctx.fillStyle = 'rgba(52,34,12,.9)';
+  ctx.fillText('초 봉헌', W / 2, H / 2 + 1);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * 럭셔리 봉헌초 촛대 — 대리석 기단, 조각한 황동 기둥과 고딕 아치 프레임,
+ * 계단식 받침 세 단(한 단에 네 자리), 반투명 유리 보티브 홀더, 헌금함과 명판.
+ * 로컬 좌표에서 앞쪽이 -x이고, 왼쪽 촛대는 그룹을 180° 돌려 통로를 마주 본다.
+ * 돌려주는 단위(unit)는 초 하나하나 — 시간이 지나면 초가 짧아지고 불이 꺼진다.
+ */
+function votiveShrine(b, { x, z, dir = 1, saved = [] } = {}) {
+  const brassParts = [];
+  const marbleParts = [];
+  const greenParts = [];
+  const glassParts = [];
+  const push = (list, geo, color, pos, rot, scale) => {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rot ? rot[0] : 0, rot ? rot[1] : 0, rot ? rot[2] : 0));
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(pos[0], pos[1], pos[2]), q,
+      new THREE.Vector3(scale ? scale[0] : 1, scale ? scale[1] : 1, scale ? scale[2] : 1),
+    );
+    list.push({ geo, matrix: m, color });
+  };
+
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = dir > 0 ? 0 : Math.PI;
+  b.group.add(group);
+
+  /* --- 대리석 기단 두 단 — 아래는 짙은 초록 대리석, 위는 흰 대리석 --- */
+  push(greenParts, new THREE.BoxGeometry(1.34, 0.17, 2.06), 0x46614f, [0, 0.085, 0]);
+  push(marbleParts, new THREE.BoxGeometry(1.18, 0.13, 1.90), 0xf7f3ea, [0, 0.235, 0]);
+  // 기단을 두르는 황동 띠와 모서리 장식
+  push(brassParts, new THREE.BoxGeometry(1.36, 0.022, 2.08), 0xd0aa62, [0, 0.175, 0]);
+  push(brassParts, new THREE.BoxGeometry(1.22, 0.02, 1.94), 0xe0b872, [0, 0.303, 0]);
+  for (const side of [-1, 1]) {
+    push(brassParts, new THREE.BoxGeometry(1.20, 0.05, 0.03), 0xb9974f, [0, 0.24, side * 0.958]);
+    push(brassParts, new THREE.BoxGeometry(0.03, 0.05, 1.90), 0xb9974f, [side * 0.598, 0.24, 0]);
+    // 기단 모서리의 조그만 황동 발
+    push(brassParts, new THREE.CylinderGeometry(0.05, 0.06, 0.06, 10), 0xb9974f, [side * 0.55, 0.03, side * 0.93]);
+  }
+
+  /* --- 계단식 받침 세 단 (한 단에 네 자리) --- */
+  const tiers = [
+    { cx: -0.435, w: 0.33, len: 1.68, top: 0.62, zs: [-0.61, -0.20, 0.20, 0.61] },
+    { cx: -0.105, w: 0.33, len: 1.58, top: 0.72, zs: [-0.57, -0.19, 0.19, 0.57] },
+    { cx: 0.225, w: 0.33, len: 1.48, top: 0.82, zs: [-0.53, -0.18, 0.18, 0.53] },
+  ];
+  for (const tier of tiers) {
+    const h = tier.top - 0.31;
+    push(marbleParts, new THREE.BoxGeometry(tier.w, h, tier.len), 0xf1ebde, [tier.cx, 0.31 + h / 2, 0]);
+    push(brassParts, new THREE.BoxGeometry(0.10, 0.018, tier.len + 0.03), 0xcb9f57, [tier.cx - tier.w / 2 + 0.05, tier.top + 0.009, 0]);
+    push(brassParts, new THREE.BoxGeometry(0.03, 0.062, tier.len + 0.03), 0xb9974f, [tier.cx - tier.w / 2 - 0.015, tier.top - 0.03, 0]);
+    // 단 아랫면의 얕은 그림자 띠 — 계단의 층이 또렷하게 읽힌다
+    push(greenParts, new THREE.BoxGeometry(tier.w + 0.005, 0.02, tier.len + 0.005), 0x8d9686, [tier.cx, tier.top - 0.062, 0]);
+    // 단 앞면의 작은 사엽 장식 네 개
+    for (const dz of [-tier.len * 0.3, -tier.len * 0.1, tier.len * 0.1, tier.len * 0.3]) {
+      push(brassParts, new THREE.TorusGeometry(0.028, 0.006, 5, 12), 0xc9a35c, [tier.cx - tier.w / 2 - 0.024, tier.top - 0.11, dz], [0, Math.PI / 2, 0]);
+    }
+  }
+
+  /* --- 뒤쪽의 짙은 초록 대리석 제대판 + 고딕 아치 테두리 --- */
+  const halfW = 0.90;
+  const springing = 0.99;
+  const peak = 1.63;
+  const shape = new THREE.Shape();
+  shape.moveTo(-halfW, 0);
+  shape.lineTo(-halfW, springing);
+  shape.quadraticCurveTo(-halfW, peak * 0.86, 0, peak);
+  shape.quadraticCurveTo(halfW, peak * 0.86, halfW, springing);
+  shape.lineTo(halfW, 0);
+  shape.closePath();
+  const panelGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.10, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 16,
+  });
+  push(greenParts, panelGeo, 0x4f7360, [0.39, 0.31, 0], [0, Math.PI / 2, 0]);
+  // 패널 안쪽에 한 겹 더 들어간 금빛 판 (아치 모양 그대로)
+  push(greenParts, panelGeo, 0x6a4f22, [0.40, 0.34, 0], [0, Math.PI / 2, 0], [0.86, 0.88, 0.6]);
+
+  // 아치 테두리 — 패널 앞면을 따라 흐르는 황동 관
+  const ctrlY = springing + (peak - springing) * 0.72;
+  const archX = 0.335;
+  const left = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(archX, 0.31 + springing, -halfW),
+    new THREE.Vector3(archX, 0.31 + ctrlY, -halfW),
+    new THREE.Vector3(archX, 0.31 + peak, 0),
+  ).getPoints(16);
+  const right = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(archX, 0.31 + peak, 0),
+    new THREE.Vector3(archX, 0.31 + ctrlY, halfW),
+    new THREE.Vector3(archX, 0.31 + springing, halfW),
+  ).getPoints(16);
+  push(brassParts, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...left, ...right.slice(1)]), 54, 0.032, 6, false), 0xc9a35c, [0, 0, 0]);
+  push(brassParts, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...left, ...right.slice(1)].map((p) => p.clone().add(new THREE.Vector3(0, -0.07, 0)))), 54, 0.016, 5, false), 0xd8b878, [0, 0, 0]);
+
+  // 아치를 받치는 조각한 황동 기둥 두 기
+  const colProfile = [
+    [0, 0], [0.082, 0], [0.082, 0.028], [0.056, 0.05], [0.042, 0.09], [0.056, 0.15], [0.036, 0.21],
+    [0.032, 0.76], [0.044, 0.82], [0.03, 0.86], [0.062, 0.905], [0.08, 0.945], [0.08, 0.985], [0, 0.985],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const colGeo = new THREE.LatheGeometry(colProfile, 16);
+  for (const side of [-1, 1]) {
+    push(brassParts, colGeo, 0xc9a35c, [archX, 0.31, side * halfW]);
+    push(brassParts, new THREE.TorusGeometry(0.062, 0.009, 6, 16), 0xe0be84, [archX, 0.31 + 0.985, side * halfW], [Math.PI / 2, 0, 0]);
+  }
+
+  // 아치 꼭대기의 십자가
+  push(brassParts, new THREE.SphereGeometry(0.032, 10, 8), 0xd8b878, [archX, 0.31 + peak + 0.02, 0]);
+  push(brassParts, new THREE.BoxGeometry(0.020, 0.24, 0.020), 0xc9a35c, [archX, 0.31 + peak + 0.155, 0]);
+  push(brassParts, new THREE.BoxGeometry(0.020, 0.020, 0.14), 0xc9a35c, [archX, 0.31 + peak + 0.195, 0]);
+
+  /* --- 헌금함과 황동 명판 --- */
+  push(brassParts, new THREE.BoxGeometry(0.14, 0.26, 0.40), 0xbb9752, [-0.72, 0.44, 0.60]);
+  push(brassParts, new THREE.BoxGeometry(0.155, 0.032, 0.415), 0xd6b06a, [-0.72, 0.575, 0.60]);
+  push(brassParts, new THREE.BoxGeometry(0.008, 0.024, 0.17), 0x2b2216, [-0.792, 0.548, 0.60]);
+
+  /* --- 초 자리: 반투명 유리 보티브 홀더(정적) --- */
+  const spots = [];
+  for (const tier of tiers) {
+    for (const cz of tier.zs) {
+      const spot = { x: tier.cx, y: tier.top + 0.016, z: cz };
+      spots.push(spot);
+      push(glassParts, new THREE.CylinderGeometry(0.062, 0.052, 0.125, 14, 1, true), 0xffc078, [spot.x, spot.y + 0.0625, spot.z]);
+      push(brassParts, new THREE.TorusGeometry(0.062, 0.006, 6, 18), 0xe2c288, [spot.x, spot.y + 0.125, spot.z], [Math.PI / 2, 0, 0]);
+      push(brassParts, new THREE.CylinderGeometry(0.054, 0.06, 0.022, 14), 0xc9a35c, [spot.x, spot.y + 0.011, spot.z]);
+    }
+  }
+
+  // 병합 — 황동·대리석·초록 대리석·유리 각각 한 번에 그린다
+  const merged = (parts, mat) => {
+    if (!parts.length) return;
+    const mesh = new THREE.Mesh(mergeGeos(parts), mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  };
+  merged(brassParts, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.94, roughness: 0.29, envMapIntensity: 1.4 }));
+  merged(marbleParts, new THREE.MeshStandardMaterial({ map: b.T.marble, vertexColors: true, roughness: 0.24, metalness: 0.05, envMapIntensity: 1.1 }));
+  const greenMesh = mergeGeos(greenParts);
+  group.add(new THREE.Mesh(greenMesh, new THREE.MeshStandardMaterial({ map: b.T.marble, vertexColors: true, roughness: 0.19, metalness: 0.1, envMapIntensity: 1.3 })));
+  const glassMesh = new THREE.Mesh(mergeGeos(glassParts), new THREE.MeshStandardMaterial({
+    color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.46, roughness: 0.1, metalness: 0.0,
+    emissive: 0x8a4a12, emissiveIntensity: 0.95, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 2.0,
+  }));
+  glassMesh.castShadow = false;
+  glassMesh.receiveShadow = false;
+  glassMesh.renderOrder = 1;
+  group.add(glassMesh);
+
+  /* --- 황동 명판 --- */
+  const plaque = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.30, 0.10),
+    new THREE.MeshStandardMaterial({ map: shrinePlaqueTexture(), roughness: 0.4, metalness: 0.6, envMapIntensity: 1.2 }),
+  );
+  plaque.position.set(-0.794, 0.455, 0.60);
+  plaque.rotation.y = -Math.PI / 2;
+  group.add(plaque);
+
+  // 아치 안쪽의 은은한 후광 — 제대판이 조금 더 깊고 따뜻하게 보인다
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: b.T.halo, color: 0xffd9a2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.16,
+  }));
+  halo.position.set(0.36, 0.31 + peak - 0.08, 0);
+  halo.scale.setScalar(0.6);
+  halo.renderOrder = 3;
+  group.add(halo);
+
+  /* --- 초 하나하나: 시간에 따라 짧아지고 꺼진다 --- */
+  const units = [];
+  const savedFor = new Map(saved.map((entry) => [entry.slot, entry]));
+  const rand = mulberryLocal(dir > 0 ? 731 : 977);
+  spots.forEach((spot, i) => {
+    const g = new THREE.Group();
+    g.position.set(spot.x, spot.y, spot.z);
+    g.visible = false;
+    group.add(g);
+    // 초 — 높이 1로 만든 원기둥을 scale.y로 줄인다
+    const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 1, 9), b.M.wax(0xf7e9cc));
+    wax.castShadow = false;
+    wax.receiveShadow = false;
+    g.add(wax);
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: b.T.flame, color: 0xffd08a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95,
+    }));
+    flame.scale.set(0.105, 0.235, 1);
+    flame.renderOrder = 4;
+    g.add(flame);
+    // 내가 봉헌한 초 표시 — 작은 금빛 고리와 은은한 빛
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.066, 0.0065, 6, 22),
+      new THREE.MeshBasicMaterial({ color: 0xffe8bc, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.03;
+    ring.visible = false;
+    ring.renderOrder = 3;
+    g.add(ring);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: b.T.glow, color: 0xffe1a6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.3,
+    }));
+    glow.scale.set(1.0, 1.0, 1);
+    glow.visible = false;
+    glow.renderOrder = 3;
+    g.add(glow);
+    // 꺼질 때 피어오르는 한 줄기 연기
+    const smoke = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: b.T.glow, color: 0xcdd4de, transparent: true, blending: THREE.NormalBlending, depthWrite: false, opacity: 0,
+    }));
+    smoke.position.set(spot.x, spot.y + SHRINE_WAX_H + 0.02, spot.z);
+    smoke.scale.setScalar(0.12);
+    smoke.visible = false;
+    group.add(smoke);
+
+    const unit = {
+      group: g, wax, flame, ring, glow, smoke, spot,
+      seed: rand() * 100, litTs: 0, smokeT: -1, smokeBaseY: spot.y + SHRINE_WAX_H + 0.02,
+    };
+    const entry = savedFor.get(i);
+    if (entry && entry.ts && Date.now() - entry.ts < CANDLE_HOUR_MS) {
+      unit.litTs = entry.ts;
+      g.visible = true;
+      if (entry.mine !== false) { ring.visible = true; glow.visible = true; }
+    }
+    units.push(unit);
+  });
+
+  const setWax = (unit, p) => {
+    const h = Math.max(0.012, SHRINE_WAX_H * (1 - 0.88 * p));
+    unit.wax.scale.y = h;
+    unit.wax.position.y = h / 2;
+    unit.flame.position.y = h + 0.012;
+    unit.glow.position.y = h + 0.05;
+    return h;
+  };
+  const endCandle = (unit) => {
+    unit.litTs = 0;
+    unit.group.visible = false;
+    unit.ring.visible = false;
+    unit.glow.visible = false;
+    unit.smokeT = 0;
+    unit.smoke.visible = true;
+  };
+
+  // 저장된 초는 들어오자마자 이미 타 있는 만큼의 길이로 맞춰 둔다.
+  const now0 = Date.now();
+  for (const unit of units) {
+    if (!unit.litTs) continue;
+    setWax(unit, Math.min(1, (now0 - unit.litTs) / CANDLE_HOUR_MS));
+  }
+
+  /* --- 촛대를 비추는 따뜻한 빛 (켜진 초가 많을수록 밝다) --- */
+  const light = new THREE.PointLight(0xffa54a, 1.8, 7.0, 2);
+  light.position.set(x + (dir > 0 ? -0.55 : 0.55), 1.25, z);
+  b.scene.add(light);
+
+  b.anim.push((t, dt) => {
+    const now = Date.now();
+    let lit = 0;
+    for (const unit of units) {
+      if (unit.litTs) {
+        const p = (now - unit.litTs) / CANDLE_HOUR_MS;
+        if (p >= 1) {
+          endCandle(unit);
+        } else {
+          lit += 1;
+          const h = setWax(unit, p);
+          const flicker = 0.86 + 0.14 * Math.sin(t * 8.2 + unit.seed) + 0.08 * Math.sin(t * 17.3 + unit.seed * 2.1);
+          // 마지막 2분 남짓 — 불꽃이 작아지며 조용히 사그라든다
+          const fade = p > 0.966 ? Math.max(0, (1 - p) / 0.034) : 1;
+          const shrink = 0.55 + 0.45 * fade;
+          unit.flame.scale.set(0.105 * (0.9 + 0.16 * flicker) * shrink, 0.235 * flicker * shrink, 1);
+          unit.flame.material.opacity = 0.92 * fade;
+          unit.glow.material.opacity = (0.28 + 0.16 * flicker) * fade;
+          unit.ring.position.y = 0.03 + h * 0.02;
+        }
+      }
+      if (unit.smokeT >= 0) {
+        unit.smokeT += dt;
+        const k = unit.smokeT / 2.6;
+        if (k >= 1) {
+          unit.smokeT = -1;
+          unit.smoke.visible = false;
+        } else {
+          unit.smoke.position.y = unit.smokeBaseY + k * 0.42;
+          unit.smoke.material.opacity = 0.3 * (1 - k) * (1 - k);
+          unit.smoke.scale.setScalar(0.1 + k * 0.3);
+        }
+      }
+    }
+    const breathe = 0.86 + 0.14 * Math.sin(t * 3.4) * Math.sin(t * 1.3 + 2);
+    light.intensity = (0.7 + Math.min(lit, 12) * 0.32) * breathe;
+  });
+
+  return { group, units, spots, light };
+}
+
 /* 연못과 시냇물, 그 위의 작은 돌다리 */
 function pond(b, s, rand, { x, z, r = 1.6 }) {
   const waterMat = new THREE.MeshStandardMaterial({
@@ -1986,7 +2403,7 @@ function pond(b, s, rand, { x, z, r = 1.6 }) {
   b.anim.push((t) => {
     waterMat.map.offset.set(Math.sin(t * 0.05) * 0.04, t * 0.007);
   });
-  // 돌 테두리
+
   const n = 46;
   for (let i = 0; i < n; i += 1) {
     const a = (i / n) * TAU;
@@ -2004,14 +2421,49 @@ function pond(b, s, rand, { x, z, r = 1.6 }) {
     });
   }
   b.circle(x, z, r + 0.12);
+  // 달빛이 물 위에 길게 내려앉는 결 — 잔물결에 끊긴 빛의 길
+  const moonPath = new THREE.Mesh(
+    new THREE.PlaneGeometry(r * 0.62, r * 1.95),
+    new THREE.MeshBasicMaterial({
+      map: repeat(b.T.poolCool, 1, 1), color: 0xdfeeff, transparent: true, opacity: 0.42,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }),
+  );
+  moonPath.rotation.x = -Math.PI / 2;
+  moonPath.position.set(x, 0.075, z - r * 0.15);
+  moonPath.renderOrder = 2;
+  b.group.add(moonPath);
+  // 별빛이 물 위에서 잔잔히 흔들리는 점들
+  const pondStars = [];
+  for (let i = 0; i < 9; i += 1) {
+    const star = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: b.T.glow, color: 0xdfeaff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5,
+    }));
+    const a = rand() * TAU;
+    const rr = r * (0.25 + rand() * 0.7);
+    star.position.set(x + Math.cos(a) * rr, 0.09, z + Math.sin(a) * rr * 0.8);
+    star.scale.setScalar(0.14 + rand() * 0.16);
+    b.group.add(star);
+    pondStars.push({ star, phase: rand() * TAU, base: star.scale.x });
+  }
+  b.anim.push((t) => {
+    waterMat.map.offset.set(Math.sin(t * 0.05) * 0.04, t * 0.007);
+    moonPath.material.opacity = 0.3 + 0.12 * (0.5 + 0.5 * Math.sin(t * 0.6));
+    moonPath.material.map.offset.set(Math.sin(t * 0.23) * 0.06, t * 0.02);
+    for (const { star, phase, base } of pondStars) {
+      const k = 0.5 + 0.5 * Math.sin(t * 1.4 + phase);
+      star.material.opacity = 0.18 + 0.45 * k;
+      star.scale.setScalar(base * (0.8 + 0.4 * k));
+    }
+  });
   // 달빛이 물 위에 길게 내려앉는 결
   const glint = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: b.T.halo, color: 0xdff0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.35,
+    map: b.T.halo, color: 0xdff0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.32,
   }));
   glint.position.set(x, 0.12, z + 0.2);
-  glint.scale.set(r * 1.5, r * 1.1, 1);
+  glint.scale.set(r * 1.35, r * 1.05, 1);
   b.group.add(glint);
-  b.anim.push((t) => { glint.material.opacity = 0.3 + Math.sin(t * 0.8) * 0.06; });
+  b.anim.push((t) => { glint.material.opacity = 0.26 + Math.sin(t * 0.8) * 0.06; });
 }
 
 function stoneBridge(b, { x, z, width = 1.5, span = 1.8 }) {
@@ -2097,12 +2549,33 @@ export function buildCourtyard(scene, M, T) {
   // 문턱 돌 받침 — 계단 꼭대기(0.48)와 성전 바닥이 같은 높이로 만난다.
   b.box(4.5, 0.47, 0.5, M.stoneFloor(5, 2, 0xc4baa8), 0, 0.235, frontZ + 0.2, { cast: false });
 
-  /* --- 양여닫이 성당 문 — 경첩을 축으로 성전 안쪽으로 열린다 --- */
+  /* --- 양여닫이 성당 문 — 따뜻한 호두나무 결에 황동 장식을 두른 대문 ---
+   * 성전 안에서 바라볼 때도 까맣게 죽지 않도록 나무가 스스로 은은한
+   * 온기를 머금고(emissive), 문 안쪽에는 입구 조명이 따뜻하게 비친다. */
   const leafW = 1.70;
   const leafH = 3.98;
   const leafT = 0.12;
   const doorLeaves = [];
-  const doorWood = M.woodDark(1, 2);
+  const doorWoodMat = new THREE.MeshStandardMaterial({
+    map: repeat(T.woodPew, 1.1, 2.2), vertexColors: true, roughness: 0.5, metalness: 0.05,
+    emissive: 0x2c1a0d, emissiveIntensity: 0.62, envMapIntensity: 0.9,
+  });
+  const doorBrassMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, metalness: 0.92, roughness: 0.3, envMapIntensity: 1.45,
+  });
+
+  /** 반원(둥근 아치) 머리를 가진 세로 패널 모양. */
+  const lancetOutline = (w, h) => {
+    const r = w / 2;
+    const s = new THREE.Shape();
+    s.moveTo(-r, 0);
+    s.lineTo(r, 0);
+    s.lineTo(r, h - r);
+    s.absarc(0, h - r, r, 0, Math.PI, false);
+    s.lineTo(-r, 0);
+    return s;
+  };
+
   for (const side of [-1, 1]) {
     const pivot = new THREE.Group();
     // 문턱 돌(0.48) 위에 문짝이 선다 — 성전 바닥과 같은 높이.
@@ -2111,45 +2584,125 @@ export function buildCourtyard(scene, M, T) {
     const leaf = new THREE.Group();
     leaf.position.set((-side * leafW) / 2, 0, 0);
     pivot.add(leaf);
-    // 세로 판자 세 장과 위아래 가로대
-    for (let i = 0; i < 3; i += 1) {
-      const board = new THREE.Mesh(new THREE.BoxGeometry(leafW / 3 - 0.014, leafH, leafT), doorWood);
-      board.position.set(-leafW / 2 + (leafW / 3) * (i + 0.5), leafH / 2, 0);
-      board.castShadow = true;
-      board.receiveShadow = true;
-      leaf.add(board);
-    }
-    for (const y of [0.22, leafH - 0.2]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.42, leafT + 0.03), doorWood);
-      rail.position.set(0, y, 0);
-      rail.castShadow = true;
-      leaf.add(rail);
-    }
-    // 경첩 띠와 못 — 무쇠로 두른 오래된 문
-    for (const y of [0.94, leafH - 0.98]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.06, 0.1, leafT + 0.045), M.iron());
-      strap.position.set(0, y, 0);
-      strap.castShadow = true;
-      leaf.add(strap);
-      for (let i = 0; i < 5; i += 1) {
-        const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.027, 8, 6), M.brass(0xa3854f));
-        rivet.position.set(-leafW / 2 + 0.14 + (i * (leafW - 0.28)) / 4, y, leafT / 2 + 0.015);
-        leaf.add(rivet);
+
+    const woodParts = [];
+    const brassParts = [];
+    const put = (list, geo, color, pos, rot) => {
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rot ? rot[0] : 0, rot ? rot[1] : 0, rot ? rot[2] : 0));
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(pos[0], pos[1], pos[2]), q, new THREE.Vector3(1, 1, 1));
+      list.push({ geo, matrix: m, color });
+    };
+
+    // 문짝 몸통 — 판자 세 장을 나무 결이 보이게 세우고, 좌우에 두꺼운 덧기둥
+    put(woodParts, new THREE.BoxGeometry(leafW - 0.02, leafH - 0.02, leafT * 0.5), 0x8a6440, [0, leafH / 2, 0]);
+    for (const face of [-1, 1]) {
+      for (let i = 0; i < 3; i += 1) {
+        put(woodParts, new THREE.BoxGeometry(leafW / 3 - 0.016, leafH - 0.08, 0.032), 0xd6a877, [
+          -leafW / 2 + (leafW / 3) * (i + 0.5), leafH / 2, face * (leafT / 2 - 0.016),
+        ]);
       }
+      // 좌우 덧기둥과 위아래 가로대 — 문틀처럼 도드라진다
+      for (const sx of [-1, 1]) {
+        put(woodParts, new THREE.BoxGeometry(0.15, leafH - 0.06, 0.05), 0xb3825a, [
+          sx * (leafW / 2 - 0.075), leafH / 2, face * (leafT / 2 + 0.018),
+        ]);
+      }
+      for (const [ry, rh] of [[0.21, 0.42], [leafH - 0.19, 0.38]]) {
+        put(woodParts, new THREE.BoxGeometry(leafW - 0.04, rh, 0.05), 0xb3825a, [0, ry, face * (leafT / 2 + 0.018)]);
+      }
+      // 세로로 선 세 개의 둥근 아치 패널 — 겹겹이 도드라진 몰딩
+      for (const px of [-0.52, 0, 0.52]) {
+        const pw = 0.36;
+        const ph = 2.72;
+        const py = 0.52;
+        put(woodParts, new THREE.ExtrudeGeometry(lancetOutline(pw + 0.085, ph + 0.09), {
+          depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1, curveSegments: 12,
+        }), 0xd9ad7c, [px, py, face * (leafT / 2 + 0.012)], [0, face > 0 ? 0 : Math.PI, 0]);
+        put(woodParts, new THREE.ExtrudeGeometry(lancetOutline(pw + 0.03, ph + 0.03), {
+          depth: 0.016, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 12,
+        }), 0x93683f, [px, py + 0.02, face * (leafT / 2 + 0.024)], [0, face > 0 ? 0 : Math.PI, 0]);
+        put(woodParts, new THREE.ExtrudeGeometry(lancetOutline(pw - 0.04, ph - 0.04), {
+          depth: 0.022, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 1, curveSegments: 12,
+        }), 0xc49264, [px, py + 0.06, face * (leafT / 2 + 0.036)], [0, face > 0 ? 0 : Math.PI, 0]);
+      }
+      // 가운데 패널 위의 황동 십자가 — 문 안쪽·바깥쪽 모두
+      put(brassParts, new THREE.CylinderGeometry(0.22, 0.22, 0.012, 26), 0x8a6a30, [0, 2.42, face * (leafT / 2 + 0.052)], [Math.PI / 2, 0, 0]);
+      put(brassParts, new THREE.BoxGeometry(0.055, 0.52, 0.02), 0xd8b878, [0, 2.44, face * (leafT / 2 + 0.062)]);
+      put(brassParts, new THREE.BoxGeometry(0.30, 0.055, 0.02), 0xd8b878, [0, 2.50, face * (leafT / 2 + 0.062)]);
+      // 경첩 띠 — 경첩 쪽은 넓고 끝은 뾰족한 황동 띠 세 줄
+      for (const y of [0.78, 1.96, 3.14]) {
+        put(brassParts, new THREE.BoxGeometry(leafW - 0.16, 0.115, 0.024), 0xc9a35c, [0, y, face * (leafT / 2 + 0.045)]);
+        const tipSide = side > 0 ? -1 : 1;   // 경첩이 있는 바깥쪽
+        put(brassParts, new THREE.ConeGeometry(0.085, 0.26, 4), 0xc9a35c, [
+          tipSide * (leafW / 2 - 0.16), y, face * (leafT / 2 + 0.045),
+        ], [Math.PI / 2, 0, tipSide > 0 ? -Math.PI / 2 : Math.PI / 2]);
+        for (let i = 0; i < 6; i += 1) {
+          put(brassParts, new THREE.SphereGeometry(0.022, 8, 6), 0xe0be84, [
+            -leafW / 2 + 0.16 + (i * (leafW - 0.32)) / 5, y, face * (leafT / 2 + 0.062),
+          ]);
+        }
+      }
+      // 아래쪽 차임판과 위쪽 장미 장식
+      put(brassParts, new THREE.BoxGeometry(leafW - 0.20, 0.24, 0.016), 0xb8944e, [0, 0.18, face * (leafT / 2 + 0.05)]);
+      put(brassParts, new THREE.CylinderGeometry(0.11, 0.11, 0.018, 18), 0xd8b878, [0, leafH - 0.19, face * (leafT / 2 + 0.058)], [Math.PI / 2, 0, 0]);
+      put(brassParts, new THREE.TorusGeometry(0.055, 0.012, 6, 16), 0xa88440, [0, leafH - 0.19, face * (leafT / 2 + 0.07)]);
+
+      // 가운데 맞닿는 쪽 문고리 — 안쪽·바깥쪽 모두 같은 자리에 단다.
+      // 문짝 로컬 x는 문짝마다 방향이 반대다 — 왼쪽 문짝(side -1)은 +x가, 오른쪽 문짝(side +1)은 -x가
+      // 가운데 맞닿는 쪽이다. 두 문고리가 가운데에서 같은 거리에 오도록 side로 부호를 뒤집는다.
+      const handleX = -side * (leafW / 2 - 0.26);
+      put(brassParts, new THREE.CylinderGeometry(0.075, 0.085, 0.03, 14), 0xb28f48, [handleX, 2.28, face * (leafT / 2 + 0.055)], [Math.PI / 2, 0, 0]);
+      put(brassParts, new THREE.TorusGeometry(0.145, 0.024, 8, 20), 0xd8b878, [handleX, 2.16, face * (leafT / 2 + 0.135)]);
+      put(brassParts, new THREE.SphereGeometry(0.05, 10, 8), 0xd8b878, [handleX, 2.32, face * (leafT / 2 + 0.05)]);
     }
-    // 가운데 맞닿는 쪽 문고리와 손잡이 못
-    // 문짝 로컬 x는 문짝마다 방향이 반대다 — 왼쪽 문짝(side -1)은 +x가, 오른쪽 문짝(side +1)은 -x가
-    // 가운데 맞닿는 쪽이다. 두 문고리가 가운데에서 같은 거리에 오도록 side로 부호를 뒤집는다.
-    const handleX = -side * (leafW / 2 - 0.26);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.026, 8, 20), M.brass(0xd8b878));
-    ring.position.set(handleX, 2.28, leafT / 2 + 0.1);
-    ring.castShadow = true;
-    leaf.add(ring);
-    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), M.brass(0xd8b878));
-    boss.position.set(handleX, 2.44, leafT / 2 + 0.05);
-    leaf.add(boss);
+
+    // 가운데 맞닿는 자리의 덧대 — 두 짝 사이 틈으로 빛이 새지 않는다
+    put(woodParts, new THREE.BoxGeometry(0.07, leafH - 0.06, leafT + 0.055), 0x9a6c42, [-side * (leafW / 2 - 0.02), leafH / 2, 0]);
+    put(brassParts, new THREE.BoxGeometry(0.02, leafH - 0.16, 0.024), 0xb28f48, [-side * (leafW / 2 - 0.05), leafH / 2, leafT / 2 + 0.036]);
+
+    const woodMesh = new THREE.Mesh(mergeGeos(woodParts), doorWoodMat);
+    woodMesh.castShadow = true;
+    woodMesh.receiveShadow = true;
+    leaf.add(woodMesh);
+    const brassMesh = new THREE.Mesh(mergeGeos(brassParts), doorBrassMat);
+    brassMesh.castShadow = true;
+    leaf.add(brassMesh);
     doorLeaves.push({ pivot, side });
   }
+
+  // 문을 두른 돌 아치 — 여러 겹의 몰딩과 쐐기돌, 작은 장미들
+  b.add(new THREE.TorusGeometry(2.12, 0.085, 8, 32, Math.PI), M.stone(2, 1, 0xcdc1ae), { x: 0, y: 4.05, z: frontZ + 0.06, cast: true });
+  b.add(new THREE.TorusGeometry(2.34, 0.055, 8, 32, Math.PI), M.stone(2, 1, 0xbdb19e), { x: 0, y: 4.05, z: frontZ + 0.09, cast: true });
+  b.box(0.42, 0.56, 0.34, M.stone(1, 1, 0xd6cab6), 0, 6.34, frontZ + 0.05);
+  b.box(0.26, 0.30, 0.40, M.brass(0xb9974f), 0, 6.34, frontZ + 0.06);
+  for (let i = 1; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI;
+    b.add(new THREE.CylinderGeometry(0.085, 0.085, 0.08, 10), M.stone(1, 1, 0xe0d4bf), {
+      x: Math.cos(a) * 2.23, y: 4.05 + Math.sin(a) * 2.23, z: frontZ + 0.09, rx: Math.PI / 2,
+    });
+  }
+
+  // 문 양옆의 청동 벽등 — 바깥에서도 안에서도 따뜻한 점이 된다
+  for (const side of [-1, 1]) {
+    const lx = side * 2.92;
+    const arm = b.box(0.10, 0.10, 0.34, M.brass(0xb28f48), lx, 2.86, frontZ + 0.16);
+    arm.castShadow = true;
+    b.cyl(0.085, 0.14, 0.34, 6, M.brass(0xc9a562), lx, 2.7, frontZ + 0.34);
+    const lantern = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.20, 0.34, 6, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.62, emissive: 0xffb062, emissiveIntensity: 1.4, roughness: 0.3, side: THREE.DoubleSide }),
+    );
+    lantern.position.set(lx, 2.72, frontZ + 0.36);
+    b.group.add(lantern);
+    b.add(new THREE.ConeGeometry(0.24, 0.16, 6), M.brass(0xb28f48), { x: lx, y: 2.98, z: frontZ + 0.36 });
+    b.add(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 6), M.brass(0xc9a562), { x: lx, y: 2.5, z: frontZ + 0.36 });
+    b.flame(lx, 2.76, frontZ + 0.37, { scale: 0.72 });
+  }
+  // 성전 안쪽 입구를 비추는 따뜻한 빛 — 문 안쪽 면이 까맣게 죽지 않는다
+  const doorInsideLight = new THREE.PointLight(0xffc684, 13, 11, 2);
+  doorInsideLight.position.set(0, 2.5, frontZ - 2.7);
+  scene.add(doorInsideLight);
+  b.anim.push((t) => { doorInsideLight.intensity = 12.4 + Math.sin(t * 1.6) * 0.8 + Math.sin(t * 4.1) * 0.3; });
 
   // 문 위 부채꼴 창 — 문이 열리면 성전 안 빛이 이 창으로 비친다.
   const fan = b.add(
@@ -2265,6 +2818,11 @@ export function buildCourtyard(scene, M, T) {
   b.box(0.8, 4.2, 0.8, M.stone(1, 2, 0xb3a794), 12.6, 2.1, 7.95);
   b.box(0.8, 4.2, 0.8, M.stone(1, 2, 0xb3a794), 12.6, 2.1, 10.45);
   b.add(new THREE.TorusGeometry(1.25, 0.18, 8, 24, Math.PI), M.stone(1, 1, 0xb3a794), { x: 12.6, y: 4.2, z: 9.2, ry: Math.PI / 2 });
+  // 아치를 장식하는 두 겹 돌 몰딩과 쐬기돌 — 장미 덩굴이 감길 자리를 만든다
+  b.add(new THREE.TorusGeometry(1.44, 0.07, 8, 26, Math.PI), M.stone(1, 1, 0xc6bba8), { x: 12.6, y: 4.2, z: 9.2, ry: Math.PI / 2 });
+  b.box(0.5, 0.44, 0.62, M.stone(1, 1, 0xd0c5b1), 12.6, 5.58, 9.2);
+  // 장미 덩굴과 따뜻한 전구 줄 — 문 안팤에서도 동산으로 가는 길이 반긴다
+  gateRoseVine(b, { x: 12.6, z0: 7.95, z1: 10.45, topY: 4.2, radius: 1.3 });
   b.station('garden', '성모동산으로 가기', 'gate', 11.3, 9.4, 2.4, { to: 2, icon: '🌿' });
   b.ring(11.3, 9.4, 0.9, 0xbfe6c0, 0.3);
 
@@ -3063,42 +3621,61 @@ export function buildInterior(scene, M, T, savedCandles = []) {
     }
   }
   isc.flush(b.group, { cast: false, receive: true });
-  // a pair of candle racks at the front right
-  const rackX = 6.05;
-  const rackZ = -6.9;
-  const rack = new THREE.Group();
-  rack.position.set(rackX, 0, rackZ);
-  b.group.add(rack);
-  const rackIron = b.M.iron();
-  for (const dz of [-0.5, 0, 0.5]) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.06), rackIron);
-    bar.position.set(0, 0.62 + (dz + 0.5) * 0.16, dz);
-    bar.castShadow = true;
-    rack.add(bar);
+  /* --- 좌우에 한 기씩, 대칭으로 선 럭셔리 봉헌초 촛대 ---
+   * 오른쪽은 통로를 향해(-x) 서 있고, 왼쪽은 180° 돌려 마주 본다. 두 촛대는
+   * 각각 열두 자리(세 단 × 네 자리)라 모두 스물네 초를 밝힐 수 있다. */
+  const savedEntries = (Array.isArray(savedCandles) ? savedCandles : [])
+    .map((entry) => (typeof entry === 'number' ? { slot: entry, mine: false } : entry))
+    .filter((entry) => entry && typeof entry.slot === 'number');
+  const shrineRight = votiveShrine(b, {
+    x: 6.05, z: -7.05, dir: 1,
+    saved: savedEntries.filter((entry) => entry.slot < 12).map((entry) => ({ ...entry, slot: entry.slot })),
+  });
+  const shrineLeft = votiveShrine(b, {
+    x: -6.05, z: -7.05, dir: -1,
+    saved: savedEntries.filter((entry) => entry.slot >= 12 && entry.slot < 24)
+      .map((entry) => ({ ...entry, slot: entry.slot - 12 })),
+  });
+  const candleUnits = [...shrineRight.units, ...shrineLeft.units];
+  const candleSpots = candleUnits.map((unit) => ({ ...unit.spot }));
+
+  b.station('candle', '초 봉헌', 'candle', 4.05, -7.05, 2.9, { icon: '🕯️' });
+  b.ring(4.05, -7.05, 0.85, 0xffc98a, 0.36);
+  b.station('candle-left', '초 봉헌', 'candle', -4.05, -7.05, 2.9, { icon: '🕯️' });
+  b.ring(-4.05, -7.05, 0.85, 0xffc98a, 0.36);
+  // 촛대는 기단과 헌금함까지 막고, 그 앞 통로는 비워 둔다.
+  b.rect(6.05, -7.05, 1.5, 2.1);
+  b.rect(-6.05, -7.05, 1.5, 2.1);
+  b.candleUnits = candleUnits;
+  b.candleSlots = candleSpots;
+  b.candleStands = [
+    { id: 'candle', x: 6.05, z: -7.05, start: 0, count: 12 },
+    { id: 'candle-left', x: -6.05, z: -7.05, start: 12, count: 12 },
+  ];
+
+  /* --- 입구 양옆의 황동 벽등과 따뜻한 문간 빛 ---
+   * 성전 안에서 문 쪽을 바라볼 때 문틀과 나무 문이 어둠에 잠기지 않도록,
+   * 문간에 따뜻한 빛을 두고 양옆에 작은 벽등을 단다. */
+  for (const side of [-1, 1]) {
+    const lx = side * 2.55;
+    b.box(0.09, 0.09, 0.26, M.brass(0xb28f48), lx, 2.72, Z1 - 1.02);
+    b.cyl(0.075, 0.12, 0.30, 6, M.brass(0xc9a562), lx, 2.58, Z1 - 1.16);
+    const glass = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.18, 0.30, 6, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: 0xffd9a0, transparent: true, opacity: 0.6, emissive: 0xffb062,
+        emissiveIntensity: 1.5, roughness: 0.3, side: THREE.DoubleSide, depthWrite: false,
+      }),
+    );
+    glass.position.set(lx, 2.6, Z1 - 1.18);
+    b.group.add(glass);
+    b.add(new THREE.ConeGeometry(0.21, 0.14, 6), M.brass(0xb28f48), { x: lx, y: 2.83, z: Z1 - 1.18 });
+    b.flame(lx, 2.62, Z1 - 1.24, { scale: 0.66 });
   }
-  for (const dx of [-0.7, 0.7]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 0.06), rackIron);
-    leg.position.set(dx, 0.42, 0);
-    rack.add(leg);
-  }
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 1.3), b.M.brass(0xb08d52));
-  tray.position.y = 0.12;
-  tray.castShadow = true;
-  tray.receiveShadow = true;
-  rack.add(tray);
-  b.rect(rackX, rackZ, 1.8, 1.4);
-  const candleSpots = [];
-  for (let i = 0; i < 12; i += 1) {
-    const dx = -0.62 + (i % 4) * 0.42;
-    const dz = -0.45 + Math.floor(i / 4) * 0.42;
-    candleSpots.push({ x: rackX + dx, z: rackZ + dz, y: 0.62 + Math.floor(i / 4) * 0.08 });
-  }
-  const candleRackLight = new THREE.PointLight(0xff9c46, 8, 7.5, 2);
-  candleRackLight.position.set(rackX, 1.35, rackZ);
-  scene.add(candleRackLight);
-  b.anim.push((t) => { candleRackLight.intensity = 7.4 + Math.sin(t * 3.1) * 0.7 + Math.sin(t * 7.7) * 0.3; });
-  b.station('candle', '초 봉헌', 'candle', rackX - 1.8, rackZ, 2.9, { icon: '🕯️' });
-  b.ring(rackX - 1.9, rackZ, 0.85, 0xffc98a, 0.36);
+  const entryLight = new THREE.PointLight(0xffc684, 6.5, 7.5, 2);
+  entryLight.position.set(0, 2.9, Z1 - 1.7);
+  scene.add(entryLight);
+  b.anim.push((t) => { entryLight.intensity = 6.1 + Math.sin(t * 1.9) * 0.4; });
 
   // confessional (back left)
   const confX = -6.6;
@@ -3142,61 +3719,6 @@ export function buildInterior(scene, M, T, savedCandles = []) {
   b.station('exit', '마당으로 나가기', 'door', 0, 13.5, 2.0, { to: 0, icon: '🚪' });
   b.ring(0, 13.1, 0.95, 0xffe0a8, 0.3);
 
-  /* --- 촛대의 초 12자리 — 한 번 켜면 꺼지지 않고, 내 초에는 금빛 고리를 둔다 --- */
-  const candleUnits = candleSpots.map((spot) => {
-    const g = new THREE.Group();
-    g.position.set(spot.x, spot.y, spot.z);
-    g.visible = false;
-    b.group.add(g);
-    const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.13, 8), M.wax(0xf3e3c6));
-    wax.position.y = 0.06;
-    wax.castShadow = false;
-    g.add(wax);
-    const flame = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: T.flame, color: 0xffc06a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95,
-    }));
-    flame.position.y = 0.16;
-    flame.scale.set(0.095, 0.18, 1);
-    g.add(flame);
-    // 내가 봉헌한 초 표시 — 작은 금빛 고리와 은은한 빛
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xffe8bc, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-    });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.009, 6, 20), ringMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.075;
-    ring.visible = false;
-    g.add(ring);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: T.glow, color: 0xffe1a6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.3,
-    }));
-    glow.position.y = 0.2;
-    glow.scale.set(0.62, 0.62, 1);
-    glow.visible = false;
-    g.add(glow);
-    b.flames.push({ sprite: flame, light: null, seed: Math.random() * 100, base: flame.scale.clone(), lightBase: 0 });
-    return { group: g, flame, ring, glow, spot };
-  });
-  const saved = (Array.isArray(savedCandles) ? savedCandles : [])
-    .map((entry) => (typeof entry === 'number' ? { slot: entry, mine: false } : entry))
-    .filter((entry) => entry && candleUnits[entry.slot]);
-  for (const entry of saved) {
-    const unit = candleUnits[entry.slot];
-    unit.group.visible = true;
-    if (entry.mine !== false) {
-      unit.ring.visible = true;
-      unit.glow.visible = true;
-    }
-  }
-  b.anim.push((t) => {
-    const k = 0.5 + 0.5 * Math.sin(t * 1.5);
-    for (const unit of candleUnits) {
-      if (!unit.ring.visible) continue;
-      unit.ring.material.opacity = 0.6 + 0.4 * k;
-      unit.glow.material.opacity = 0.24 + 0.18 * k;
-    }
-  });
-  b.candleSlots = candleSpots;
 
   // dust motes
   const dustCount = 220;
@@ -3313,6 +3835,7 @@ export function buildInterior(scene, M, T, savedCandles = []) {
     sky: T.skyInterior,
     candleSlots: candleSpots,
     candleUnits,
+    candleStands: b.candleStands,
     holyWater: { x: 3.7, z: 12.2 },
     tappables: b.tappables,
     wayOfCross: WAY_OF_CROSS,

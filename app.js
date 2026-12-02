@@ -1,5 +1,5 @@
-import { ChapelWorld } from './world.js?v=261202082731';
-import { ChapelAudio } from './audio.js?v=261202082731';
+import { ChapelWorld } from './world.js?v=261202095533';
+import { ChapelAudio } from './audio.js?v=261202095533';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — app logic: walking, sitting, praying, offering, UI
@@ -13,8 +13,8 @@ window.addEventListener('unhandledrejection', (event) => window.__CHAPEL_ERRORS_
 const PRAYER_TEXT = '주님, 이 고요한 시간에 제 마음을 열어 주시고, 오늘 만나는 이들을 사랑으로 대하게 해 주소서. 아멘.';
 const RECORD_KEY = 'chapel-prayers';
 const CANDLE_KEY = 'chapel-candles';
-const CANDLE_LIMIT = 12;
-const CANDLE_DAYS = 30;
+const CANDLE_LIMIT = 24;
+const CANDLE_LIFE_MS = 60 * 60 * 1000;   // 초 하나는 한 시간 동안 타오른다
 const ROSARY_BEADS = 10;
 const BOW_LEN = 1.45;        // seconds a single bead's bow takes to rise and settle
 const ROSARY_CAM = 1;        // the rosary camera settles to a wider 3/4 view
@@ -57,12 +57,13 @@ function readCandles() {
       list.push({ slot: i, mine: true, label: '', date: record.date || '', ts: Date.now() - (candleCount - i) * 1000 });
     }
   }
-  const cutoff = Date.now() - CANDLE_DAYS * 24 * 60 * 60 * 1000;
+  const cutoff = Date.now() - CANDLE_LIFE_MS;
   const seen = new Set();
   const out = [];
   for (const entry of [...list].sort((a, b) => (b.ts || 0) - (a.ts || 0))) {
     if (!entry || typeof entry.slot !== 'number') continue;
-    if (entry.ts && entry.ts < cutoff) continue;
+    if (entry.slot < 0 || entry.slot >= CANDLE_LIMIT) continue;
+    if (!entry.ts || entry.ts < cutoff) continue;
     if (seen.has(entry.slot)) continue;
     seen.add(entry.slot);
     out.push(entry);
@@ -72,6 +73,25 @@ function readCandles() {
 }
 
 let myCandles = readCandles();
+
+/** 한 시간이 지나 꺼진 초는 목록에서도 지운다. */
+function pruneCandles() {
+  const cutoff = Date.now() - CANDLE_LIFE_MS;
+  const alive = myCandles.filter((entry) => entry && entry.ts && entry.ts >= cutoff);
+  if (alive.length === myCandles.length) return false;
+  myCandles = alive;
+  writeCandles();
+  return true;
+}
+
+/** 남은 시간 — '약 42분 남음'. */
+function candleRemain(entry) {
+  if (!entry || !entry.ts) return '';
+  const left = entry.ts + CANDLE_LIFE_MS - Date.now();
+  if (left <= 0) return '꺼짐';
+  const mins = Math.max(1, Math.round(left / 60000));
+  return mins >= 60 ? '한 시간 더' : `약 ${mins}분 남음`;
+}
 
 function writeCandles() {
   try {
@@ -533,11 +553,13 @@ function finishFromHere(stuck) {
   if (!stuck || stuck.journey) return false;
   const near = (station, limit) => station && dist(S.x, S.z, station.x, station.z) <= limit;
   if (stuck.type === 'seat' && stuck.seat) { sitAt(stuck.seat); return true; }
-  if (stuck.type === 'candle' && near(stationById('candle'), 3.4)) {
-    const station = stationById('candle');
-    S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
-    openCandleSheet();
-    return true;
+  if (stuck.type === 'candle') {
+    const station = candleStation();
+    if (station && near(station, 3.4)) {
+      S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
+      openCandleSheet();
+      return true;
+    }
   }
   if (stuck.type === 'pray' && near(stuck.station, 3.4)) {
     S.facing = Math.atan2(-(stuck.station.x - S.x), -(stuck.station.z - S.z));
@@ -662,6 +684,13 @@ function roomData() {
 
 function stationById(id) {
   return roomData().stations.find((station) => station.id === id) || null;
+}
+
+/** 두 촛대 중 지금 서 있는 자리에 가까운 쪽. */
+function candleStation() {
+  const list = roomData().stations.filter((station) => station.kind === 'candle');
+  if (!list.length) return null;
+  return list.sort((a, b) => dist(S.x, S.z, a.x, a.z) - dist(S.x, S.z, b.x, b.z))[0];
 }
 
 function nearestStation(radiusOverride) {
@@ -826,8 +855,10 @@ function requestCandle() {
     beginJourney(1, () => requestCandle(), 'candle');
     return;
   }
-  const station = stationById('candle');
+  const station = candleStation();
+  if (!station) { openCandleSheet(); return; }
   if (dist(S.x, S.z, station.x, station.z) < 2.5) {
+    S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
     openCandleSheet();
   } else {
     S.pending = { type: 'candle', station };
@@ -836,13 +867,14 @@ function requestCandle() {
 }
 
 function openCandleSheet() {
+  pruneCandles();
   const past = myCandles.slice(0, 3)
-    .map((entry) => `<div class="record"><span>${escapeHtml(entry.date || '지난번')}</span><span>${escapeHtml(entry.label || '촛불 하나')}</span></div>`)
+    .map((entry) => `<div class="record"><span>${escapeHtml(entry.date || '지금')}</span><span>${escapeHtml(entry.label || '촛불 하나')}<em class="candle-left-time">${escapeHtml(candleRemain(entry))}</em></span></div>`)
     .join('');
   openSheet({
     title: '초 봉헌',
-    html: `<p class="sheet-lead">기억하고 싶은 사람이나 마음에 품은 지향을 떠올리며 초를 밝혀 보세요.<br>작은 불빛 하나가 이 성당의 기도가 됩니다.</p>${
-      past ? `<p class="sheet-lead candle-past">지난 방문에 밝힌 초가 아직 타오르고 있어요.</p>${past}` : ''
+    html: `<p class="sheet-lead">기억하고 싶은 사람이나 마음에 품은 지향을 떠올리며 초를 밝혀 보세요.<br>새 초는 한 시간 동안 서서히 타오르다 조용히 꺼집니다.</p>${
+      past ? `<p class="sheet-lead candle-past">지금도 타오르고 있는 내 초</p>${past}` : ''
     }<input id="candleIntention" class="candle-input" maxlength="24" placeholder="지향 (선택) · 예: 가족의 건강" autocomplete="off">`,
     actions: [
       { label: '초 밝히기', primary: true, onClick: lightCandle },
@@ -852,31 +884,31 @@ function openCandleSheet() {
 }
 
 function lightCandle() {
-  const station = stationById('candle');
+  const station = candleStation();
   const input = $('#candleIntention');
   const intention = input && input.value ? input.value.trim().slice(0, 24) : '';
-  S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
+  if (station) S.facing = Math.atan2(-(station.x - S.x), -(station.z - S.z));
   S.reachTarget = 1;
   audio.chime();
   setTimeout(() => {
-    let slot = world.nextCandleSlot();
+    pruneCandles();
+    let slot = world.nextCandleSlot(S.x, S.z);
     if (slot === null) {
       // 자리가 다 찼으면 가장 오래된 내 초를 이어 받는다.
       const oldest = myCandles[myCandles.length - 1];
       slot = oldest ? oldest.slot : 0;
       myCandles = myCandles.filter((entry) => entry.slot !== slot);
       world.lightCandleSlot(slot, { mine: true });
-      world.markCandle(slot);
     } else {
       world.lightCandleSlot(slot, { mine: true });
     }
-    const now = new Date();
+    const now = Date.now();
     myCandles.unshift({
       slot,
       mine: true,
       label: intention,
-      date: now.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }),
-      ts: now.getTime(),
+      date: new Date(now).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }),
+      ts: now,
     });
     myCandles = myCandles.slice(0, CANDLE_LIMIT);
     writeCandles();
@@ -884,7 +916,7 @@ function lightCandle() {
     audio.bell(2.0, 0.09);
     savePrayer('기도 초 봉헌');
     updateBadge();
-    toast(intention ? `초를 밝혔어요 — ${intention}` : '초를 밝혔어요. 그 마음이 머물러 있기를.', 3000);
+    toast(intention ? `초를 밝혔어요 — ${intention}` : '초를 밝혔어요. 한 시간 동안 그 마음이 머물러 있기를.', 3000);
     setTimeout(() => { S.reachTarget = 0; }, 1100);
   }, 700);
 }
@@ -1578,12 +1610,15 @@ function enterRoom(index, point, done) {
     // 공간이 바뀐다 — 발걸음 소리의 결이 달라진다(빗소리·바람 베드는 제거됨).
     audio.setSpace(index);
     audio.bell(index === 1 ? 1 : 0.82, 0.12);
-    // 지난 방문에 켜 둔 초가 그대로 타오르고 있으면 조용히 알려 준다.
-    if (index === 1 && !candleGreeted && myCandles.length) {
-      candleGreeted = true;
-      setTimeout(() => {
-        if (S.room === 1) toast('지난 방문에 켜 둔 초가 아직 타오르고 있어요.', 3600);
-      }, 1500);
+    // 지난 방문에 켜 둔 초가 아직 타오르고 있으면 조용히 알려 준다.
+    if (index === 1 && !candleGreeted) {
+      pruneCandles();
+      if (myCandles.length) {
+        candleGreeted = true;
+        setTimeout(() => {
+          if (S.room === 1) toast(`지난번에 밝힌 초가 아직 타오르고 있어요 — ${candleRemain(myCandles[0])}.`, 3600);
+        }, 1500);
+      }
     }
     setTimeout(() => {
       $('#fade').classList.remove('on');
@@ -2114,11 +2149,14 @@ function switchRoomTo(index) {
   if (live) live.setRoom(index);
   audio.setSpace(index);
   audio.step(index);
-  if (index === 1 && !candleGreeted && myCandles.length) {
-    candleGreeted = true;
-    setTimeout(() => {
-      if (S.room === 1) toast('지난 방문에 켜 둔 초가 아직 타오르고 있어요.', 3600);
-    }, 1200);
+  if (index === 1 && !candleGreeted) {
+    pruneCandles();
+    if (myCandles.length) {
+      candleGreeted = true;
+      setTimeout(() => {
+        if (S.room === 1) toast(`지난번에 밝힌 초가 아직 타오르고 있어요 — ${candleRemain(myCandles[0])}.`, 3600);
+      }, 1200);
+    }
   }
 }
 
@@ -2159,12 +2197,14 @@ function updateHud() {
 
 /* ---------------------------------- boot ---------------------------------- */
 
+let candlePruneClock = 0;
+
 function boot() {
   const canvas = $('#scene');
   canvas.width = Math.floor(window.innerWidth * Math.min(window.devicePixelRatio || 1, 2));
   canvas.height = Math.floor(window.innerHeight * Math.min(window.devicePixelRatio || 1, 2));
 
-  world = new ChapelWorld(canvas, { candles: myCandles.map((entry) => ({ slot: entry.slot, mine: true })) });
+  world = new ChapelWorld(canvas, { candles: myCandles.map((entry) => ({ slot: entry.slot, mine: true, ts: entry.ts })) });
   // 오늘의 빛 — 방문할 때마다 맑은 달빛·황혼·고요한 밤 중 하나로 성전이 물든다.
   mood = pickMood();
   world.setMood(mood);
@@ -2282,6 +2322,9 @@ function boot() {
       });
     }
     world.update(dt, worldPayload());
+    // 한 시간이 지나 꺼진 초는 목록에서도 조용히 지운다.
+    candlePruneClock += dt;
+    if (candlePruneClock > 15) { candlePruneClock = 0; if (pruneCandles()) updateBadge(); }
     requestAnimationFrame(frame);
   });
 
@@ -2347,7 +2390,7 @@ function boot() {
   };
 
   // 함께 머무는 이들 — the chapel stands on its own even if this never connects.
-  import('./multiplayer.js?v=261202082731').then(({ startLive, localIdentity }) => {
+  import('./multiplayer.js?v=261202095533').then(({ startLive, localIdentity }) => {
     // 내 이름표: 이 탭의 별명을 머리 위에 띄운다.
     try { world.setLocalName(localIdentity().name); } catch (error) { /* 이름표는 있어도 좋고 없어도 좋다 */ }
     live = startLive({

@@ -598,6 +598,12 @@ button {
   font-size: 13.5px;
 }
 .sheet-body .record span:first-child { color: var(--muted); font-size: 12.5px; }
+.sheet-body .record .candle-left-time {
+  font-style: normal;
+  margin-left: 8px;
+  font-size: 11.5px;
+  color: rgba(255, 214, 160, 0.82);
+}
 .sheet-body .empty { color: var(--muted); text-align: center; padding: 22px 0; }
 .sheet-actions {
   display: flex;

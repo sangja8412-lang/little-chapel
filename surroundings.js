@@ -1,4 +1,4 @@
-import THREE from './three-loader.js?v=261202082731';
+import THREE from './three-loader.js?v=261202095533';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — 담장 너머의 밤 풍경
@@ -303,13 +303,14 @@ function buildSky(b, T, opts) {
   dome.frustumCulled = false;
   group.add(dome);
 
-  // stars — three layers of different size and warmth
+  // stars — 네 층: 큰 별·보통 별·잔별에, 눈에 띄는 밝은 별 몇 개
   const rand = mulberry(20261130);
   const starTex = spriteTexture(starSprite());
   const layers = [
-    { count: 420, size: 1.15, color: 0xfff6e8, opacity: 0.97, el: [0.03, 1.35] },
-    { count: 1100, size: 0.66, color: 0xdce8ff, opacity: 0.75, el: [0.02, 1.4] },
-    { count: 1600, size: 0.38, color: 0xbcd0f5, opacity: 0.42, el: [0.02, 1.45] },
+    { count: 60, size: 2.5, color: 0xfff8ea, opacity: 0.98, el: [0.08, 1.4] },
+    { count: 520, size: 1.35, color: 0xfff6e8, opacity: 0.97, el: [0.03, 1.35] },
+    { count: 1300, size: 0.72, color: 0xdce8ff, opacity: 0.8, el: [0.02, 1.4] },
+    { count: 1900, size: 0.42, color: 0xbcd0f5, opacity: 0.5, el: [0.02, 1.45] },
   ];
   const starMats = [];
   layers.forEach((layer, li) => {
@@ -336,17 +337,17 @@ function buildSky(b, T, opts) {
     group.add(pts);
   });
 
-  // milky way — a faint band of dust along one great circle
+  // milky way — a faint band of dust along one great circle, with a soft glow
   {
     const normal = new THREE.Vector3(0.55, 0.72, -0.42).normalize();
     const u = new THREE.Vector3(0, 1, 0).cross(normal).normalize();
     const v = normal.clone().cross(u).normalize();
-    const count = 1400;
+    const count = 2600;
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
       const a = rand() * TAU;
-      const spread = (rand() + rand() + rand() - 1.5) * 0.11;
+      const spread = (rand() + rand() + rand() - 1.5) * 0.12;
       const dir = u.clone().multiplyScalar(Math.cos(a))
         .add(v.clone().multiplyScalar(Math.sin(a)))
         .add(normal.clone().multiplyScalar(spread))
@@ -358,13 +359,39 @@ function buildSky(b, T, opts) {
     }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      size: 0.55, map: starTex, color: 0xc3d2ee, transparent: true, opacity: 0.28,
+      size: 0.78, map: starTex, color: 0xcfdcf5, transparent: true, opacity: 0.42,
       blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, fog: false,
     });
     const pts = new THREE.Points(geo, mat);
     pts.frustumCulled = false;
     pts.renderOrder = -9;
     group.add(pts);
+
+    // 은하수 결을 따라 흐리는 빛 — 작은 별들이 겹쳐 한 줄기 안개처럼 보인다
+    const hazeCount = 900;
+    const hazeGeo = new THREE.BufferGeometry();
+    const hazePos = new Float32Array(hazeCount * 3);
+    for (let i = 0; i < hazeCount; i += 1) {
+      const a = rand() * TAU;
+      const spread = (rand() + rand() + rand() - 1.5) * 0.075;
+      const dir = u.clone().multiplyScalar(Math.cos(a))
+        .add(v.clone().multiplyScalar(Math.sin(a)))
+        .add(normal.clone().multiplyScalar(spread))
+        .normalize();
+      const r = 176 + rand() * 4;
+      hazePos[i * 3] = dir.x * r;
+      hazePos[i * 3 + 1] = Math.abs(dir.y) * r * (dir.y < 0 ? 0.2 : 1);
+      hazePos[i * 3 + 2] = dir.z * r;
+    }
+    hazeGeo.setAttribute('position', new THREE.BufferAttribute(hazePos, 3));
+    const hazeMat = new THREE.PointsMaterial({
+      size: 7.5, map: starTex, color: 0x9db4e0, transparent: true, opacity: 0.075,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, fog: false,
+    });
+    const haze = new THREE.Points(hazeGeo, hazeMat);
+    haze.frustumCulled = false;
+    haze.renderOrder = -9;
+    group.add(haze);
   }
 
   // the moon and its halo
@@ -435,13 +462,26 @@ function buildSky(b, T, opts) {
   mist.frustumCulled = false;
   group.add(mist);
 
+  // 가까운 숲과 먼 산 사이에 한 겹 더 — 능선이 겹겹이 물러나 보인다
+  const nearMist = new THREE.Mesh(
+    new THREE.CylinderGeometry(64, 64, 10, 56, 1, true),
+    new THREE.MeshBasicMaterial({
+      map: spriteTexture(mistCanvas, { clamp: false }), side: THREE.BackSide,
+      transparent: true, opacity: 0.34, depthWrite: false, fog: false,
+      blending: THREE.AdditiveBlending, color: 0xbfd0e8,
+    }),
+  );
+  nearMist.position.y = 3.4;
+  nearMist.renderOrder = -6;
+  nearMist.frustumCulled = false;
+  group.add(nearMist);
+
   b.anim.push((t) => {
     starMats.forEach(({ mat, base, phase }) => {
       mat.opacity = base * (0.82 + 0.12 * Math.sin(t * 0.7 + phase) + 0.06 * Math.sin(t * 2.3 + phase * 1.7));
     });
     halo.material.opacity = 0.58 + 0.05 * Math.sin(t * 0.42);
   });
-
   return moonPos.clone().normalize();
 }
 
@@ -533,10 +573,10 @@ function buildRidges(b, opts) {
   const uvs = new Float32Array((verts + 1) * 2);
   const idx = [];
   const rand = mulberry(seed + 99);
-  const cLow = new THREE.Color(0x1a2620);
-  const cMid = new THREE.Color(0x1b2833);
-  const cHigh = new THREE.Color(0x2b3a4f);
-  const cFar = new THREE.Color(0x33425d);
+  const cLow = new THREE.Color(0x1b2834);
+  const cMid = new THREE.Color(0x223046);
+  const cHigh = new THREE.Color(0x30405a);
+  const cFar = new THREE.Color(0x3c4e6c);
   const tmp = new THREE.Color();
 
   // centre vertex (under the yard, hidden)
@@ -554,8 +594,8 @@ function buildRidges(b, opts) {
       const z = Math.cos(a) * r;
       const y = heightAt(x, z);
       pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
-      uvs[v * 2] = (si / segments) * 5;
-      uvs[v * 2 + 1] = r / 60;
+      uvs[v * 2] = (si / segments) * 14;
+      uvs[v * 2 + 1] = r / 26;
       const t = Math.max(0, Math.min(1, (y + 6) / 34));
       tmp.copy(cLow).lerp(cMid, smoothstep(0, 0.16, t));
       tmp.lerp(cHigh, smoothstep(0.1, 0.42, t));
@@ -589,7 +629,7 @@ function buildRidges(b, opts) {
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 1, metalness: 0, flatShading: false,
-    map: canopyTexture(),
+    map: canopyTexture(), emissive: 0x0b1526, emissiveIntensity: 0.45,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'far-ridges';
@@ -869,10 +909,11 @@ function buildHorizonWarmth(b) {
 /* ---------------------------- village lights ----------------------------- */
 
 function buildVillageLights(b, heightAt, opts) {
-  const { seed = 21, count = 240 } = opts;
+  const { seed = 21, count = 432 } = opts;
   const rand = mulberry(seed);
   const pos = [];
-  const clusters = 13;
+  const colors = [];
+  const clusters = 19;
   const notchA = 0;
   for (let c = 0; c < clusters; c += 1) {
     const a0 = c === 0 ? notchA + (rand() - 0.5) * 0.06 : (c / clusters) * TAU + rand() * 0.5;
@@ -883,14 +924,18 @@ function buildVillageLights(b, heightAt, opts) {
       const r = r0 + (rand() - 0.5) * 14;
       const x = Math.sin(a) * r;
       const z = Math.cos(a) * r;
-      const y = heightAt(x, z) + 0.9 + rand() * 2.4;
+      const y = heightAt(x, z) + 0.7 + rand() * 2.1;
       pos.push(x, y, z);
+      // 집집이 다른 색온도 — 따뜻한 등불과 조금 찬 불빛이 섞인다
+      const warm = rand();
+      colors.push(warm < 0.7 ? 1.0 : 0.72, warm < 0.7 ? 0.72 : 0.82, warm < 0.7 ? 0.42 : 1.0);
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
   const mat = new THREE.PointsMaterial({
-    size: 3.2, map: b.T.glow, color: 0xffb066, transparent: true, opacity: 0.85,
+    size: 3.6, map: b.T.glow, vertexColors: true, transparent: true, opacity: 0.9,
     blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, fog: true,
   });
   const pts = new THREE.Points(geo, mat);
@@ -905,15 +950,15 @@ function buildVillageLights(b, heightAt, opts) {
     const z = Math.cos(a0) * r0;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: b.T.halo, color: 0xffa45c, transparent: true, blending: THREE.AdditiveBlending,
-      depthWrite: false, opacity: 0.2, fog: true,
+      depthWrite: false, opacity: 0.24, fog: true,
     }));
-    sprite.position.set(x, heightAt(x, z) + 3.2, z);
-    sprite.scale.setScalar(30);
+    sprite.position.set(x, heightAt(x, z) + 3.0, z);
+    sprite.scale.setScalar(34);
     b.group.add(sprite);
   }
 
   b.anim.push((t) => {
-    mat.opacity = 0.78 + 0.14 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 3.1);
+    mat.opacity = 0.84 + 0.1 * Math.sin(t * 0.9) + 0.04 * Math.sin(t * 3.1);
   });
 }
 

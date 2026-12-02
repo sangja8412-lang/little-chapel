@@ -1,5 +1,5 @@
-import THREE from './three-loader.js?v=261202082731';
-import { repeat } from './textures.js?v=261202082731';
+import THREE from './three-loader.js?v=261202095533';
+import { repeat } from './textures.js?v=261202095533';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — sculpture kit
@@ -972,6 +972,32 @@ export function buildGardenStatue(b, { x = 0, z = -9.7, y = 0.02 } = {}) {
   const marbleRim = new THREE.PointLight(0xdfe9ff, 1.6, 4.6, 2);
   marbleRim.position.set(-1.35, 2.55, -0.75);
   group.add(marbleRim);
+
+  // 낮은 곳에서 올려 비추는 따뜻한 업라이트 두 줄기 — 대리석 옷주름이 깊어 보인다
+  for (const side of [-1, 1]) {
+    const up = new THREE.SpotLight(0xffd6a0, 3.8, 4.2, 0.5, 0.9, 1.6);
+    up.position.set(side * 0.95, 0.16, 0.9);
+    up.target.position.set(side * 0.16, 1.95, -0.05);
+    up.castShadow = false;
+    group.add(up);
+    group.add(up.target);
+    // 발치의 작은 등잔 — 업라이트가 어디서 오는지 눈에 보이게
+    const lamp = mesh(
+      new THREE.CylinderGeometry(0.07, 0.1, 0.12, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa85a, emissiveIntensity: 1.0, roughness: 0.4 }),
+    );
+    lamp.position.set(side * 0.95, 0.09, 0.9);
+    group.add(lamp);
+  }
+
+  // 성모 뒤로 번지는 은은한 후광 — 동굴 벽에 빛이 번져 인물이 떠오른다
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: T.halo, color: 0xffe2b8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.2,
+  }));
+  halo.position.set(0, 2.2, -0.75);
+  halo.scale.setScalar(2.9);
+  group.add(halo);
+  b.anim.push((t) => { halo.material.opacity = 0.17 + 0.04 * Math.sin(t * 0.7); });
 
   // stone-soft ground shadow
   const shadow = mesh(

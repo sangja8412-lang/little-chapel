@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261202082731';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261202082731';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261202082731';
-import { createTextures } from './textures.js?v=261202082731';
+import THREE from './three-loader.js?v=261202095533';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261202095533';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261202095533';
+import { createTextures } from './textures.js?v=261202095533';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -1032,12 +1032,24 @@ export class ChapelWorld {
 
   /* ------------------------------ candles ------------------------------- */
 
-  /** 촛대에 비어 있는 첫 자리. 열두 자리가 모두 차면 null. */
-  nextCandleSlot() {
-    const units = (this.rooms[1] && this.rooms[1].candleUnits) || [];
-    for (let i = 0; i < units.length; i += 1) {
-      if (!units[i].group.visible) return i;
+  /**
+   * 빈 자리 하나. 캐릭터가 선 자리(x, z)를 주면 가까운 촛대부터 채워,
+   * 오른쪽에서 밝혔는데 왼쪽 촛대에 초가 생기는 일이 없다.
+   */
+  nextCandleSlot(x = null, z = null) {
+    const room = this.rooms[1];
+    const units = (room && room.candleUnits) || [];
+    const stands = (room && room.candleStands) || [];
+    const order = stands.map((stand, index) => ({ stand, index }));
+    if (x !== null && z !== null) {
+      order.sort((a, b) => Math.hypot(x - a.stand.x, z - a.stand.z) - Math.hypot(x - b.stand.x, z - b.stand.z));
     }
+    for (const { stand } of order) {
+      for (let i = stand.start; i < stand.start + stand.count; i += 1) {
+        if (units[i] && !units[i].group.visible) return i;
+      }
+    }
+    for (let i = 0; i < units.length; i += 1) if (units[i] && !units[i].group.visible) return i;
     return null;
   }
 
@@ -1050,11 +1062,14 @@ export class ChapelWorld {
     return true;
   }
 
-  /** 한 자리의 초를 밝힌다. 이미 불이 붙어 있으면 false. */
-  lightCandleSlot(slot, { mine = true } = {}) {
+  /** 한 자리의 초를 밝힌다. ts는 이 초를 켠 시각(ms) — 1시간 뒤에 꺼진다. */
+  lightCandleSlot(slot, { mine = true, ts = Date.now() } = {}) {
     const unit = this.rooms[1] && this.rooms[1].candleUnits && this.rooms[1].candleUnits[slot];
     if (!unit) return false;
-    if (!unit.group.visible) unit.group.visible = true;
+    unit.litTs = ts;
+    unit.group.visible = true;
+    unit.smokeT = -1;
+    unit.smoke.visible = false;
     if (mine) this.markCandle(slot);
     this.lastCandleSlot = slot;
     return true;
