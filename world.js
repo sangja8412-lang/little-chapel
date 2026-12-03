@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261202095533';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261202095533';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261202095533';
-import { createTextures } from './textures.js?v=261202095533';
+import THREE from './three-loader.js?v=261203113039';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261203113039';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261203113039';
+import { createTextures } from './textures.js?v=261203113039';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -317,9 +317,27 @@ function makeNameLabel(text) {
 export class ChapelWorld {
   constructor(canvas, options = {}) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // 폰(아이폰 웹뷰·아이패드·안드로이드)은 픽셀 비율을 1.5로 묶는다. 아이폰 17의
+    // devicePixelRatio는 3이라 2로 묶어도 780×1688(약 132만 화소)을 매 프레임 칠해야
+    // 했는데, 1.5면 화소가 44% 줄어든다. 6.4m 뒤에서 보는 잔잔한 밤 화면이라
+    // 선명도 차이가 거의 보이지 않고, 발열·끊김이 먼저 사라진다.
+    this.touchDevice = (navigator.maxTouchPoints || 0) > 0 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+    this.pixelRatioCap = this.touchDevice ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.pixelRatioCap));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // 그림자 맵은 매 프레임 다시 그리지 않는다. 건물·나무·장의자·촛대는 움직이지
+    // 않으므로 한 번 구워 두고, 캐릭터가 걷거나 문이 열리고 닫힐 때만(초당 15회
+    // 이하) 다시 그린다. 문턱 너머 이웃 방은 구워 둔 그림자를 그대로 쓴다 —
+    // 이웃 방(숲 663그루·성모상 34,000면)의 2048px 그림자 맵을 프레임마다 다시
+    // 그리던 부담이 통째로 사라진다.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.shadowDirty = true;
+    this.shadowClock = 0;
+    this.shadowAnchor = new THREE.Vector3(Infinity, 0, 0);
+    this.shadowFacing = NaN;
+    this.shadowPose = NaN;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -416,6 +434,57 @@ export class ChapelWorld {
     // 세 방 모두 같은 빛 분위기로 맞춰 둔다 — 이웃 방이 문턱 너머로 함께 보이므로.
     for (let i = 0; i < this.rooms.length; i += 1) this.applyMood(i);
     this.setRoom(0, true);
+    this.prewarm();
+  }
+
+  /**
+   * 세 방의 셰이더·그림자 맵을 미리 만들어 둔다. 처음 문을 열고 성전에 들어서거나
+   * 성모동산으로 넘어갈 때 새 재질을 컴파일하느라 화면이 한두 박자 멈추덝 것이
+   * 실기기에서 "중간중간 끊김"으로 보였다. 로딩 화면이 떠 있는 동안 세 방을 조금씩
+   * 그려 두면 그 멈춤이 사라진다(화면에는 1픽셀만 그리고 로딩 화면 아래에 가린다).
+   */
+  prewarm() {
+    const r = this.renderer;
+    const cam = this.camera;
+    const savedPos = cam.position.clone();
+    const savedQuat = cam.quaternion.clone();
+    const savedFov = cam.fov;
+    const savedAspect = cam.aspect;
+    r.setRenderTarget(null);
+    r.setScissorTest(true);
+    r.setScissor(0, 0, 1, 1);
+    cam.fov = 70;
+    cam.aspect = 1;
+    cam.updateProjectionMatrix();
+    cam.position.set(0, 30, 0);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld(true);
+    try {
+      for (let i = 0; i < this.rooms.length; i += 1) {
+        const room = this.rooms[i];
+        r.compile(room.scene, cam);
+        r.shadowMap.needsUpdate = true;
+        r.render(room.scene, cam);
+        room.shadowReady = true;
+      }
+    } catch (error) {
+      // 미리 만들기가 실패해도 화면은 그대로 그려져야 한다(첫 방문 때 컴파일).
+      for (const room of this.rooms) room.shadowReady = false;
+    }
+    r.setScissorTest(false);
+    cam.position.copy(savedPos);
+    cam.quaternion.copy(savedQuat);
+    cam.fov = savedFov;
+    cam.aspect = savedAspect;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+    r.shadowMap.needsUpdate = true;
+    this.shadowDirty = true;
+  }
+
+  /** 다음 프레임에 그림자 맵을 한 번 다시 그리게 한다(문 열림·방 전환·자세 변화). */
+  requestShadowUpdate() {
+    this.shadowDirty = true;
   }
 
   /**
@@ -513,6 +582,8 @@ export class ChapelWorld {
     const door = this.rooms[0].doors;
     if (!door) return;
     if (door.open !== door.target) {
+      // 문짝이 움직이는 동안에는 그 문짝 그림자도 따라 움직여야 한다.
+      this.shadowDirty = true;
       const speed = door.target > door.open ? 0.82 : 1.15;
       const step = speed * dt;
       door.open = door.target > door.open
@@ -558,6 +629,9 @@ export class ChapelWorld {
       this.lookTarget.copy(this.lookWorld).sub(new THREE.Vector3(f.x, f.y, f.z)).applyAxisAngle(Y_AXIS, -f.ry);
     }
     this.applyMood(index);
+    // 방을 옮겨 캐릭터가 다른 장면에 들어갔으니 그림자도 한 번 다시 그린다.
+    this.shadowDirty = true;
+    this.shadowAnchor.set(Infinity, 0, 0);
   }
 
   /** 방문할 때마다 조금씩 달라지는 빛 분위기 — 맑은 저녁 · 황혼 · 고요한 밤. */
@@ -1072,6 +1146,8 @@ export class ChapelWorld {
     unit.smoke.visible = false;
     if (mine) this.markCandle(slot);
     this.lastCandleSlot = slot;
+    // 새로 밝힌 초의 그림자가 다음 프레임에 함께 생기게 한다.
+    this.requestShadowUpdate();
     return true;
   }
 
@@ -1497,8 +1573,9 @@ export class ChapelWorld {
       // 카메라가 아직 문밖(반대편)에 있으면 그 공간이 카메라를 둘러싼 배경이다.
       const surround = side * Math.sign(playerSide) < 0;
       // 마당에서 문이 닫혀 있으면 성전 안은 문짝에 가려 보이지 않는다 — 그때만 건너뛴다.
-      // (성전 안에서는 문짝 자체가 마당 쪽에 있으므로 닫혀 있어도 마당을 그려야 한다)
-      if (!surround && portal.door && here === portal.a && this.rooms[0].doors.open < 0.02) continue;
+      // (성전 안에서는 문짝 자체가 마당 쪽에 있으므로 닫혀 있어도 마당을 그려야 한다.
+      //  성전은 문간 벽만 있고 문짝은 마당 장면에만 있다.)
+      if (!surround && portal.door && here === portal.a && this.rooms[0].doors.open < 0.05) continue;
       views.push({ room: portal.a === here ? portal.b : portal.a, portal, surround });
     }
     return views;
@@ -1552,10 +1629,27 @@ export class ChapelWorld {
     const renderer = this.renderer;
     // 문틀 사각형을 재려면 카메라가 지금 방 기준으로 먼저 놓여 있어야 한다.
     this.applyCameraToRoom(this.roomIndex);
-    const views = this.portalViews()
-      .map((view) => ({ ...view, rect: this.portalRect(view.portal) }))
-      .filter((view) => view.rect);
-    const around = views.find((view) => view.surround);
+    const views = this.portalViews();
+    // 매 프레임 새 배열·객체를 만들지 않도록 그릴 목록은 한 번 만들어 둔 것을 쓴다.
+    const draw = this._drawViews || (this._drawViews = []);
+    draw.length = 0;
+    for (let i = 0; i < views.length; i += 1) {
+      const view = views[i];
+      const rect = this.portalRect(view.portal);
+      if (!rect) continue;
+      view.rect = rect;
+      draw.push(view);
+    }
+    // 그림자 맵은 이 프레임에서 한 번만, 그것도 필요할 때만 다시 그린다. 아래 문턱
+    // 너머 이웃 방 패스는 구워 둔 그림자를 그대로 쓰므로 그림자 맵을 두 번 그리지 않는다.
+    if (this.shadowDirty) {
+      renderer.shadowMap.needsUpdate = true;
+      this.shadowDirty = false;
+    }
+    let around = null;
+    for (let i = 0; i < draw.length; i += 1) {
+      if (draw[i].surround) { around = draw[i]; break; }
+    }
     if (around) {
       // 카메라가 아직 문밖에 있다 — 그 공간(마당)을 먼저 온 화면으로 그리고,
       // 지금 방(성전)은 열린 문틀 자리에만 덧그린다.
@@ -1564,13 +1658,18 @@ export class ChapelWorld {
       renderer.toneMappingExposure = room.exposureNow || room.exposure || 1.1;
       renderer.autoClear = true;
       renderer.render(room.scene, this.camera);
+      room.shadowReady = true;
       this.renderThrough(this.roomIndex, around.rect, around.portal);
     } else {
       this.applyCameraToRoom(this.roomIndex);
       renderer.toneMappingExposure = this.room.exposureNow || this.room.exposure || 1.1;
       renderer.autoClear = true;
       renderer.render(this.room.scene, this.camera);
-      for (const view of views) this.renderThrough(view.room, view.rect, view.portal);
+      this.room.shadowReady = true;
+      for (let i = 0; i < draw.length; i += 1) {
+        const view = draw[i];
+        this.renderThrough(view.room, view.rect, view.portal);
+      }
     }
     // 탭 판정·HUD는 언제나 지금 방의 시점을 쓴다.
     this.applyCameraToRoom(this.roomIndex);
@@ -1592,8 +1691,11 @@ export class ChapelWorld {
     renderer.setScissorTest(true);
     renderer.setScissor(rect.x, rect.y, rect.w, rect.h);
     this.applyCameraToRoom(index);
+    // 이 방의 그림자를 아직 한 번도 굽지 않았다면 이때 굽는다(보통은 prewarm에서 끝난다).
+    if (!room.shadowReady) renderer.shadowMap.needsUpdate = true;
     renderer.render(room.scene, this.camera);
     renderer.setScissorTest(false);
+    room.shadowReady = true;
     if (surroundings) surroundings.visible = true;
     room.scene.background = background;
     renderer.autoClear = true;
@@ -1628,9 +1730,40 @@ export class ChapelWorld {
     return canvas.toDataURL('image/jpeg', quality);
   }
 
+  /**
+   * 그림자 맵을 다시 그릴 때를 정한다. 캐릭터가 0.35m 넘게 걷거나 0.3rad 넘게 돌아섰을
+   * 때, 그리고 앉기·기도처럼 자세가 바뀔 때만 다시 그리고, 걷는 동안에도 초당 15회를
+   * 넘기지 않는다. 밤 화면의 부드러운 그림자라 15Hz면 캐릭터 그림자가 따라오는 것이
+   * 눈에 띄지 않고, 그림자 맵 한 장(2048px, 방 하나 전체)을 매 프레임 두 번(지금 방 +
+   * 문턱 너머 이웃 방) 그리던 부담은 거의 사라진다.
+   */
+  trackShadowNeed(dt, state) {
+    this.shadowClock += dt;
+    const p = this.playerWorld;
+    if (!p) return;
+    const moved = Math.hypot(p.x - this.shadowAnchor.x, p.z - this.shadowAnchor.z);
+    const facing = state.facing || 0;
+    const turned = Number.isFinite(this.shadowFacing)
+      ? Math.abs(Math.atan2(Math.sin(facing - this.shadowFacing), Math.cos(facing - this.shadowFacing)))
+      : 0;
+    const pose = (state.sit || 0) + (state.pray || 0) + (state.rosary || 0)
+      + (state.dip || 0) + (state.bless || 0) + (state.medi || 0);
+    const poseMoved = Number.isFinite(this.shadowPose) ? Math.abs(pose - this.shadowPose) : 0;
+    if (moved > 0.35 || turned > 0.3 || poseMoved > 0.12) {
+      if (this.shadowClock >= 1 / 15) {
+        this.shadowDirty = true;
+        this.shadowClock = 0;
+        this.shadowAnchor.copy(p);
+        this.shadowFacing = facing;
+        this.shadowPose = pose;
+      }
+    }
+  }
+
   update(dt, state, draw = true) {
     this.time += dt;
     this.playerWorld = this.toWorld(this.roomIndex, state.x, state.z);
+    this.trackShadowNeed(dt, state);
     this.updateDoors(dt);
     this.updateCharacter(dt, state);
     this.updateCamera(dt, state);

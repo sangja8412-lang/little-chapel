@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261202095533';
-import { repeat } from './textures.js?v=261202095533';
-import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261202095533';
-import { buildSurroundings } from './surroundings.js?v=261202095533';
+import THREE from './three-loader.js?v=261203113039';
+import { repeat } from './textures.js?v=261203113039';
+import { buildNicheStatue, buildGardenStatue, buildCrucifix } from './statue-kit.js?v=261203113039';
+import { buildSurroundings } from './surroundings.js?v=261203113039';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — Three.js scene construction

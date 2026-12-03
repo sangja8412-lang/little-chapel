@@ -50,9 +50,12 @@ html, body {
 .hud > * { pointer-events: auto; }
 
 .glass {
-  background: linear-gradient(180deg, rgba(44, 52, 66, 0.62), rgba(16, 22, 31, 0.66));
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
+  /* WebGL 캔버스 위에 20px 블러를 얹으면 아이폰 웹뷰가 매 프레임 캔버스를 다시 읽어
+     흐리는 합성 패스를 하나 더 돌린다 — 화면이 주기적으로 끊기던 원인 중 하나였다.
+     배경을 조금 더 진하게 하고 블러는 8px로 낮춰 같은 유리 느낌을 훨씬 싼 값에 낸다. */
+  background: linear-gradient(180deg, rgba(44, 52, 66, 0.74), rgba(16, 22, 31, 0.78));
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  backdrop-filter: blur(8px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
@@ -452,10 +455,10 @@ button {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 45%, rgba(30, 38, 52, 0.4), rgba(12, 17, 25, 0.55));
+  background: radial-gradient(circle at 50% 45%, rgba(30, 38, 52, 0.62), rgba(12, 17, 25, 0.72));
   border: 1px solid rgba(255, 255, 255, 0.13);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.35);
   touch-action: none;
   transition: opacity 0.3s ease;
