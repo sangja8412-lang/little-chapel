@@ -1,7 +1,7 @@
-import THREE from './three-loader.js?v=261203113039';
-import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261203113039';
-import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261203113039';
-import { createTextures } from './textures.js?v=261203113039';
+import THREE from './three-loader.js?v=261205003836';
+import { createMaterials, buildCourtyard, buildInterior, buildGarden } from './rooms.js?v=261205003836';
+import { createChapelAvatar, avatarLook, AVATAR_METRICS } from './avatar.js?v=261205003836';
+import { createTextures } from './textures.js?v=261205003836';
 
 /* ------------------------------------------------------------------ *
  *  작은 성당 — WebGL world, character rig and cinematic camera
@@ -267,9 +267,19 @@ export function visitorPalette(seed = 0) {
   };
 }
 
+/**
+ * 이름표 크기(미터). 폰(390×844)에서 6.4m 뒤 카메라로 보면 예전 0.125m는
+ * 화면에서 15px 남짓이라 글자가 7px로 뭉갰다. 1.84배인 0.23m면 27px, 글자가
+ * 14px가 되어 걷는 동안에도 한눈에 읽힌다.
+ */
+const NAMEPLATE_HEIGHT = 0.23;
+/** 이름표 아래 끝이 붙는 높이 — 머리 꼭대기(≈1.26m)에서 1cm 위. */
+const NAMEPLATE_BOTTOM_Y = AVATAR_METRICS.labelY - 0.0625 + 0.005;
+
 /** A soft glass pill with the visitor's nickname, drawn once into a sprite. */
 function makeNameLabel(text) {
-  const scale = 2;
+  // 캔버스를 3배로 그려 두면 커진 이름표에서도 가장자리와 한글이 뭉개지지 않는다.
+  const scale = 3;
   const font = '600 40px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   const canvas = document.createElement('canvas');
   const probe = canvas.getContext('2d');
@@ -301,12 +311,12 @@ function makeNameLabel(text) {
   ctx.fillText(text, width / 2, height / 2 + 1);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   const material = new THREE.SpriteMaterial({
     map: texture, transparent: true, depthWrite: false, toneMapped: false, opacity: 0,
   });
   const sprite = new THREE.Sprite(material);
-  const h = 0.125;
+  const h = NAMEPLATE_HEIGHT;
   sprite.scale.set(h * (width / height), h, 1);
   sprite.renderOrder = 4;
   return sprite;
@@ -711,7 +721,7 @@ export class ChapelWorld {
       cast: false,
     });
     const label = makeNameLabel(name || '지나가는 이');
-    label.position.set(0, AVATAR_METRICS.labelY, 0);
+    label.position.set(0, NAMEPLATE_BOTTOM_Y + NAMEPLATE_HEIGHT / 2, 0);
     character.root.add(label);
     const floorY = this.room && this.room.floorHeight ? this.room.floorHeight(x, z) : 0;
     character.root.position.set(x, floorY, z);
@@ -777,9 +787,10 @@ export class ChapelWorld {
       this.localLabel.material.dispose();
     }
     const label = makeNameLabel(text);
-    label.position.set(0, AVATAR_METRICS.labelY + 0.04, 0);
     label.material.opacity = 0.9;
     label.scale.multiplyScalar(0.85);
+    // 크기를 줄인 만큼 아래 끝은 그대로 머리 위에 두고 중심만 내린다.
+    label.position.set(0, NAMEPLATE_BOTTOM_Y + label.scale.y / 2, 0);
     this.character.root.add(label);
     this.localLabel = label;
     this.character.label = label;
@@ -1330,7 +1341,8 @@ export class ChapelWorld {
     c.shadow.position.y = 0.02;
     // 이름표는 머리를 따라 내려간다 — 앉거나 고개를 숙여도 머리 바로 위에 붙어 있게.
     if (c.label) {
-      c.label.position.y = AVATAR_METRICS.labelY - sit * 0.2 - bow * 0.05 - rosary * 0.03 - greet * 0.06;
+      c.label.position.y = NAMEPLATE_BOTTOM_Y + c.label.scale.y / 2
+        - sit * 0.2 - bow * 0.05 - rosary * 0.03 - greet * 0.06;
     }
   }
 
